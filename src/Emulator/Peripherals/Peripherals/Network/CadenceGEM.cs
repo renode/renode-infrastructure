@@ -14,6 +14,7 @@ using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Network;
 using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Peripherals.Bus.Wrappers;
 using Antmicro.Renode.Peripherals.Timers;
 using Antmicro.Renode.Time;
 using Antmicro.Renode.Utilities;
@@ -26,7 +27,7 @@ namespace Antmicro.Renode.Peripherals.Network
     // For further reference however, here are links to other sources:
     // https://www.xilinx.com/support/documentation/user_guides/ug585-Zynq-7000-TRM.pdf
     // https://www.mouser.com/datasheet/2/268/SAM-E70S70V70V71-Family_DataSheet-DS60001527B-1374834.pdf
-    public class CadenceGEM : NetworkWithPHY, IDoubleWordPeripheral, IMACInterface, IKnownSize
+    public class CadenceGEM : NetworkWithPHY, IDoubleWordPeripheral, IMACInterface, IKnownSize, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IHasMappedRegisters
     {
         // the default moduleRevision/moduleId are correct for Zynq with GEM p23
         public CadenceGEM(IMachine machine, ushort moduleRevision = 0x118, ushort moduleId = 0x2) : base(machine)
@@ -475,6 +476,8 @@ namespace Antmicro.Renode.Peripherals.Network
             }
         }
 
+        public string OffsetToString(long offset) => registerMapper.ToString(offset);
+
         public void ReceiveFrame(EthernetFrame frame)
         {
             lock(sync)
@@ -545,6 +548,8 @@ namespace Antmicro.Renode.Peripherals.Network
 
         [IrqProvider]
         public GPIO IRQ { get; private set; }
+
+        public DoubleWordRegisterCollection RegistersCollection => registers;
 
         public event Action<EthernetFrame> FrameReady;
 
@@ -687,6 +692,7 @@ namespace Antmicro.Renode.Peripherals.Network
         private readonly IValueRegisterField secTimer;
 
         private readonly InterruptManager<Interrupts> interruptManager;
+        private readonly RegisterMapper registerMapper = new RegisterMapper(typeof(Registers));
         private readonly DoubleWordRegisterCollection registers;
         private readonly object sync;
 
