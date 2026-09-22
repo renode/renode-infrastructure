@@ -59,6 +59,12 @@ namespace Antmicro.Renode.Tools.Network
                 iface.FrameReady += ifaceDescriptor.Delegate;
                 ifaces.Add(ifaceDescriptor);
                 this.Log(LogLevel.Info, "Interface {0} attached", iface.MAC);
+
+                if(iface is ArpResponder)
+                {
+                    this.Log(LogLevel.Info, "Auto-enabling promiscuos mode for ArpResponder");
+                    EnablePromiscuousMode(iface);
+                }
             }
         }
 
