@@ -440,7 +440,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
 
         QuadWordRegisterCollection IProvidesRegisterCollection<QuadWordRegisterCollection>.RegistersCollection => QuadWordRegisters;
 
-        private static Type GetPageTableEntryType(IList<byte> pte)
+        private static Type GetPageTableEntryType(IReadOnlyList<byte> pte)
         {
             switch((PageTableEntryType)(pte[0] & 0b11))
             {
@@ -453,7 +453,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             }
         }
 
-        private static Type GetCommandType(IList<byte> command)
+        private static Type GetCommandType(IReadOnlyList<byte> command)
         {
             // Default to the base Command to log the unhandled operation.
             return registeredCommands.GetOrDefault((Opcode)command[0], typeof(Command));

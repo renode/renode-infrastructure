@@ -16,7 +16,7 @@ namespace Antmicro.Renode.Peripherals.SPI.SFDP
 {
     public class SFDPData
     {
-        public static bool TryDecodeAsSFDP(IList<byte> buffer, out SFDPData frame)
+        public static bool TryDecodeAsSFDP(IReadOnlyList<byte> buffer, out SFDPData frame)
         {
             frame = null;
             var paramDictionary = new Dictionary<uint, SFDPParameter>();
@@ -180,7 +180,7 @@ namespace Antmicro.Renode.Peripherals.SPI.SFDP
         private byte[] bytes;
         private FourByteCommandsSupportParameter support4ByteCommandsParameter;
 
-        private static readonly IReadOnlyDictionary<ushort, Func<IList<byte>, uint, SFDPParameter>> ParameterIdToSFDPParameterDictionary = new Dictionary<ushort, Func<IList<byte>, uint, SFDPParameter>>
+        private static readonly IReadOnlyDictionary<ushort, Func<IReadOnlyList<byte>, uint, SFDPParameter>> ParameterIdToSFDPParameterDictionary = new Dictionary<ushort, Func<IReadOnlyList<byte>, uint, SFDPParameter>>
         {
             [JedecParameter.ParameterId] = JedecParameter.DecodeAsJEDECParameter,
             [FourByteCommandsSupportParameter.ParameterId] = FourByteCommandsSupportParameter.DecodeAsSupport4ByteCommandsParameter,

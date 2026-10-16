@@ -46,7 +46,7 @@ namespace Antmicro.Renode.Utilities.Packets
             return CalculateOffsetInner(typeof(T), obj, fieldName);
         }
 
-        public static T Decode<T>(IList<byte> data, int dataOffset = 0)
+        public static T Decode<T>(IReadOnlyList<byte> data, int dataOffset = 0)
         {
             if(!TryDecode<T>(data, out var result, dataOffset))
             {
@@ -55,7 +55,7 @@ namespace Antmicro.Renode.Utilities.Packets
             return result;
         }
 
-        public static T DecodeSubclass<T>(IList<byte> data, Func<IList<byte>, Type> typeSelector, int dataOffset = 0)
+        public static T DecodeSubclass<T>(IReadOnlyList<byte> data, Func<IReadOnlyList<byte>, Type> typeSelector, int dataOffset = 0)
         {
             if(!TryDecodeSubclass<T>(data, typeSelector, out var result, dataOffset))
             {
@@ -65,14 +65,14 @@ namespace Antmicro.Renode.Utilities.Packets
             return result;
         }
 
-        public static bool TryDecode<T>(IList<byte> data, out T result, int dataOffset = 0)
+        public static bool TryDecode<T>(IReadOnlyList<byte> data, out T result, int dataOffset = 0)
         {
             var success = TryDecode(typeof(T), data, out var tryResult, ref dataOffset);
             result = (T)tryResult;
             return success;
         }
 
-        public static bool TryDecodeInto<T>(IList<byte> data, ref T target, int dataOffset = 0)
+        public static bool TryDecodeInto<T>(IReadOnlyList<byte> data, ref T target, int dataOffset = 0)
         {
             var tryTarget = (object)target;
             var success = TryDecodeInto(typeof(T), data, ref tryTarget, ref dataOffset);
@@ -80,7 +80,7 @@ namespace Antmicro.Renode.Utilities.Packets
             return success;
         }
 
-        public static bool TryDecodeSubclass<T>(IList<byte> data, Func<IList<byte>, Type> typeSelector, out T result, int dataOffset = 0)
+        public static bool TryDecodeSubclass<T>(IReadOnlyList<byte> data, Func<IReadOnlyList<byte>, Type> typeSelector, out T result, int dataOffset = 0)
         {
             var type = typeSelector(data);
             if(type == null || !(typeof(T).IsAssignableFrom(type)))
@@ -174,13 +174,13 @@ namespace Antmicro.Renode.Utilities.Packets
             return result;
         }
 
-        private static bool TryDecode(Type t, IList<byte> data, out object result, ref int offset)
+        private static bool TryDecode(Type t, IReadOnlyList<byte> data, out object result, ref int offset)
         {
             result = null;
             return TryDecodeInto(t, data, ref result, ref offset);
         }
 
-        private static bool TryDecodeInto(Type t, IList<byte> data, ref object target, ref int offset)
+        private static bool TryDecodeInto(Type t, IReadOnlyList<byte> data, ref object target, ref int offset)
         {
             var startOffset = offset;
             if(offset < 0)

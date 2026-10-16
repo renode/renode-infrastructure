@@ -18,7 +18,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
     public partial class ARM_SMMUv3
     {
         // All subclasses must have the same length as the base
-        private T ReadSubclass<T>(ulong baseAddress, Func<IList<byte>, Type> typeSelector, uint index = 0)
+        private T ReadSubclass<T>(ulong baseAddress, Func<IReadOnlyList<byte>, Type> typeSelector, uint index = 0)
         {
             var length = Packet.CalculateLength<T>();
             var elementAddress = baseAddress + (ulong)length * index;

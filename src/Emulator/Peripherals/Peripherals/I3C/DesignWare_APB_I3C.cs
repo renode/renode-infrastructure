@@ -71,7 +71,7 @@ namespace Antmicro.Renode.Peripherals.I3C
             }
         }
 
-        private static Type GetCommandType(IList<byte> payload)
+        private static Type GetCommandType(IReadOnlyList<byte> payload)
         {
             if(payload.Count == 0)
             {

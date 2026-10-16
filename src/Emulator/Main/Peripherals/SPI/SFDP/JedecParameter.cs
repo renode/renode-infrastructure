@@ -15,7 +15,7 @@ namespace Antmicro.Renode.Peripherals.SPI.SFDP
 {
     public class JedecParameter : SFDPParameter
     {
-        public static JedecParameter DecodeAsJEDECParameter(IList<byte> data, uint dWSize)
+        public static JedecParameter DecodeAsJEDECParameter(IReadOnlyList<byte> data, uint dWSize)
         {
             var target = new JedecParameterPacket { DWSize = dWSize };
             if(Packet.TryDecodeInto<JedecParameterPacket>(data, ref target))

@@ -14,7 +14,7 @@ namespace Antmicro.Renode.Peripherals.SPI.SFDP
     [LeastSignificantByteFirst]
     public class FourByteCommandsSupportParameter : SFDPParameter
     {
-        public static FourByteCommandsSupportParameter DecodeAsSupport4ByteCommandsParameter(IList<byte> data, uint _)
+        public static FourByteCommandsSupportParameter DecodeAsSupport4ByteCommandsParameter(IReadOnlyList<byte> data, uint _)
         {
             if(Packet.TryDecode<FourByteCommandsSupportParameter>(data, out var decodedJEDECParameter))
             {

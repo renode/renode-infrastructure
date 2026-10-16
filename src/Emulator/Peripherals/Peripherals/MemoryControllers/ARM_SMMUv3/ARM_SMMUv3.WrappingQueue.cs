@@ -21,7 +21,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             public WrappingQueue(ARM_SMMUv3 smmu, Role smmuRole,
                 IValueRegisterField baseAddr, IValueRegisterField sizeShift,
                 IValueRegisterField produce, IValueRegisterField consume,
-                Func<IList<byte>, Type> typeSelector = null)
+                Func<IReadOnlyList<byte>, Type> typeSelector = null)
             {
                 if(typeof(T).GetCustomAttribute<WidthAttribute>() == null)
                 {
@@ -125,7 +125,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
 
             private readonly ARM_SMMUv3 smmu;
             private readonly Role smmuRole;
-            private readonly Func<IList<byte>, Type> typeSelector;
+            private readonly Func<IReadOnlyList<byte>, Type> typeSelector;
             private readonly ulong elementSize;
 
             private readonly IValueRegisterField baseAddr;

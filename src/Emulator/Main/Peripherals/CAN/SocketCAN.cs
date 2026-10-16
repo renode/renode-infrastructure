@@ -26,13 +26,13 @@ namespace Antmicro.Renode.Core.CAN
             return frame;
         }
 
-        public static bool TryDecode<T>(this IList<byte> buffer, out T frame)
+        public static bool TryDecode<T>(this IReadOnlyList<byte> buffer, out T frame)
             where T : ISocketCANFrame
         {
             return Packet.TryDecode<T>(buffer, out frame);
         }
 
-        public static bool TryDecodeAsSocketCANFrame(this IList<byte> buffer, out ISocketCANFrame frame)
+        public static bool TryDecodeAsSocketCANFrame(this IReadOnlyList<byte> buffer, out ISocketCANFrame frame)
         {
             if(!Packet.TryDecode<SocketCANFrameHeader>(buffer, out var header))
             {
@@ -53,7 +53,7 @@ namespace Antmicro.Renode.Core.CAN
             return buffer.TryDecode<ClassicalSocketCANFrame>(out frame);
         }
 
-        private static bool TryDecode<T>(this IList<byte> buffer, out ISocketCANFrame frame)
+        private static bool TryDecode<T>(this IReadOnlyList<byte> buffer, out ISocketCANFrame frame)
             where T : ISocketCANFrame
         {
             if(buffer.TryDecode(out T tFrame))

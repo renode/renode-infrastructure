@@ -203,7 +203,7 @@ namespace Antmicro.Renode.Peripherals.Video
             ;
         }
 
-        private Type GetCommandType(MessageId id, IList<byte> payload)
+        private Type GetCommandType(MessageId id, IReadOnlyList<byte> payload)
         {
             switch(id)
             {
