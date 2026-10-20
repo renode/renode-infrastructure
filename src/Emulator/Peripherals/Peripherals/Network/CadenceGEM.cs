@@ -11,6 +11,7 @@ using System.Linq;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Core.Structure.Registers;
+using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Network;
 using Antmicro.Renode.Peripherals.Bus;
@@ -443,6 +444,23 @@ namespace Antmicro.Renode.Peripherals.Network
                 }
             };
 
+            for(var index = 0u; index < StatsRegistersCount; index++)
+            {
+                // The current index needs to be resolved for the `valueProviderCallback` lambda.
+                var currentIndex = index;
+                registersMap.Add((long)FirstStatsRegister + (4 * index), new DoubleWordRegister(this)
+                    .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ =>
+                    {
+                        lock(statsRegistersValues)
+                        {
+                            var value = statsRegistersValues[currentIndex];
+                            statsRegistersValues[currentIndex] = 0;
+                            return value;
+                        }
+                    })
+                );
+            }
+
             registers = new DoubleWordRegisterCollection(this, registersMap);
             Reset();
         }
@@ -458,6 +476,10 @@ namespace Antmicro.Renode.Peripherals.Network
             phyDataRead = 0;
             nanoTimer.Reset();
             nanoTimer.Enabled = true;
+            lock(statsRegistersValues)
+            {
+                Array.Clear(statsRegistersValues);
+            }
         }
 
         public uint ReadDoubleWord(long offset)
@@ -492,6 +514,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 if(!ignoreRxFCS.Value && !EthernetFrame.CheckCRC(frame.Bytes))
                 {
                     this.Log(LogLevel.Info, "Invalid CRC, packet discarded");
+                    IncrementStatisticsRegister(Registers.FrameCheckSequenceErrors);
                     return;
                 }
 
@@ -509,6 +532,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         // The current implementation doesn't handle packets that do not fit into a single buffer.
                         // In case we encounter this error, we probably should implement partitioning/scattering procedure.
                         this.Log(LogLevel.Warning, "Could not write the incoming packet to the DMA buffer: maximum packet length exceeded.");
+                        IncrementStatisticsRegister(Registers.OversizeFramesReceived);
                         return;
                     }
 
@@ -528,6 +552,8 @@ namespace Antmicro.Renode.Peripherals.Network
 
                     frameReceived.Value = true;
                     interruptManager.SetInterrupt(Interrupts.ReceiveComplete);
+
+                    UpdateStatisticsAfterSuccessfulSendOrReceive(afterSend: false, (uint)frame.Length);
                 }
                 else
                 {
@@ -559,6 +585,15 @@ namespace Antmicro.Renode.Peripherals.Network
             {
                 Array.Resize(ref bytesArray, length);
             }
+        }
+
+        private static uint GetStatisticsRegisterIndex(Registers register)
+        {
+            if(register < FirstStatsRegister || register > LastStatsRegister)
+            {
+                throw new RecoverableException($"Incompatible register provided: '{register}', only statistics registers can be used in this method");
+            }
+            return (uint)((register - FirstStatsRegister) / 4);
         }
 
         private uint HandlePhyRead()
@@ -629,6 +664,113 @@ namespace Antmicro.Renode.Peripherals.Network
             {
                 rxDescriptorsQueue.CurrentDescriptor.HasValidTimestamp = false;
             }
+
+            UpdateStatisticsAfterSuccessfulSendOrReceive(afterSend: true, (uint)frame.Length);
+        }
+
+        private void UpdateStatisticsAfterSuccessfulSendOrReceive(bool afterSend, uint frameLength)
+        {
+            lock(statsRegistersValues)
+            {
+                IncrementStatisticsRegister(afterSend ? Registers.FramesTransmitted : Registers.FramesReceived);
+
+                // The frame sent/received statistics registers have subsequent indexes and only the base index is different.
+                var indexBase = GetStatisticsRegisterIndex(afterSend ? Registers.FramesTx64b : Registers.FramesRx64b);
+                uint indexOffset = frameLength switch
+                {
+                    <= 064 => 0,
+                    < 0128 => 1,
+                    < 0256 => 2,
+                    < 0512 => 3,
+                    < 1024 => 4,
+                    < 1518 => 5,
+                    _ => 6,
+                };
+                IncrementStatisticsRegister(indexBase + indexOffset);
+
+                // Octet in this case is just 1 byte and the name was used instead of "byte" in the past to specify 8 bits because non-8-bit bytes weren't that uncommon.
+                var octetsLowIndex = GetStatisticsRegisterIndex(afterSend ? Registers.OctetsTransmittedLow : Registers.OctetsReceivedLow);
+                IncrementStatisticsRegister(octetsLowIndex, frameLength);
+            }
+        }
+
+        private void IncrementStatisticsRegister(Registers register)
+        {
+            IncrementStatisticsRegister(GetStatisticsRegisterIndex(register));
+        }
+
+        private void IncrementStatisticsRegister(uint index, uint value = 1)
+        {
+            IncrementStatisticsRegister(index, value, out _);
+        }
+
+        private void IncrementStatisticsRegister(uint index, uint value, out bool maxReached, bool logMaxReached = true)
+        {
+            maxReached = false;
+
+            var maxValue = uint.MaxValue;
+            (uint Index, uint MaxValue)? highRegister = null;
+            switch((Registers)index)
+            {
+            // These two are 16-bit registers as they access bits 47:32 of 48-bit octets-counting registers.
+            case Registers.OctetsReceivedHigh:
+            case Registers.OctetsTransmittedHigh:
+                maxValue = ushort.MaxValue;
+                break;
+            case Registers.OctetsReceivedLow:
+                highRegister = (GetStatisticsRegisterIndex(Registers.OctetsReceivedHigh), ushort.MaxValue);
+                break;
+            case Registers.OctetsTransmittedLow:
+                highRegister = (GetStatisticsRegisterIndex(Registers.OctetsTransmittedHigh), ushort.MaxValue);
+                break;
+            }
+
+            lock(statsRegistersValues)
+            {
+                if(statsRegistersValues[index] == maxValue)
+                {
+                    if(!highRegister.HasValue || statsRegistersValues[highRegister.Value.Index] == highRegister.Value.MaxValue)
+                    {
+                        maxReached = true;
+                        return;
+                    }
+                }
+
+                // Test if a register will either reach max value or if its high register should be incremented.
+                if(statsRegistersValues[index] > maxValue - value)
+                {
+                    if(highRegister.HasValue)
+                    {
+                        var highRegistersMaxReached = statsRegistersValues[highRegister.Value.Index] == highRegister.Value.MaxValue;
+                        if(!highRegistersMaxReached)
+                        {
+                            // Octets RX/TX High registers hold bits 47:32 of their values. They're always incremented by 1 because `value`
+                            // holds a 32-bit number so overflowing 32-bit values of Octets RX/TX Low registers more than once is impossible.
+                            IncrementStatisticsRegister(highRegister.Value.Index, value: 1, out highRegistersMaxReached, logMaxReached: false);
+                        }
+                        maxReached = highRegistersMaxReached;
+                    }
+                    else
+                    {
+                        maxReached = true;
+                    }
+                }
+
+                if(maxReached)
+                {
+                    // Max value is kept on overflow regardless of the added value.
+                    statsRegistersValues[index] = maxValue;
+
+                    if(logMaxReached)
+                    {
+                        this.DebugLog("{0} Register reached its maximum value: 0x{1:X}", (Registers)index, maxValue);
+                    }
+                }
+                else
+                {
+                    statsRegistersValues[index] += value;
+                }
+            }
         }
 
         private void SendFrames()
@@ -693,11 +835,15 @@ namespace Antmicro.Renode.Peripherals.Network
 
         private readonly InterruptManager<Interrupts> interruptManager;
         private readonly RegisterMapper registerMapper = new RegisterMapper(typeof(Registers));
+        private readonly uint[] statsRegistersValues = new uint[StatsRegistersCount];
         private readonly DoubleWordRegisterCollection registers;
         private readonly object sync;
 
         private readonly LimitTimer nanoTimer;
 
+        private const Registers FirstStatsRegister = Registers.OctetsTransmittedLow;
+        private const Registers LastStatsRegister = Registers.UdpChecksumErrors;
+        private const uint StatsRegistersCount = (((uint)LastStatsRegister - (uint)FirstStatsRegister) / 4) + 1;
         private const uint NanosPerSecond = 1000000000;
 
         /// RX buffer descriptor format:
