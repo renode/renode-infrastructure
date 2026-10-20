@@ -1159,7 +1159,7 @@ namespace Antmicro.Renode.Peripherals.Network
             FramesTx511b256b = 0x124,
             FramesTx1023b512b = 0x128,
             FramesTx1518b1024b = 0x12C,
-            // gap intended
+            FramesTxOver1518b = 0x130,
             TransmitUnderRuns = 0x134,
             SingleCollisionFrames = 0x138,
             MultipleCollisionFrames = 0x13C,
@@ -1179,6 +1179,7 @@ namespace Antmicro.Renode.Peripherals.Network
             FramesRx511b256b = 0x174,
             FramesRx1023b512b = 0x178,
             FramesRx1518b1024b = 0x17C,
+            FramesRxOver1518b = 0x180,
             UndersizeFramesReceived = 0x184,
             OversizeFramesReceived = 0x188,
             JabbersReceived = 0x18C,
