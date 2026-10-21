@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -13,13 +13,14 @@ using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Peripherals.Bus.Wrappers;
 using Antmicro.Renode.Peripherals.Helpers;
 using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.I2C
 {
     [AllowedTranslations(AllowedTranslation.WordToDoubleWord)]
-    public class Cadence_I2C : SimpleContainer<II2CPeripheral>, IDoubleWordPeripheral, IKnownSize
+    public class Cadence_I2C : SimpleContainer<II2CPeripheral>, IDoubleWordPeripheral, IKnownSize, IHasMappedRegisters
     {
         public Cadence_I2C(IMachine machine) : base(machine)
         {
@@ -63,6 +64,8 @@ namespace Antmicro.Renode.Peripherals.I2C
         {
             return registers.Read(offset);
         }
+
+        public string OffsetToString(long offset) => registerMapper.ToString(offset);
 
         public long Size => 0x40;
 
@@ -554,6 +557,7 @@ namespace Antmicro.Renode.Peripherals.I2C
         private readonly Queue<byte> txTransfer;
         private readonly Queue<byte> rxFifo;
         private readonly DoubleWordRegisterCollection registers;
+        private readonly RegisterMapper registerMapper = new RegisterMapper(typeof(Registers));
 
         private const int FifoCapacity = 16;
         private const int MaxTransferSize = 255;
