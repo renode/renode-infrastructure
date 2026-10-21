@@ -30,10 +30,12 @@ namespace Antmicro.Renode.Peripherals.I2C
             txTransfer = new Queue<byte>();
             registers = new DoubleWordRegisterCollection(this, BuildRegisterMap());
 
+            arbitrationLost = new CadenceInterruptFlag();
             txFifoOverflow = new CadenceInterruptFlag();
             rxFifoOverflow = new CadenceInterruptFlag();
             rxFifoUnderflow = new CadenceInterruptFlag();
             targetReady = new CadenceInterruptFlag();
+            timeout = new CadenceInterruptFlag();
             transferNotAcknowledged = new CadenceInterruptFlag();
             transferNewData = new CadenceInterruptFlag();
             transferCompleted = new CadenceInterruptFlag();
@@ -354,7 +356,11 @@ namespace Antmicro.Renode.Peripherals.I2C
                 },
                 {(long)Registers.InterruptStatus, new DoubleWordRegister(this)
                     .WithReservedBits(10, 22)
-                    .WithTaggedFlag("arbitrationLostStatus", 9)
+                    .WithFlag(9,
+                        valueProviderCallback: (_) => arbitrationLost.StickyStatus,
+                        writeCallback: (_, val) => arbitrationLost.ClearSticky(val),
+                        name: "arbitrationLostStatus"
+                    )
                     .WithReservedBits(8, 1)
                     .WithFlag(7,
                         valueProviderCallback: (_) => rxFifoUnderflow.StickyStatus,
@@ -376,7 +382,11 @@ namespace Antmicro.Renode.Peripherals.I2C
                         writeCallback: (_, val) => targetReady.ClearSticky(val),
                         name: "targetReadyStatus"
                     )
-                    .WithTaggedFlag("timeoutStatus", 3)
+                    .WithFlag(3,
+                        valueProviderCallback: (_) => timeout.StickyStatus,
+                        writeCallback: (_, val) => timeout.ClearSticky(val),
+                        name: "timeoutStatus"
+                    )
                     .WithFlag(2,
                         valueProviderCallback: (_) => transferNotAcknowledged.StickyStatus,
                         writeCallback: (_, val) => transferNotAcknowledged.ClearSticky(val),
@@ -407,7 +417,10 @@ namespace Antmicro.Renode.Peripherals.I2C
                 },
                 {(long)Registers.InterruptMask, new DoubleWordRegister(this)
                     .WithReservedBits(10, 22)
-                    .WithTaggedFlag("arbitrationLostMask", 9)
+                    .WithFlag(9, FieldMode.Read,
+                        valueProviderCallback: (_) => !arbitrationLost.InterruptMask,
+                        name: "arbitrationLostMask"
+                    )
                     .WithReservedBits(8, 1)
                     .WithFlag(7, FieldMode.Read,
                         valueProviderCallback: (_) => !rxFifoUnderflow.InterruptMask,
@@ -425,7 +438,10 @@ namespace Antmicro.Renode.Peripherals.I2C
                         valueProviderCallback: (_) => !targetReady.InterruptMask,
                         name: "targetReadyMask"
                     )
-                    .WithTaggedFlag("timeoutMask", 3)
+                    .WithFlag(3, FieldMode.Read,
+                        valueProviderCallback: (_) => !timeout.InterruptMask,
+                        name: "timeoutMask"
+                    )
                     .WithFlag(2, FieldMode.Read,
                         valueProviderCallback: (_) => !transferNotAcknowledged.InterruptMask,
                         name: "transferNotAcknowledgedMask"
@@ -441,7 +457,10 @@ namespace Antmicro.Renode.Peripherals.I2C
                 },
                 {(long)Registers.InterruptEnable, new DoubleWordRegister(this)
                     .WithReservedBits(10, 22)
-                    .WithTaggedFlag("arbitrationLostInterruptEnable", 9)
+                    .WithFlag(9, FieldMode.Write,
+                        writeCallback: (_, val) => arbitrationLost.InterruptEnable(val),
+                        name: "arbitrationLostInterruptEnable"
+                    )
                     .WithReservedBits(8, 1)
                     .WithFlag(7, FieldMode.Write,
                         writeCallback: (_, val) => rxFifoUnderflow.InterruptEnable(val),
@@ -459,7 +478,10 @@ namespace Antmicro.Renode.Peripherals.I2C
                         writeCallback: (_, val) => targetReady.InterruptEnable(val),
                         name: "targetReadyInterruptEnable"
                     )
-                    .WithTaggedFlag("timeoutInterruptEnable", 3)
+                    .WithFlag(3, FieldMode.Write,
+                        writeCallback: (_, val) => timeout.InterruptEnable(val),
+                        name: "timeoutInterruptEnable"
+                    )
                     .WithFlag(2, FieldMode.Write,
                         writeCallback: (_, val) => transferNotAcknowledged.InterruptEnable(val),
                         name: "transferNotAcknowledgedInterruptEnable"
@@ -476,7 +498,10 @@ namespace Antmicro.Renode.Peripherals.I2C
                 },
                 {(long)Registers.InterruptDisable, new DoubleWordRegister(this)
                     .WithReservedBits(10, 22)
-                    .WithTaggedFlag("arbitrationLostInterruptDisable", 9)
+                    .WithFlag(9, FieldMode.Write,
+                        writeCallback: (_, val) => arbitrationLost.InterruptDisable(val),
+                        name: "arbitrationLostInterruptDisable"
+                    )
                     .WithReservedBits(8, 1)
                     .WithFlag(7, FieldMode.Write,
                         writeCallback: (_, val) => rxFifoUnderflow.InterruptDisable(val),
@@ -494,7 +519,10 @@ namespace Antmicro.Renode.Peripherals.I2C
                         writeCallback: (_, val) => targetReady.InterruptDisable(val),
                         name: "targetReadyInterruptDisable"
                     )
-                    .WithTaggedFlag("timeoutInterruptDisable", 3)
+                    .WithFlag(3, FieldMode.Write,
+                        writeCallback: (_, val) => timeout.InterruptDisable(val),
+                        name: "timeoutInterruptDisable"
+                    )
                     .WithFlag(2, FieldMode.Write,
                         writeCallback: (_, val) => transferNotAcknowledged.InterruptDisable(val),
                         name: "transferNotAcknowledgedInterruptDisable"
@@ -514,10 +542,12 @@ namespace Antmicro.Renode.Peripherals.I2C
 
         private IEnumerable<CadenceInterruptFlag> GetInterruptFlags()
         {
+            yield return arbitrationLost;
             yield return txFifoOverflow;
             yield return rxFifoOverflow;
             yield return rxFifoUnderflow;
             yield return targetReady;
+            yield return timeout;
             yield return transferNotAcknowledged;
             yield return transferNewData;
             yield return transferCompleted;
@@ -545,10 +575,12 @@ namespace Antmicro.Renode.Peripherals.I2C
         private IValueRegisterField transferAddressReg;
         private IValueRegisterField transferSize;
 
+        private readonly CadenceInterruptFlag arbitrationLost;
         private readonly CadenceInterruptFlag txFifoOverflow;
         private readonly CadenceInterruptFlag rxFifoOverflow;
         private readonly CadenceInterruptFlag rxFifoUnderflow;
         private readonly CadenceInterruptFlag targetReady;
+        private readonly CadenceInterruptFlag timeout;
         private readonly CadenceInterruptFlag transferNotAcknowledged;
         private readonly CadenceInterruptFlag transferNewData;
         private readonly CadenceInterruptFlag transferCompleted;
