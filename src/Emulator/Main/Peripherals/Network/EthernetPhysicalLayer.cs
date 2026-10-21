@@ -50,8 +50,8 @@ namespace Antmicro.Renode.Peripherals.Network
                 return (ushort)PowerSourcingEquipmentStatus;
             case Register.MDIOManageableDeviceAccessControl:
                 return (ushort)MDIOManageableDeviceAccessControl;
-            case Register.MDIOManageableDeviceAcceddAddressData:
-                return (ushort)MDIOManageableDeviceAcceddAddressData;
+            case Register.MDIOManageableDeviceAccessAddressOrData:
+                return (ushort)MDIOManageableDeviceAccessAddressOrData;
             case Register.ExtendedStatus:
                 return (ushort)ExtendedStatus;
             case Register.VendorSpecific0:
@@ -129,7 +129,7 @@ namespace Antmicro.Renode.Peripherals.Network
 
         public int MDIOManageableDeviceAccessControl { get; set; }
 
-        public int MDIOManageableDeviceAcceddAddressData { get; set; }
+        public int MDIOManageableDeviceAccessAddressOrData { get; set; }
 
         public int ExtendedStatus { get; set; }
 
@@ -181,7 +181,7 @@ namespace Antmicro.Renode.Peripherals.Network
             PowerSourcingEquipmentControl = 11,
             PowerSourcingEquipmentStatus = 12,
             MDIOManageableDeviceAccessControl = 13,
-            MDIOManageableDeviceAcceddAddressData = 14,
+            MDIOManageableDeviceAccessAddressOrData = 14,
             ExtendedStatus = 15,
             VendorSpecific0 = 16,
             VendorSpecific1 = 17,
