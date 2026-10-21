@@ -8,10 +8,11 @@
 using System;
 
 using Antmicro.Renode.Logging;
+using Antmicro.Renode.Peripherals.Bus.Wrappers;
 
 namespace Antmicro.Renode.Peripherals.Network
 {
-    public class EthernetPhysicalLayer : IPhysicalLayer<ushort>
+    public class EthernetPhysicalLayer : IPhysicalLayer<ushort>, IHasMappedRegisters
     {
         public EthernetPhysicalLayer()
         {
@@ -101,6 +102,8 @@ namespace Antmicro.Renode.Peripherals.Network
         {
         }
 
+        public string OffsetToString(long offset) => registerMapper.ToString(offset);
+
         public int BasicControl { get; set; }
 
         public int BasicStatus { get; set; }
@@ -164,6 +167,8 @@ namespace Antmicro.Renode.Peripherals.Network
         public int VendorSpecific14 { get; set; }
 
         public int VendorSpecific15 { get; set; }
+
+        private readonly RegisterMapper registerMapper = new RegisterMapper(typeof(Register));
 
         protected enum Register
         {
