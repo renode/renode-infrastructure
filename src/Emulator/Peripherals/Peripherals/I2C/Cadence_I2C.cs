@@ -67,6 +67,24 @@ namespace Antmicro.Renode.Peripherals.I2C
             return registers.Read(offset);
         }
 
+        // The Arbitration Lost interrupt is currently unused so this method enables users to test how SW handles it.
+        public void TriggerArbitrationLostInterrupt()
+        {
+            arbitrationLost.SetSticky(true);
+        }
+
+        // The RX FIFO Overflow interrupt is currently unused so this method enables users to test how SW handles it.
+        public void TriggerRxFifoOverflowInterrupt()
+        {
+            rxFifoOverflow.SetSticky(true);
+        }
+
+        // The Timeout interrupt is currently unused so this method enables users to test how SW handles it.
+        public void TriggerTimeoutInterrupt()
+        {
+            timeout.SetSticky(true);
+        }
+
         public string OffsetToString(long offset) => registerMapper.ToString(offset);
 
         public long Size => 0x40;
@@ -458,6 +476,7 @@ namespace Antmicro.Renode.Peripherals.I2C
                 {(long)Registers.InterruptEnable, new DoubleWordRegister(this)
                     .WithReservedBits(10, 22)
                     .WithFlag(9, FieldMode.Write,
+                        changeCallback: (_, newValue) => UnusedInterruptEnableChangeCallback(newValue, "Arbitration Lost", nameof(TriggerArbitrationLostInterrupt)),
                         writeCallback: (_, val) => arbitrationLost.InterruptEnable(val),
                         name: "arbitrationLostInterruptEnable"
                     )
@@ -471,6 +490,7 @@ namespace Antmicro.Renode.Peripherals.I2C
                         name: "txFifoOverflowInterruptEnable"
                     )
                     .WithFlag(5, FieldMode.Write,
+                        changeCallback: (_, newValue) => UnusedInterruptEnableChangeCallback(newValue, "RX FIFO Overflow", nameof(TriggerRxFifoOverflowInterrupt)),
                         writeCallback: (_, val) => rxFifoOverflow.InterruptEnable(val),
                         name: "rxFifoOverflowInterruptEnable"
                     )
@@ -479,6 +499,7 @@ namespace Antmicro.Renode.Peripherals.I2C
                         name: "targetReadyInterruptEnable"
                     )
                     .WithFlag(3, FieldMode.Write,
+                        changeCallback: (_, newValue) => UnusedInterruptEnableChangeCallback(newValue, "Timeout", nameof(TriggerTimeoutInterrupt)),
                         writeCallback: (_, val) => timeout.InterruptEnable(val),
                         name: "timeoutInterruptEnable"
                     )
@@ -538,6 +559,14 @@ namespace Antmicro.Renode.Peripherals.I2C
                     .WithWriteCallback((_, __) => UpdateInterrupts())
                 },
             };
+        }
+
+        private void UnusedInterruptEnableChangeCallback(bool enabled, string interruptName, string triggerMethodName)
+        {
+            if(enabled)
+            {
+                this.WarningLog("The enabled {0} interrupt is currently unused but the interrupt can be triggered from the Monitor with {1}", interruptName, triggerMethodName);
+            }
         }
 
         private IEnumerable<CadenceInterruptFlag> GetInterruptFlags()
