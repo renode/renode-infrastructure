@@ -7,6 +7,7 @@
 //
 using System;
 
+using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus.Wrappers;
 
@@ -17,6 +18,13 @@ namespace Antmicro.Renode.Peripherals.Network
         public EthernetPhysicalLayer()
         {
             BasicStatus = (ushort)(BasicStatusBit.LinkStatus | BasicStatusBit.AutoNegotiationComplete);
+
+            // Based on Linux's `MII_MMD_CTRL_*` defines from `include/uapi/linux/mii.h`.
+            mmdAccessControlRegister = new WordRegister(this)
+                .WithValueField(0, 5, out mmdAccessDevice)
+                .WithReservedBits(5, 9)
+                .WithEnumField<WordRegister, MMDAccessType>(14, 2, out mmdAccessType)
+            ;
         }
 
         public ushort Read(ushort addr)
@@ -50,9 +58,20 @@ namespace Antmicro.Renode.Peripherals.Network
             case Register.PowerSourcingEquipmentStatus:
                 return (ushort)PowerSourcingEquipmentStatus;
             case Register.MDIOManageableDeviceAccessControl:
-                return (ushort)MDIOManageableDeviceAccessControl;
+                return mmdAccessControlRegister.Read();
+            // Based on Linux's `mmd_phy_*` functions from `drivers/net/phy/phy-core.c`.
             case Register.MDIOManageableDeviceAccessAddressOrData:
-                return (ushort)MDIOManageableDeviceAccessAddressOrData;
+                if(mmdAccessType.Value == MMDAccessType.Address)
+                {
+                    return mmdAccessAddress;
+                }
+
+                this.WarningLog("Unhandled MMD read from register 0x{0:X} of device 0x{1:X}", mmdAccessAddress, mmdAccessDevice.Value);
+                if(mmdAccessType.Value == MMDAccessType.DataWithAddressPostIncrementOnReadsAndWrites)
+                {
+                    mmdAccessAddress += 1;
+                }
+                return 0;
             case Register.ExtendedStatus:
                 return (ushort)ExtendedStatus;
             case Register.VendorSpecific0:
@@ -95,11 +114,35 @@ namespace Antmicro.Renode.Peripherals.Network
 
         public void Write(ushort addr, ushort val)
         {
-            this.LogUnhandledWrite(addr, val);
+            switch((Register)addr)
+            {
+            case Register.MDIOManageableDeviceAccessControl:
+                mmdAccessControlRegister.Write(addr, val);
+                break;
+            // Based on Linux's `mmd_phy_*` functions from `drivers/net/phy/phy-core.c`.
+            case Register.MDIOManageableDeviceAccessAddressOrData:
+                if(mmdAccessType.Value == MMDAccessType.Address)
+                {
+                    mmdAccessAddress = val;
+                    return;
+                }
+
+                this.WarningLog("Unhandled MMD write to register 0x{0:X} of device 0x{1:X}, value 0x{2:X}", mmdAccessAddress, mmdAccessDevice.Value, val);
+                if(mmdAccessType.Value == MMDAccessType.DataWithAddressPostIncrementOnReadsAndWrites || mmdAccessType.Value == MMDAccessType.DataWithAddressPostIncrementOnWrites)
+                {
+                    mmdAccessAddress += 1;
+                }
+                break;
+            default:
+                this.LogUnhandledWrite(addr, val);
+                break;
+            }
         }
 
         public void Reset()
         {
+            mmdAccessAddress = 0x0;
+            mmdAccessControlRegister.Reset();
         }
 
         public string OffsetToString(long offset) => registerMapper.ToString(offset);
@@ -130,9 +173,23 @@ namespace Antmicro.Renode.Peripherals.Network
 
         public int PowerSourcingEquipmentStatus { get; set; }
 
-        public int MDIOManageableDeviceAccessControl { get; set; }
+        public ushort MDIOManageableDeviceAccessAddress
+        {
+            get => mmdAccessAddress;
+            set => mmdAccessAddress = value;
+        }
 
-        public int MDIOManageableDeviceAccessAddressOrData { get; set; }
+        public ushort MDIOManageableDeviceAccessDevice
+        {
+            get => (ushort)mmdAccessDevice.Value;
+            set => mmdAccessDevice.Value = value;
+        }
+
+        public MMDAccessType MDIOManageableDeviceAccessType
+        {
+            get => mmdAccessType.Value;
+            set => mmdAccessType.Value = value;
+        }
 
         public int ExtendedStatus { get; set; }
 
@@ -168,7 +225,21 @@ namespace Antmicro.Renode.Peripherals.Network
 
         public int VendorSpecific15 { get; set; }
 
+        private ushort mmdAccessAddress;
+
+        private readonly WordRegister mmdAccessControlRegister;
+        private readonly IValueRegisterField mmdAccessDevice;
+        private readonly IEnumRegisterField<MMDAccessType> mmdAccessType;
         private readonly RegisterMapper registerMapper = new RegisterMapper(typeof(Register));
+
+        // Based on Linux's `MII_MMD_CTRL_*` defines from `include/uapi/linux/mii.h`.
+        public enum MMDAccessType
+        {
+            Address,
+            Data,
+            DataWithAddressPostIncrementOnReadsAndWrites,
+            DataWithAddressPostIncrementOnWrites,
+        }
 
         protected enum Register
         {
