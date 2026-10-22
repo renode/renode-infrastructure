@@ -120,7 +120,7 @@ namespace Antmicro.Renode.Network
         {
             get
             {
-                return UnderlyingPacket.BytesHighPerformance.Length;
+                return UnderlyingPacket.BytesHighPerformance.Length + (crc?.Length ?? 0);
             }
         }
 
