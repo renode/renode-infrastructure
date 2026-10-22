@@ -586,10 +586,10 @@ namespace Antmicro.Renode.Peripherals.Network
         private void SendSingleFrame(IEnumerable<byte> bytes, bool isCRCIncluded)
         {
             var bytesArray = bytes.ToArray();
-            EnsureArrayLength(bytesArray, isCRCIncluded ? 64 : 60);
+            var addCrc = !isCRCIncluded && checksumGeneratorEnabled.Value;
+            EnsureArrayLength(ref bytesArray, EthernetFrame.FrameSizeMinimum - (addCrc ? EthernetFrame.CRCLength : 0));
 
             EthernetFrame frame;
-            var addCrc = !isCRCIncluded && checksumGeneratorEnabled.Value;
             if(!Misc.TryCreateFrameOrLogWarning(this, bytesArray, out frame, addCrc))
             {
                 return;
@@ -618,7 +618,7 @@ namespace Antmicro.Renode.Peripherals.Network
             }
         }
 
-        private void EnsureArrayLength(byte[] bytesArray, int length)
+        private void EnsureArrayLength(ref byte[] bytesArray, int length)
         {
             if(bytesArray.Length < length)
             {
