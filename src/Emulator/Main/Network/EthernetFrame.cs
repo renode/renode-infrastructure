@@ -30,7 +30,7 @@ namespace Antmicro.Renode.Network
             switch(crcMode)
             {
             case CRCMode.NoOperation:
-                if(data.Length >= MinFrameSizeWithoutCRC)
+                if(data.Length >= FrameSizeAbsoluteMinimum)
                 {
                     frame = new EthernetFrame(data);
                     return true;
@@ -39,7 +39,7 @@ namespace Antmicro.Renode.Network
             case CRCMode.Add:
             case CRCMode.Replace:
             case CRCMode.Keep:
-                if(data.Length >= MinFrameSizeWithoutCRC + CRCLength)
+                if(data.Length >= FrameSizeAbsoluteMinimum + CRCLength)
                 {
                     var noCrcData = crcMode == CRCMode.Add ? data : data.Take(data.Length - CRCLength).ToArray();
                     var crc = (crcMode == CRCMode.Keep ? data.Skip(data.Length - CRCLength) : ComputeCRC(noCrcData)).ToArray();
@@ -56,20 +56,6 @@ namespace Antmicro.Renode.Network
         {
             return CompareCRC(GetCRCFromPacket(data), CalculateCRCFromPayload(data));
         }
-
-        // note: the length 18 covers only:
-        // * mac destination (6)
-        // * mac source (6)
-        // * 802.1Q tag (4)
-        // * ether type or length (2)
-        // and is chosen so that Packet .NET doesn't crash
-        // when parsing the packet;
-        // according to the ethernet specs the packet must
-        // be at least 64 bits long, but since not all
-        // ethernet models in Renode support automatic
-        // padding the selected value is a compromise
-        public static int MinFrameSizeWithoutCRC = 18;
-        public static int CRCLength = 4;
 
         public void FillWithChecksums(EtherType[] supportedEtherTypes, IPProtocolType[] supportedIpProtocolTypes, bool updateEthernetCrc = true)
         {
@@ -146,9 +132,32 @@ namespace Antmicro.Renode.Network
             }
         }
 
-        // 1500 byte upper layer IP packet with 14 byte frame header and 4 byte frame trailer
-        public static readonly int MaximumFrameSize = 1518;
-        public static readonly int RuntPacketMaximumSize = 63;
+        public const ushort CRCLength = FrameCheckSequenceBytes;
+
+        public const ushort FrameCheckSequenceBytes = 4;
+
+        // note: the length 18 covers only:
+        // * mac destination (6)
+        // * mac source (6)
+        // * 802.1Q tag (4)
+        // * ether type or length (2)
+        // and is chosen so that Packet .NET doesn't crash
+        // when parsing the packet;
+        // according to the ethernet specs the packet must
+        // be at least 64 bits long, but since not all
+        // ethernet models in Renode support automatic
+        // padding the selected value is a compromise
+        public const ushort FrameSizeAbsoluteMinimum = 18;
+
+        // This size is generally required by Ethernet specs because of collision detection but:
+        // 1. frames can be smaller if they don't go through physical medium but, eg., TAP interface,
+        // 2. required padding and Frame Check Sequence bytes are often automatically stripped and invisible in, eg, Wireshark.
+        //
+        // The size includes 4 Frame Check Sequence bytes.
+        public const ushort FrameSizeMinimum = 64;
+
+        // 1500 byte payload with 14 byte frame header and 4 byte frame trailer
+        public const ushort FrameSizeMaximum = 1518;
 
         private static IEnumerable<byte> ComputeCRC(byte[] data, int? lenght = null)
         {

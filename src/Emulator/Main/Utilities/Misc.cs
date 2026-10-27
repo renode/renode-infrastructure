@@ -123,7 +123,7 @@ namespace Antmicro.Renode.Utilities
                 return true;
             }
             source.Log(LogLevel.Warning, "Insufficient data to create an ethernet frame, expected {0} bytes but got {1} bytes.",
-                    EthernetFrame.MinFrameSizeWithoutCRC + (addCrc ? 0 : EthernetFrame.CRCLength), data.Length);
+                    EthernetFrame.FrameSizeAbsoluteMinimum + (addCrc ? 0 : EthernetFrame.CRCLength), data.Length);
             return false;
         }
 

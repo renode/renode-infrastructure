@@ -242,8 +242,8 @@ namespace Antmicro.Renode.Peripherals.Network
             var byteCount = 1 + writeBackStructure.PacketLength;
             IncrementByteCounter(rxByteCounter, rxByteCounterInterrupt, byteCount);
 
-            var isRuntPacket = writeBackStructure.PacketLength <= EthernetFrame.RuntPacketMaximumSize;
-            var lengthOutOfRange = frame.Length > EthernetFrame.MaximumFrameSize;
+            var isRuntPacket = writeBackStructure.PacketLength < EthernetFrame.FrameSizeMinimum;
+            var lengthOutOfRange = frame.Length > EthernetFrame.FrameSizeMaximum;
             var isNontypePacket = writeBackStructure.LengthTypeField != PacketKind.TypePacket;
             var lengthMismatch = frame.Length != writeBackStructure.PacketLength;
 
