@@ -63,18 +63,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             base.Reset();
         }
 
-        public IReadOnlyDictionary<int, IGPIO> Connections
-        {
-            get; private set;
-        }
+        public IReadOnlyDictionary<int, IGPIO> Connections { get; private set; }
 
-        public long Size
-        {
-            get
-            {
-                return 0x400;
-            }
-        }
+        public long Size => 0x400;
 
         private void CreateRegisters()
         {
