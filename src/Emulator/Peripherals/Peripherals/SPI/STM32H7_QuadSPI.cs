@@ -138,7 +138,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 .WithTaggedFlag("Flash memory selection", 7)
                 .WithValueField(8, 5, out fifoThreshold, name: "FIFO threshold level")
                 .WithReservedBits(13, 3)
-                .WithTaggedFlag("Transfer error interrupt enable", 16)
+                .WithTaggedFlag("Transfer error interrupt enable", 16, silent: true)
                 .WithFlag(17, out transferCompleteIrqEnable, name: "Transfer complete interrupt enable")
                 .WithFlag(18, out fifoThresholdInterruptEnable, name: "FIFO threshold interrupt enable")
                 .WithFlag(19, out statusMatchInterruptEnable, name: "Status match interrupt enable")
