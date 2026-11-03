@@ -12,6 +12,8 @@ using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
 
+#nullable enable
+
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
     public sealed class STM32_SYSCFG : BasicDoubleWordPeripheral, INumberedGPIOOutput, IKnownSize, ILocalGPIOReceiver
