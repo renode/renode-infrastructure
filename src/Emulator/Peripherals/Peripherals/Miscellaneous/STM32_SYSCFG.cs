@@ -93,8 +93,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 var reg = new DoubleWordRegister(this, 0);
                 for(var fieldNumber = 0; fieldNumber < 4; ++fieldNumber)
                 {
-                    var rn = regNumber;
-                    var fn = fieldNumber;
                     var pinNumber = regNumber * 4 + fieldNumber;
                     extiMappings[pinNumber] = reg.DefineValueField(4 * fieldNumber, 4, name: "EXTI" + pinNumber,
                         changeCallback: (_, portNumber) =>
