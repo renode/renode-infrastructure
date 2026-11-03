@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -11,13 +11,12 @@ using System.Collections.ObjectModel;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
-using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
-    public sealed class STM32_SYSCFG : IDoubleWordPeripheral, INumberedGPIOOutput, IKnownSize, ILocalGPIOReceiver
+    public sealed class STM32_SYSCFG : BasicDoubleWordPeripheral, INumberedGPIOOutput, IKnownSize, ILocalGPIOReceiver
     {
-        public STM32_SYSCFG()
+        public STM32_SYSCFG(IMachine machine) : base(machine)
         {
             var gpios = new Dictionary<int, IGPIO>();
             for(var i = 0; i < GpioPins; ++i)
@@ -26,7 +25,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
             Connections = new ReadOnlyDictionary<int, IGPIO>(gpios);
             internalReceiversCache = new Dictionary<int, InternalReceiver>();
-            registers = CreateRegisters();
+            CreateRegisters();
         }
 
         /* The pattern to connect IRQs in REPL would be:
@@ -46,17 +45,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             return receiver;
         }
 
-        public uint ReadDoubleWord(long offset)
-        {
-            return registers.Read(offset);
-        }
-
-        public void WriteDoubleWord(long offset, uint value)
-        {
-            registers.Write(offset, value);
-        }
-
-        public void Reset()
+        public override void Reset()
         {
             foreach(var connection in Connections.Values)
             {
@@ -69,7 +58,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     receiver.UpdateGPIO(pin);
                 }
             }
-            registers.Reset();
+            base.Reset();
         }
 
         public IReadOnlyDictionary<int, IGPIO> Connections
@@ -85,9 +74,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
         }
 
-        private DoubleWordRegisterCollection CreateRegisters()
+        private void CreateRegisters()
         {
-            var map = new Dictionary<long, DoubleWordRegister>();
             for(var regNumber = 0; regNumber < 4; ++regNumber)
             {
                 var reg = new DoubleWordRegister(this, 0);
@@ -102,12 +90,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                         }
                     );
                 }
-                map.Add((long)Registers.ExternalInterruptConfiguration1 + 4 * regNumber, reg);
+                RegistersCollection.AddRegister((long)Registers.ExternalInterruptConfiguration1 + 4 * regNumber, reg);
             }
-            return new DoubleWordRegisterCollection(this, map);
         }
 
-        private readonly DoubleWordRegisterCollection registers;
         private readonly Dictionary<int, InternalReceiver> internalReceiversCache;
 
         private readonly IValueRegisterField[] extiMappings = new IValueRegisterField[GpioPins];
