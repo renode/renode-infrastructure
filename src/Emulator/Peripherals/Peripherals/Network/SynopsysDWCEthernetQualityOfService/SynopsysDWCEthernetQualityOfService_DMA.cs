@@ -799,7 +799,7 @@ namespace Antmicro.Renode.Peripherals.Network
                             case RegisterSourceAddressOperation.MACAddressFromInputSignals:
                                 if(!parent.externalMacAddress.HasValue)
                                 {
-                                    this.Log(LogLevel.Warning, "Attempted to use external MAC address, but no address was provied");
+                                    this.Log(LogLevel.Warning, "Attempted to use external MAC address, but no address was provided");
                                 }
                                 else
                                 {
