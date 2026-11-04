@@ -22,9 +22,10 @@ namespace Antmicro.Renode.Peripherals.Crypto;
 // This is an implementation of: https://chipsalliance.github.io/caliptra-web/docs/2.1/hardware/hardware_spec.html#ecc
 public class Caliptra_ECC : BasicDoubleWordPeripheral, IKnownSize
 {
-    public Caliptra_ECC(IMachine machine, Caliptra_KeyVault keyVault) : base(machine)
+    public Caliptra_ECC(IMachine machine, Caliptra_KeyVault keyVault, Caliptra_SHA512 sha512) : base(machine)
     {
         this.keyVault = keyVault;
+        this.sha512 = sha512;
 
         DefineRegisters();
         Reset();
@@ -82,7 +83,15 @@ public class Caliptra_ECC : BasicDoubleWordPeripheral, IKnownSize
                     }
                 },
                 name: "ZEROIZE")
-            .WithTaggedFlag("PCR_SIGN", 3)
+            .WithFlag(3, FieldMode.Write,
+                writeCallback: (_, val) =>
+                {
+                    if(val)
+                    {
+                        StartPcrSign();
+                    }
+                },
+                name: "PCR_SIGN")
             .WithFlag(4, FieldMode.Write,
                 writeCallback: (_, val) =>
                 {
@@ -361,11 +370,13 @@ public class Caliptra_ECC : BasicDoubleWordPeripheral, IKnownSize
         BitHelper.ToUintAndCopy(pubY, pubKeyY, littleEndian: false);
     }
 
-    private void ExecuteSign(byte[] messageBytes)
+    private void ExecuteSign(byte[] messageBytes, uint[] explicitKey = null)
     {
         this.Log(LogLevel.Debug, "Executing ECC Sign");
 
-        var privKey = BitHelper.ToBigEndianBytes(privKeyIn);
+        uint[] keyToUse = explicitKey ?? privKeyIn;
+
+        var privKey = BitHelper.ToBigEndianBytes(keyToUse);
         byte[] h = messageBytes;
 
         byte[] k = HMAC_DRBG.Generate(privKey, h);
@@ -432,6 +443,30 @@ public class Caliptra_ECC : BasicDoubleWordPeripheral, IKnownSize
         byte[] rPrimeBytes = rPrime.ToByteArrayUnsigned();
 
         BitHelper.ToUintAndCopy(rPrimeBytes, verifyR, littleEndian: false);
+    }
+
+    private void StartPcrSign()
+    {
+        eccReady.Value = false;
+        eccValid.Value = false;
+
+        uint[] pcrDigest = sha512.ShaPcrDigest;
+        byte[] messageBytes = BitHelper.ToBigEndianBytes(pcrDigest);
+
+        if(keyVault.TryGetKey(kvEntryForSigning, out var key, Caliptra_KeyVault.DestinationCode.EccPKey))
+        {
+            ExecuteSign(messageBytes, key);
+            kvRdPkeyStatusError.Value = KeyVaultOperationError.Success;
+        }
+        else
+        {
+            kvRdPkeyStatusError.Value = KeyVaultOperationError.ReadFail;
+            this.ErrorLog("Failed to load PCR signing key from slot {0}", kvEntryForSigning);
+        }
+        kvRdPkeyStatusValid.Value = true;
+
+        eccReady.Value = true;
+        eccValid.Value = true;
     }
 
     private void ExecuteECDH()
@@ -554,6 +589,10 @@ public class Caliptra_ECC : BasicDoubleWordPeripheral, IKnownSize
     private readonly byte[] kvSeed = new byte[BlockSizeInBytes];
 
     private readonly Caliptra_KeyVault keyVault;
+    private readonly Caliptra_SHA512 sha512;
+
+    // Hardcoded in RTL (KV_ENTRY_FOR_ECC_SIGNING = 7)
+    private readonly uint kvEntryForSigning = 7;
 
     private const string CurveName = "P-384";
     private const int BlockSizeInBytes = 48;
