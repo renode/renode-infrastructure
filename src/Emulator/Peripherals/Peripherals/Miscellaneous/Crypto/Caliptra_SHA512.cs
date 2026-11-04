@@ -5,8 +5,10 @@
 // Full license text is available in 'licenses/MIT.txt'.
 //
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Security.Cryptography;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
@@ -20,9 +22,10 @@ namespace Antmicro.Renode.Peripherals.Crypto;
 // This is an implementation of: https://chipsalliance.github.io/caliptra-web/docs/2.1/hardware/hardware_spec.html#sha512sha384
 public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
 {
-    public Caliptra_SHA512(IMachine machine, Caliptra_KeyVault keyVault) : base(machine)
+    public Caliptra_SHA512(IMachine machine, Caliptra_KeyVault keyVault, Caliptra_PCRVault pcrVault) : base(machine)
     {
         this.keyVault = keyVault;
+        this.pcrVault = pcrVault;
 
         DefineRegisters();
         Reset();
@@ -33,18 +36,18 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
         base.Reset();
 
         shaReady.Value = true;
+        shaPcrReady.Value = true;
 
         Array.Clear(shaDigest);
         Array.Clear(shaBlock);
         Array.Clear(shaPcrDigest);
-        Array.Clear(kvBlock);
-
-        blockFromKeyVault = false;
 
         cryptoEngine?.Reset();
     }
 
     public long Size => 0xA14;
+
+    public uint[] ShaPcrDigest => shaPcrDigest;
 
     private static byte[] ToBigEndianBytes(IValueRegisterField[] reg)
     {
@@ -131,7 +134,16 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
 
         Registers.Block.DefineMany(this, (uint)shaBlock.Length, (register, idx) =>
         {
-            register.WithValueField(0, 32, FieldMode.Write, writeCallback: (_, val) => shaBlock[idx] = (uint)val, name: $"Block_{idx}");
+            register.WithValueField(0, 32, FieldMode.Write, writeCallback: (_, val) =>
+            {
+                // If pcrHashExtend is active, software cannot modify the first 12 dwords
+                // because they already contain the PCR data loaded by HandlePvRead
+                if(pcrHashExtend.Value && idx < 12)
+                {
+                    return;
+                }
+                shaBlock[idx] = (uint)val;
+            }, name: $"Block_{idx}");
         });
 
         Registers.Digest.DefineMany(this, (uint)shaDigest.Length, (register, idx) =>
@@ -139,28 +151,29 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
             register.WithValueField(0, 32, valueProviderCallback: _ => shaDigest[idx], writeCallback: (_, val) => shaDigest[idx] = (uint)val, name: $"Digest_{idx}");
         });
 
-        Registers.KeyVaultReadControl.Define(this)
+        Registers.VaultReadControl.Define(this)
             .WithFlag(0,
                 writeCallback: (_, val) =>
                 {
-                    if(val)
+                    if(val && pcrHashExtend.Value)
                     {
-                        HandleKvRead();
+                        HandlePvRead();
                     }
                 },
                 name: "read_en")
             .WithValueField(1, 5, out kvReadEntry, name: "read_entry")
-            .WithTaggedFlag("pcr_hash_extend", 6)
+            .WithFlag(6, out pcrHashExtend, name: "pcr_hash_extend")
             .WithReservedBits(7, 25);
 
-        Registers.KeyVaultReadStatus.Define(this)
+        Registers.VaultReadStatus.Define(this)
             .WithFlag(0, FieldMode.Read, valueProviderCallback: _ => true, name: "READY")
             .WithFlag(1, out kvRdStatusValid, name: "VALID")
             .WithEnumField(2, 8, out kvRdStatusError, FieldMode.Read, name: "ERROR")
             .WithReservedBits(10, 22);
 
         Registers.KeyVaultWriteControl.Define(this)
-            .WithFlag(0, out kvWriteEn, name: "write_en")
+            // There is no connection to the key vault, only to the PCR vault. PCR writes occur only when the pcr_hash_extend flag is set
+            .WithTaggedFlag("write_en", 0)
             .WithValueField(1, 5, out kvWriteEntry, name: "write_entry")
             .WithEnumField(6, 9, out kvTagWriteAllowed, name: "dest_valid")
             .WithReservedBits(15, 17);
@@ -289,6 +302,8 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
 
     private void ProcessBlock(bool initEngine)
     {
+        this.Log(LogLevel.Debug, "Processing SHA block");
+
         shaReady.Value = false;
         shaValid.Value = false;
 
@@ -304,35 +319,40 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
             cryptoEngine.SetCurrentDigest(currentDigestBytes, 0);
         }
 
-        var blockBytes = blockFromKeyVault ? kvBlock : BitHelper.ToBigEndianBytes(shaBlock);
-        this.Log(LogLevel.Debug, "Processing SHA block (data from KV: {0})", blockFromKeyVault);
+        var blockBytes = BitHelper.ToBigEndianBytes(shaBlock);
 
         cryptoEngine.BlockUpdate(blockBytes, 0, blockBytes.Length);
 
         var fullDigest = new byte[DigestSizeInBytes];
         int digestSize = cryptoEngine.GetCurrentDigest(fullDigest, 0);
 
-        if(kvWriteEn.Value && shaLast.Value)
+        if(shaLast.Value)
         {
-            var kvOutput = new byte[digestSize];
-            Array.Copy(fullDigest, kvOutput, digestSize);
-
-            uint slotId = (uint)kvWriteEntry.Value;
-            bool success = keyVault.TrySetKey(slotId, BitHelper.ToUInt32Array(kvOutput, littleEndian: false), kvTagWriteAllowed.Value);
-
-            if(success)
+            if(pcrHashExtend.Value)
             {
-                kvWrStatusError.Value = KeyVaultOperationError.Success;
+                uint[] pcrOutput = BitHelper.ToUInt32Array(fullDigest, littleEndian: false);
+                uint[] pcrData = pcrOutput.Take(pcrVault.PcrSizeDwords).ToArray();
+
+                uint targetSlot = (uint)kvReadEntry.Value;
+                this.Log(LogLevel.Debug, "PCR Vault write triggered to slot {0}", targetSlot);
+                bool success = pcrVault.TrySetPcr(targetSlot, pcrData);
+
+                if(success)
+                {
+                    kvWrStatusError.Value = KeyVaultOperationError.Success;
+                }
+                else
+                {
+                    kvWrStatusError.Value = KeyVaultOperationError.WriteFail;
+                }
+
+                pcrHashExtend.Value = false;
+                kvWrStatusValid.Value = true;
             }
             else
             {
-                kvWrStatusError.Value = KeyVaultOperationError.WriteFail;
+                BitHelper.ToUintAndCopy(fullDigest, shaDigest, littleEndian: false);
             }
-
-            kvWrStatusValid.Value = true;
-
-            Array.Clear(shaDigest);
-            kvWriteEn.Value = false;
         }
         else
         {
@@ -343,14 +363,18 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
         shaValid.Value = true;
     }
 
-    private void HandleKvRead()
+    private void HandlePvRead()
     {
-        this.Log(LogLevel.Debug, "Key Vault read triggered from entry {0}", kvReadEntry.Value);
+        this.Log(LogLevel.Debug, "PCR Vault read triggered from entry {0}", kvReadEntry.Value);
 
-        if(keyVault.TryGetKey((uint)kvReadEntry.Value, out var key, Caliptra_KeyVault.DestinationCode.None))
+        if(pcrVault.TryGetPcr((uint)kvReadEntry.Value, out var pcr))
         {
-            Array.Copy(BitHelper.ToBigEndianBytes(key), kvBlock, BlockSizeInBytes);
-            blockFromKeyVault = true;
+            Array.Clear(shaBlock);
+            for(int i = 0; i < pcr.Length; ++i)
+            {
+                shaBlock[i] = pcr[i];
+            }
+
             kvRdStatusError.Value = KeyVaultOperationError.Success;
         }
         else
@@ -361,10 +385,42 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
         kvRdStatusValid.Value = true;
     }
 
+    // This is an implementation of: https://github.com/chipsalliance/caliptra-rtl/blob/main/src/pcrvault/rtl/pv_gen_hash.sv
     private void StartGenPcrHash()
     {
-        // PCR vault is not implemented yet
-        this.Log(LogLevel.Error, "PCR hash generation requested, but the PCR Vault is not implemented yet.");
+        shaPcrReady.Value = false;
+        shaPcrValid.Value = false;
+
+        this.Log(LogLevel.Debug, "Executing GenPcrHash");
+
+        var messageBuffer = new List<byte>();
+
+        for(uint slot = 0; slot < pcrVault.SlotsCount; slot++)
+        {
+            if(pcrVault.TryGetPcr(slot, out uint[] pcrBytes))
+            {
+                messageBuffer.AddRange(BitHelper.ToBigEndianBytes(pcrBytes));
+            }
+            else
+            {
+                this.ErrorLog("Failed to read PCR slot {0} during GenPcrHash, treating as all zeroes", slot);
+                messageBuffer.AddRange(new byte[pcrVault.PcrSizeBytes]);
+            }
+        }
+
+        var nonceBytes = ToBigEndianBytes(shaPcrNonce);
+        messageBuffer.AddRange(nonceBytes);
+
+        byte[] finalDigest;
+        using(var sha384 = SHA384.Create())
+        {
+            finalDigest = sha384.ComputeHash(messageBuffer.ToArray());
+        }
+
+        BitHelper.ToUintAndCopy(finalDigest, shaPcrDigest, littleEndian: false);
+
+        shaPcrReady.Value = true;
+        shaPcrValid.Value = true;
     }
 
     private IEnumRegisterField<ShaMode> shaMode;
@@ -373,9 +429,9 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
     private IFlagRegisterField shaReady;
     private IFlagRegisterField shaValid;
     private IValueRegisterField kvReadEntry;
+    private IFlagRegisterField pcrHashExtend;
     private IFlagRegisterField kvRdStatusValid;
     private IEnumRegisterField<KeyVaultOperationError> kvRdStatusError;
-    private IFlagRegisterField kvWriteEn;
     private IValueRegisterField kvWriteEntry;
     private IEnumRegisterField<Caliptra_KeyVault.DestinationCode> kvTagWriteAllowed;
     private IFlagRegisterField kvWrStatusValid;
@@ -385,16 +441,14 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
 
     private LongDigest cryptoEngine;
 
-    private bool blockFromKeyVault;
-
     private readonly IValueRegisterField[] shaPcrNonce = new IValueRegisterField[8];
 
     private readonly uint[] shaBlock = new uint[BlockSize];
     private readonly uint[] shaDigest = new uint[DigestSize];
     private readonly uint[] shaPcrDigest = new uint[DigestSize];
-    private readonly byte[] kvBlock = new byte[BlockSizeInBytes];
 
     private readonly Caliptra_KeyVault keyVault;
+    private readonly Caliptra_PCRVault pcrVault;
 
     private const int BlockSize = 32;
     private const int DigestSize = 16;
@@ -428,8 +482,8 @@ public class Caliptra_SHA512 : BasicDoubleWordPeripheral, IKnownSize
         Block = 0x080,
         Digest = 0x100,
 
-        KeyVaultReadControl = 0x600,
-        KeyVaultReadStatus = 0x604,
+        VaultReadControl = 0x600,
+        VaultReadStatus = 0x604,
         KeyVaultWriteControl = 0x608,
         KeyVaultWriteStatus = 0x60C,
         GenPcrHashNonce = 0x610,
