@@ -18,7 +18,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
     public sealed class STM32_SYSCFG : BasicDoubleWordPeripheral, INumberedGPIOOutput, IKnownSize, ILocalGPIOReceiver
     {
-        public STM32_SYSCFG(IMachine machine) : base(machine)
+        public STM32_SYSCFG(IMachine machine, STM32Series? series = null) : base(machine)
         {
             var gpios = new Dictionary<int, IGPIO>();
             for(var i = 0; i < GpioPins; ++i)
@@ -27,7 +27,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
             Connections = new ReadOnlyDictionary<int, IGPIO>(gpios);
             internalReceiversCache = new Dictionary<int, InternalReceiver>();
-            CreateEXTIRegisters();
+            DefineRegisters(series);
         }
 
         /* The pattern to connect IRQs in REPL would be:
@@ -66,6 +66,18 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public IReadOnlyDictionary<int, IGPIO> Connections { get; private set; }
 
         public long Size => 0x400;
+
+        private void DefineRegisters(STM32Series? series)
+        {
+            CreateEXTIRegisters();
+
+            if(series == STM32Series.H7)
+            {
+                Registers.PowerControl.Define(this)
+                    .WithFlag(0, name: "ODEN")
+                    .WithReservedBits(1, 30);
+            }
+        }
 
         private void CreateEXTIRegisters()
         {
