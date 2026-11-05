@@ -76,6 +76,24 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 Registers.PowerControl.Define(this)
                     .WithFlag(0, name: "ODEN")
                     .WithReservedBits(1, 30);
+                Registers.PeripheralModeConfiguration.Define(this)
+                    .WithTaggedFlag("I2C1FMP", 0)
+                    .WithTaggedFlag("I2C2FMP", 1)
+                    .WithTaggedFlag("I2C3FMP", 2)
+                    .WithTaggedFlag("I2C4FMP", 3)
+                    .WithTaggedFlag("PB6FMP", 4)
+                    .WithTaggedFlag("PB7FMP", 5)
+                    .WithTaggedFlag("PB8FMP", 6)
+                    .WithTaggedFlag("PB9FMP", 7)
+                    .WithTaggedFlag("BOOSTE", 8)
+                    .WithTaggedFlag("BOOSTVDDSEL", 9)
+                    .WithReservedBits(10, 11)
+                    .WithTaggedFlags("EPIS", 21, 3)
+                    .WithTaggedFlag("PA0SO", 24)
+                    .WithTaggedFlag("PA1SO", 25)
+                    .WithTaggedFlag("PA2SO", 26)
+                    .WithTaggedFlag("PA3SO", 27)
+                    .WithReservedBits(28, 3);
             }
         }
 
