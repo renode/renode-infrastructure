@@ -27,7 +27,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
             Connections = new ReadOnlyDictionary<int, IGPIO>(gpios);
             internalReceiversCache = new Dictionary<int, InternalReceiver>();
-            CreateRegisters();
+            CreateEXTIRegisters();
         }
 
         /* The pattern to connect IRQs in REPL would be:
@@ -67,7 +67,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public long Size => 0x400;
 
-        private void CreateRegisters()
+        private void CreateEXTIRegisters()
         {
             for(var regNumber = 0; regNumber < 4; ++regNumber)
             {
