@@ -414,6 +414,12 @@ public partial class ARM_EthosU55
         return (Math.Min(padTop, 127), Math.Min(padLeft, 127), Math.Min(padBottom, 128), Math.Min(padRight, 128));
     }
 
+    // The U55 does not support the U85's chaining feature.
+    protected override bool AddOperationToChain(bool useIfm, bool useIfm2, bool append)
+    {
+        return true;
+    }
+
     // Adapted from:
     // https://github.com/tensorflow/tflite-micro/blob/7b49bf8dd673394808938aae9a255323d2573a02/tensorflow/lite/micro/kernels/internal/reference/integer_ops/tanh.h#L95
     private static long EvaluateTanh(long value)

@@ -475,6 +475,8 @@ public abstract partial class ARM_EthosBase
     // U55 does not use different input formats
     protected abstract bool TryGetAccumulatorInputType(out AccumulatorInput accumulatorInput);
 
+    protected abstract bool AddOperationToChain(bool useIfm, bool useIfm2, bool append);
+
     // U55: 31 (Vela pooling scale); U85: 30 (TRM rescale).
     protected abstract int AveragePoolReciprocalBits { get; }
 
