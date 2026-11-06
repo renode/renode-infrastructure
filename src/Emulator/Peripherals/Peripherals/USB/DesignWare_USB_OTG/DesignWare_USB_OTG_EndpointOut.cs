@@ -29,7 +29,20 @@ public partial class DesignWare_USB_OTG
 
         public void SetInterruptsForPacket(RxPacket packet)
         {
-            if(packet.Data.Length > 0)
+            var oldSize = transferSizeField.Value;
+
+            if((ulong)packet.Data.Length < MaxPacketSize)
+            {
+                transferSizeField.Value = 0;
+            }
+            else
+            {
+                transferSizeField.Value -= Math.Min(transferSizeField.Value, (ulong)packet.Data.Length);
+            }
+
+            parent.DebugLog("Out endpoint #{0} - reduced transfer size from {1} to {2} with {3} bytes, count {4} (setup: {5})", endpointNumber, oldSize, transferSizeField.Value, packet.Data.Length, packetCountField.Value, packet.IsSetup);
+
+            if(transferSizeField.Value == 0)
             {
                 transferCompleteInterruptFlag.Value = true;
             }
