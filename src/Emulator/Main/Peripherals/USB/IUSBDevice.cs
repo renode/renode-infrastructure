@@ -165,8 +165,6 @@ public interface IUSBPipeWrite
 
 public interface IUSBPipeRead
 {
-    event Action NewPacket;
-
     bool TryRead(out byte[]? data);
 
     // NOTE: If multiple reads are requested at once, earlier calls to `Read*` will take precedence over later onces
@@ -245,6 +243,8 @@ public interface IUSBPipeRead
             collectChunk();
         }
     }
+
+    event Action NewPacket;
 
     static Action<byte[]> WrapReadCallbackInDelay(Action<byte[]> cb)
     {
