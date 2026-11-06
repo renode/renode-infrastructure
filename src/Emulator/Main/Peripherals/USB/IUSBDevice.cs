@@ -173,8 +173,6 @@ public interface IUSBPipeRead
         var calledBack = false;
         var packetLock = new object();
 
-        cb = WrapReadCallbackInDelay(cb);
-
         Action? collectChunk = null;
         collectChunk = () =>
         {
@@ -192,7 +190,7 @@ public interface IUSBPipeRead
                 calledBack = true;
                 NewPacket -= collectChunk;
             }
-            cb(data!);
+            IUSBConnection.DelayForTransmission(data!.Length, () => cb(data!));
         };
 
         lock(this)
@@ -210,8 +208,6 @@ public interface IUSBPipeRead
         var calledBack = false;
         var data = new List<byte>();
         var packetLock = new object();
-
-        cb = WrapReadCallbackInDelay(cb);
 
         Action? collectChunk = null;
         collectChunk = () =>
@@ -233,7 +229,7 @@ public interface IUSBPipeRead
                 calledBack = true;
                 NewPacket -= collectChunk;
             }
-            cb(data.ToArray());
+            IUSBConnection.DelayForTransmission(data.Count, () => cb(data.ToArray()));
         };
 
         lock(this)
@@ -244,29 +240,23 @@ public interface IUSBPipeRead
     }
 
     event Action NewPacket;
+}
 
-    static Action<byte[]> WrapReadCallbackInDelay(Action<byte[]> cb)
+public interface IUSBConnection : IDisposable
+{
+    public static void DelayForTransmission(int transmissionLength, Action cb)
     {
-        return (byte[] data) =>
-        {
-            var timeSource = EmulationManager.Instance.CurrentEmulation.MasterTimeSource;
-            var now = timeSource.ElapsedVirtualTime;
-            var calculatedDelay = now + TimeInterval.FromSeconds((DataPacketOverheadBytes + data.Length) * SecondsPerByte);
-            var calculatedTimestamp = new TimeStamp(calculatedDelay, timeSource.Domain);
-            timeSource.ExecuteInSyncedState(_ =>
-            {
-                cb(data);
-            }, calculatedTimestamp);
-        };
+        var timeSource = EmulationManager.Instance.CurrentEmulation.MasterTimeSource;
+        var now = timeSource.ElapsedVirtualTime;
+        var calculatedDelay = now + TimeInterval.FromSeconds((DataPacketOverheadBytes + transmissionLength) * SecondsPerByte);
+        var calculatedTimestamp = new TimeStamp(calculatedDelay, timeSource.Domain);
+        timeSource.ExecuteInSyncedState(_ => cb(), calculatedTimestamp);
     }
 
     public static double SecondsPerByte => 1.0 / 1_500_000; // 1.5MB/s for USB FS
 
     public static uint DataPacketOverheadBytes = 4; // One for Token, one for Data, two for CRC16
-}
 
-public interface IUSBConnection : IDisposable
-{
     IUSBPipeSetup? ConnectEndpointSetup(byte endpoint);
 
     IUSBPipeRead? ConnectEndpointRead(byte endpoint);
