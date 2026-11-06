@@ -25,7 +25,6 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
     void SetupRead(SetupPacket packet, Action<byte[]> onRead)
     {
         SetupPacketWriteRaw(packet);
-        onRead = WrapReadCallbackInDelay(onRead);
         ReadAtLeast(packet.Count, data =>
         {
             WritePacketRaw(new byte[] { });
