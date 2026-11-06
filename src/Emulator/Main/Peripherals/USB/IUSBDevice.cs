@@ -29,10 +29,10 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             .Select(() => SetupPacketWriteRaw(packet));
     }
 
-    async Chain<(RequestResult, byte[]?)> SetupRead(SetupPacket packet)
+    async Chain<(RequestResult, byte[]?)> SetupRead(SetupPacket packet, byte maxPacketSize)
     {
         await SetupPacketWrite(packet);
-        var (readResponse, data) = await Read(packet.Count);
+        var (readResponse, data) = await Read(packet.Count, maxPacketSize);
         if(readResponse == RequestResult.Stall)
         {
             return (RequestResult.Stall, data);
@@ -41,23 +41,30 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
         return (writeResponse, data);
     }
 
-    async Chain<RequestResult> SetupWrite(SetupPacket packet, byte[]? data)
+    async Chain<(RequestResult, int)> SetupWrite(SetupPacket packet, byte[]? data, byte maxPacketSize)
     {
         await SetupPacketWrite(packet);
         var writeResult = RequestResult.Ack;
+        var writeCount = 0;
         if(data != null)
         {
-            writeResult = await WritePacket(data);
+            (writeResult, writeCount) = await Write(data, maxPacketSize);
         }
         if(writeResult == RequestResult.Stall)
         {
-            return RequestResult.Stall;
+            return (RequestResult.Stall, writeCount);
         }
         var (readResult, _) = await ReadPacket();
-        return readResult;
+        return (readResult, writeCount);
     }
 
-    Chain<RequestResult> SetupWriteEmpty(SetupPacket packet) => SetupWrite(packet, null);
+    Chain<RequestResult> SetupWriteEmpty(SetupPacket packet)
+    {
+        return SetupWrite(packet, null, 0).Select(response => response switch
+        {
+            var (result, _) => result
+        });
+    }
 
     Chain<RequestResult> SetAddress(byte address)
     {
@@ -102,7 +109,7 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             Count = 8,
         };
 
-        return SetupRead(setupPacket).Select(response =>
+        return SetupRead(setupPacket, 8).Select(response =>
         {
             var (result, data) = response;
             var offset = Packet.CalculateOffset<DeviceDescriptor>(nameof(DeviceDescriptor.MaximumPacketSize));
@@ -130,7 +137,8 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             Count = (ushort)Packet.CalculateLength<DeviceDescriptor>()
         };
 
-        var (result, data) = await SetupRead(setupPacket);
+        var maxPacketSize = await ReadMaxPacketSize();
+        var (result, data) = await SetupRead(setupPacket, maxPacketSize);
         if(result is not RequestResult.Ack || !Packet.TryDecode<DeviceDescriptor>(data, out var desc))
         {
             return null;
@@ -138,7 +146,7 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
         return desc;
     }
 
-    async Chain<(ConfigurationDescriptor?, IEnumerable<IDescriptor>?)> ReadConfigurationDescriptor(byte configuration)
+    async Chain<(ConfigurationDescriptor?, IEnumerable<IDescriptor>?)> ReadConfigurationDescriptor(byte configuration, byte maxPacketSize)
     {
         var setupPacket = new SetupPacket
         {
@@ -151,14 +159,14 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             Count = (ushort)Packet.CalculateLength<ConfigurationDescriptor>()
         };
 
-        var (resultPart, dataPart) = await SetupRead(setupPacket);
+        var (resultPart, dataPart) = await SetupRead(setupPacket, maxPacketSize);
         if(resultPart is not RequestResult.Ack || !Packet.TryDecode<ConfigurationDescriptor>(dataPart, out var config))
         {
             return (null, null);
         }
         setupPacket.Count = config.TotalLength;
 
-        var (fullResult, dataFull) = await SetupRead(setupPacket);
+        var (fullResult, dataFull) = await SetupRead(setupPacket, maxPacketSize);
 
         if(fullResult is not RequestResult.Ack)
         {
@@ -244,6 +252,21 @@ public interface IUSBPipeWrite
         }
     }
 
+    async Chain<(RequestResult, int)> Write(byte[] data, byte maxPacketSize)
+    {
+        var count = 0;
+        foreach(var chunk in data.Chunk(maxPacketSize))
+        {
+            var result = await WritePacket(chunk);
+            if(result == RequestResult.Stall)
+            {
+                return (RequestResult.Stall, count);
+            }
+            count += chunk.Length;
+        }
+        return (RequestResult.Ack, count);
+    }
+
     event Action SpaceAvailable;
 }
 
@@ -283,7 +306,7 @@ public interface IUSBPipeRead
         }
     }
 
-    async Chain<(RequestResult, byte[])> Read(int count)
+    async Chain<(RequestResult, byte[])> Read(int count, byte maxPacketSize)
     {
         var data = new List<byte>();
         while(data.Count < count)
@@ -296,6 +319,10 @@ public interface IUSBPipeRead
             if(result == RequestResult.Stall)
             {
                 return (RequestResult.Stall, data.ToArray());
+            }
+            if(chunk?.Length < maxPacketSize)
+            {
+                return (RequestResult.Nak, data.ToArray());
             }
         }
         return (RequestResult.Ack, data.ToArray());

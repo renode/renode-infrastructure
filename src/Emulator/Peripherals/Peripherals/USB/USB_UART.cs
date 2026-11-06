@@ -85,7 +85,7 @@ public class USB_UART : USBHost, IUART, IExternal
     private async Chain DeviceEnumeratedInner(IUSBConnection conn)
     {
         var ep0 = conn.ConnectEndpointSetup(0);
-        var (_, descs) = await ep0.ReadConfigurationDescriptor(0);
+        var (_, descs) = await ep0.ReadConfigurationDescriptor(0, maxPacketSize);
 
         var (controlIface, cdcDescriptors) = IDescriptor.EnumerateInterfaceDescriptors(descs)
             .Where(item => item.Item1.Class == (byte)USBClassCode.CommunicationsCDCControl)
@@ -111,7 +111,7 @@ public class USB_UART : USBHost, IUART, IExternal
         {
             return;
         }
-        cancelSetEndpoints.Add(writePipe.WritePacket(bufferedChars.ToArray())).Invoke((_, __) => { });
+        cancelSetEndpoints.Add(writePipe.Write(bufferedChars.ToArray(), maxPacketSize)).Invoke((_, __) => { });
         bufferedChars.Clear();
     }
 

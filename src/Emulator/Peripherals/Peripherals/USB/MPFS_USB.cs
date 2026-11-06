@@ -15,6 +15,7 @@ using Antmicro.Renode.Core.USB;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Utilities;
+using Antmicro.Renode.Utilities.Chain;
 
 using Antmicro.Renode.Utilities.Packets;
 
@@ -388,17 +389,12 @@ namespace Antmicro.Renode.Peripherals.USB
 
                             var packet = Packet.Decode<SetupPacket>(data);
                             var ep0 = peripheral.ConnectEndpointSetup(0);
-                            cancelSet.Add(ep0.SetupRead(packet)).Invoke((response, cancelled) =>
+                            cancelSet.Add(DoSetupRead(ep0, packet)).Invoke(cancelled =>
                             {
-                                if(cancelled)
+                                if(!cancelled)
                                 {
-                                    return;
+                                    txInterruptsManager.SetInterrupt(TxInterrupt.Endpoint0);
                                 }
-                                if(response.Item2 != null)
-                                {
-                                    fifoFromDeviceToHost[0].EnqueueRange(response.Item2);
-                                }
-                                txInterruptsManager.SetInterrupt(TxInterrupt.Endpoint0);
                             });
                         }
 
@@ -529,7 +525,7 @@ namespace Antmicro.Renode.Peripherals.USB
                             else
                             {
                                 var data = fifoFromHostToDevice[endpointId].DequeueAll();
-                                cancelSet.Add(endpoint.WritePacket(data)).Invoke(_ => { });
+                                cancelSet.Add(endpoint.WritePacket(data)).Invoke((_, __) => { });
                             }
 
                             txPktRdy.Value = false;
@@ -644,6 +640,20 @@ namespace Antmicro.Renode.Peripherals.USB
 
                 usbInterruptsManager.SetInterrupt(UsbInterrupt.DeviceConnected);
                 return true;
+            }
+        }
+
+        private async Chain DoSetupRead(IUSBPipeSetup ep0, SetupPacket packet)
+        {
+            var maxPacketSize = await ep0.ReadMaxPacketSize();
+            if(maxPacketSize == 0)
+            {
+                return;
+            }
+            var (response, data) = await ep0.SetupRead(packet, maxPacketSize);
+            if(data != null)
+            {
+                fifoFromDeviceToHost[0].EnqueueRange(data);
             }
         }
 

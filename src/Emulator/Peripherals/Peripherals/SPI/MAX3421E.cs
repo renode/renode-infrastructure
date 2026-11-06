@@ -513,12 +513,12 @@ namespace Antmicro.Renode.Peripherals.SPI
                         return;
                     }
                     this.Log(LogLevel.Noisy, "Received data from the device");
-#if DEBUG_PACKETS
-                    this.Log(LogLevel.Noisy, Misc.PrettyPrintCollectionHex(data));
-#endif
-                    if(response.Item2 != null)
+                    if(response is (_, byte[] data))
                     {
-                        EnqueueReceiveData(response.Item2);
+#if DEBUG_PACKETS
+                        this.Log(LogLevel.Noisy, Misc.PrettyPrintCollectionHex(data));
+#endif
+                        EnqueueReceiveData(data);
                     }
 
                     hostTransferDoneInterruptRequest.Value = true;

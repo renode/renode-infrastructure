@@ -82,6 +82,7 @@ namespace Antmicro.Renode.Peripherals.USB
 
             await ep0.SetAddress(addressCounter);
             await ep0.SetConfiguration(1);
+            maxPacketSize = await ep0.ReadMaxPacketSize();
             DeviceEnumerated(conn);
         }
 
@@ -100,6 +101,8 @@ namespace Antmicro.Renode.Peripherals.USB
             this.WarningLog("Failed to connect to endpoint {0} as setup. Maxmimum number of retries exceeded", endpointAddress);
             return null;
         }
+
+        protected byte maxPacketSize;
 
         private bool TryInitializeConnectedDevice(IUSBDevice peripheral)
         {

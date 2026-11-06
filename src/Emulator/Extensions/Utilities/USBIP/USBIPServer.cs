@@ -271,15 +271,18 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
 
                         RequestResult result;
                         byte[] response = null;
+                        int count;
+
                         if(additionalData != null)
                         {
-                            result = ep.SetupWrite(setupPacket, additionalData).Block(cancellationToken.Token);
+                            (result, count) = ep.SetupWrite(setupPacket, additionalData, maxPacketSize).Block(cancellationToken.Token);
                         }
                         else
                         {
-                            (result, response) = ep.SetupRead(setupPacket).Block(cancellationToken.Token);
+                            (result, response) = ep.SetupRead(setupPacket, maxPacketSize).Block(cancellationToken.Token);
+                            count = response?.Length ?? 0;
                         }
-                        SendResponse(GenerateURBReply(replyHeader, packet, result, response));
+                        SendResponse(GenerateURBReply(replyHeader, result, count, response));
                     }
                     else
                     {
@@ -297,11 +300,11 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                             else
                             {
                                 this.Log(LogLevel.Noisy, "Reading from endpoint #{0}", urbHeader.EndpointNumber);
-                                var (result, response) = ep.ReadPacket().Block(token: cancellationToken.Token);
+                                var (result, response) = ep.Read((int)packet.TransferBufferLength, maxPacketSize).Block(token: cancellationToken.Token);
 #if DEBUG_PACKETS
                             this.Log(LogLevel.Noisy, "Count {0}: {1}", response.Length, Misc.PrettyPrintCollectionHex(response));
 #endif
-                                SendResponse(GenerateURBReply(urbHeader, packet, result, response));
+                                SendResponse(GenerateURBReply(urbHeader, result, response.Length, response));
                             }
                         }
                         else
@@ -315,8 +318,8 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                             {
                                 var additionalData = buffer.Skip(buffer.Count - additionalDataCount).Take(additionalDataCount).ToArray();
 
-                                var result = ep.WritePacket(additionalData).Block(token: cancellationToken.Token);
-                                SendResponse(GenerateURBReply(urbHeader, packet, result));
+                                var (result, count) = ep.Write(additionalData, maxPacketSize).Block(token: cancellationToken.Token);
+                                SendResponse(GenerateURBReply(urbHeader, result, count));
                             }
                         }
                     }
@@ -346,7 +349,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
             }
         }
 
-        private IEnumerable<byte> GenerateURBReply(URBHeader hdr, URBRequest req, RequestResult requestResult, IEnumerable<byte> data = null)
+        private IEnumerable<byte> GenerateURBReply(URBHeader hdr, RequestResult requestResult, int count, IEnumerable<byte> data = null)
         {
             var header = new URBHeader
             {
@@ -361,12 +364,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
 
             var reply = new URBReply
             {
-                // this is intentional:
-                // - report size of TransferBufferLength when returning no additional data,
-                // - report additional data size (and not TransferBufferLenght) otherwise
-                ActualLength = (data == null)
-                    ? req.TransferBufferLength
-                    : (uint)data.Count()
+                ActualLength = (uint)count
             };
 
             var result = Packet.Encode(header).Concat(Packet.Encode(reply)).AsEnumerable();
@@ -378,15 +376,16 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
             return result;
         }
 
-        private IEnumerable<byte> GenerateDeviceDescriptor(IUSBConnection conn, uint deviceNumber, bool includeInterfaces)
+        private (byte, IEnumerable<byte>) GenerateDeviceDescriptor(IUSBConnection conn, uint deviceNumber, bool includeInterfaces)
         {
             var ep0 = conn.ConnectEndpointSetup(0);
             var deviceDescriptorResult = ep0.ReadDeviceDescriptor().Block(cancellationToken.Token);
             if(deviceDescriptorResult == null)
             {
-                return null;
+                return (0, null);
             }
             var deviceDescriptor = deviceDescriptorResult.Value;
+            var maxPacketSize = deviceDescriptor.MaximumPacketSize;
 
             var interfaceDescriptors = new List<USB.InterfaceDescriptor>();
 
@@ -396,7 +395,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
             {
                 for(var i = 0; i < deviceDescriptor.NumberOfConfigurations; i++)
                 {
-                    var (_, descs) = ep0.ReadConfigurationDescriptor((byte)i).Block(cancellationToken.Token);
+                    var (_, descs) = ep0.ReadConfigurationDescriptor((byte)i, maxPacketSize).Block(cancellationToken.Token);
                     if(descs == null)
                     {
                         continue;
@@ -443,7 +442,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                 result = result.Concat(Packet.Encode(intDescriptor));
             }
 
-            return result;
+            return (maxPacketSize, result);
         }
 
         private void SetText(byte[] destination, string format, params object[] param)
@@ -469,7 +468,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
 
             foreach(var child in ChildCollection)
             {
-                var descriptor = GenerateDeviceDescriptor(deviceToConnection[child.Value], (uint)child.Key, true);
+                var (_, descriptor) = GenerateDeviceDescriptor(deviceToConnection[child.Value], (uint)child.Key, true);
                 if(descriptor != null)
                 {
                     descriptors = descriptors.Concat(descriptor);
@@ -514,7 +513,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
             if(success)
             {
                 var conn = deviceToConnection[device];
-                descriptor = GenerateDeviceDescriptor(conn, (uint)deviceId, false);
+                (maxPacketSize, descriptor) = GenerateDeviceDescriptor(conn, (uint)deviceId, false);
                 success &= descriptor != null;
             }
 
@@ -538,6 +537,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
         private URBHeader urbHeader;
         private int additionalDataCount;
         private CancellationTokenSource cancellationToken;
+        private byte maxPacketSize;
 
         private readonly int port;
         private readonly List<byte> buffer;
