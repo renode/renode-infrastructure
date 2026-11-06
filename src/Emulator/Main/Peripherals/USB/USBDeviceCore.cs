@@ -315,9 +315,9 @@ namespace Antmicro.Renode.Core.USB
                 this.core = core;
             }
 
-            public bool TryRead(out byte[] data) => readBuffer.TryDequeue(out data);
+            public bool TryReadPacketRaw(out byte[] data) => readBuffer.TryDequeue(out data);
 
-            public void SetupPacketWrite(SetupPacket packet)
+            public void SetupPacketWriteRaw(SetupPacket packet)
             {
                 if(pendingPacket != null)
                 {
@@ -341,7 +341,7 @@ namespace Antmicro.Renode.Core.USB
                 }
             }
 
-            public void Write(byte[] data)
+            public void WritePacketRaw(byte[] data)
             {
                 if(pendingPacket == null)
                 {

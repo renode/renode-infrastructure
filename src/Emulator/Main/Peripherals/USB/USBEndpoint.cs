@@ -100,7 +100,7 @@ namespace Antmicro.Renode.Core.USB
             return packetCreator;
         }
 
-        public bool TryRead(out byte[] data) => readBuffer.TryDequeue(out data);
+        public bool TryReadPacketRaw(out byte[] data) => readBuffer.TryDequeue(out data);
 
         public override string ToString()
         {
@@ -121,7 +121,7 @@ namespace Antmicro.Renode.Core.USB
 
         public event Action NewPacket;
 
-        void IUSBPipeWrite.Write(byte[] packet)
+        void IUSBPipeWrite.WritePacketRaw(byte[] packet)
         {
             if(Direction != Direction.HostToDevice)
             {

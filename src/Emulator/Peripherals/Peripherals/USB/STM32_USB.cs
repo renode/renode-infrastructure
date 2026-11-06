@@ -208,7 +208,7 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
             endpointRegister.Reset();
         }
 
-        public void SetupPacketWrite(SetupPacket packet)
+        public void SetupPacketWriteRaw(SetupPacket packet)
         {
             if(statusRX.Value == TransmissionStatus.Disabled)
             {
@@ -236,7 +236,7 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
             ReceiveData(tableEntry, Packet.Encode(packet));
         }
 
-        public bool TryRead(out byte[] data)
+        public bool TryReadPacketRaw(out byte[] data)
         {
             if(statusTX.Value != TransmissionStatus.Valid)
             {
@@ -258,7 +258,7 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
             return true;
         }
 
-        public void Write(byte[] data)
+        public void WritePacketRaw(byte[] data)
         {
             if(statusRX.Value != TransmissionStatus.Valid)
             {

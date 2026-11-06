@@ -581,7 +581,7 @@ public partial class DesignWare_USB_OTG : BasicDoubleWordPeripheral, IUSBDevice,
             this.endpointNumber = endpointNumber;
         }
 
-        public void SetupPacketWrite(SetupPacket packet)
+        public void SetupPacketWriteRaw(SetupPacket packet)
         {
             if(!CheckIfSetup())
             {
@@ -601,9 +601,9 @@ public partial class DesignWare_USB_OTG : BasicDoubleWordPeripheral, IUSBDevice,
             return true;
         }
 
-        public bool TryRead(out byte[] data) => epIn.TryRead(out data);
+        public bool TryReadPacketRaw(out byte[] data) => epIn.TryReadPacketRaw(out data);
 
-        public void Write(byte[] data) => epOut.Write(data);
+        public void WritePacketRaw(byte[] data) => epOut.WritePacketRaw(data);
 
         public event Action NewPacket
         {

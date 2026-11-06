@@ -103,7 +103,7 @@ public class USB_UART : USBHost, IUART, IExternal
         {
             return;
         }
-        writePipe.Write(bufferedChars.ToArray());
+        writePipe.WritePacketRaw(bufferedChars.ToArray());
         bufferedChars.Clear();
     }
 
@@ -160,7 +160,7 @@ public class USB_UART : USBHost, IUART, IExternal
 
     private void OnUSBWritten()
     {
-        while(readPipe.TryRead(out var data))
+        while(readPipe.TryReadPacketRaw(out var data))
         {
             foreach(var b in data)
             {
@@ -171,7 +171,7 @@ public class USB_UART : USBHost, IUART, IExternal
 
     private void OnUSBInterrupt()
     {
-        while(interruptPipe.TryRead(out var data))
+        while(interruptPipe.TryReadPacketRaw(out var data))
         {
             // We don't care about interrupts, but devices will wait indefinitely for us to read them
         }

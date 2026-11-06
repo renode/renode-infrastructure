@@ -40,7 +40,7 @@ public partial class DesignWare_USB_OTG
             }
         }
 
-        public void Write(byte[] data)
+        public void WritePacketRaw(byte[] data)
         {
             if(!Active || nakStatusFlag.Value)
             {

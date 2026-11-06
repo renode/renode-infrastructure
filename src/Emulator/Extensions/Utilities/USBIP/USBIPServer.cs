@@ -313,7 +313,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                             {
                                 var additionalData = buffer.Skip(buffer.Count - additionalDataCount).Take(additionalDataCount).ToArray();
 
-                                ep.Write(additionalData);
+                                ep.WritePacketRaw(additionalData);
                                 SendResponse(GenerateURBReply(urbHeader, packet));
                             }
                         }

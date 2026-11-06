@@ -52,7 +52,7 @@ public partial class DesignWare_USB_OTG
             parent.UpdateInterrupts();
         }
 
-        public bool TryRead(out byte[] data)
+        public bool TryReadPacketRaw(out byte[] data)
         {
             data = null;
             if(!Active)

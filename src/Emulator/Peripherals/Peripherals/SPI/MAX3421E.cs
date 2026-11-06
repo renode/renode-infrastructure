@@ -480,7 +480,7 @@ namespace Antmicro.Renode.Peripherals.SPI
 
                 var bytesToSend = sendQueue.DequeueRange((int)sendByteCount.Value);
                 this.Log(LogLevel.Noisy, "Writing {0} bytes to the device", bytesToSend.Length);
-                endpoint.Write(bytesToSend);
+                endpoint.WritePacketRaw(bytesToSend);
 
                 sendDataBufferAvailableInterruptRequest.Value = true;
             }
@@ -522,7 +522,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 return;
             }
 
-            pipe.SetupPacketWrite(setupPacket);
+            pipe.SetupPacketWriteRaw(setupPacket);
 
             hostTransferDoneInterruptRequest.Value = true;
             UpdateInterrupts();

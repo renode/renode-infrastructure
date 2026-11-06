@@ -20,15 +20,15 @@ namespace Antmicro.Renode.Core.USB;
 
 public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 {
-    void SetupPacketWrite(SetupPacket packet);
+    void SetupPacketWriteRaw(SetupPacket packet);
 
     void SetupRead(SetupPacket packet, Action<byte[]> onRead)
     {
-        SetupPacketWrite(packet);
+        SetupPacketWriteRaw(packet);
         onRead = WrapReadCallbackInDelay(onRead);
         ReadAtLeast(packet.Count, data =>
         {
-            Write(new byte[] { });
+            WritePacketRaw(new byte[] { });
             onRead(data);
         });
     }
@@ -37,10 +37,10 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 
     void SetupWrite(SetupPacket packet, byte[]? data, Action onDone)
     {
-        SetupPacketWrite(packet);
+        SetupPacketWriteRaw(packet);
         if(data != null)
         {
-            Write(data);
+            WritePacketRaw(data);
         }
         ReadPacket(_ => onDone());
     }
@@ -160,12 +160,12 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 
 public interface IUSBPipeWrite
 {
-    void Write(byte[] data);
+    void WritePacketRaw(byte[] data);
 }
 
 public interface IUSBPipeRead
 {
-    bool TryRead(out byte[]? data);
+    bool TryReadPacketRaw(out byte[]? data);
 
     // NOTE: If multiple reads are requested at once, earlier calls to `Read*` will take precedence over later onces
 
@@ -186,7 +186,7 @@ public interface IUSBPipeRead
                 {
                     return;
                 }
-                if(!TryRead(out data))
+                if(!TryReadPacketRaw(out data))
                 {
                     return;
                 }
@@ -223,7 +223,7 @@ public interface IUSBPipeRead
                 {
                     return;
                 }
-                while(data.Count < minLength && TryRead(out var chunk))
+                while(data.Count < minLength && TryReadPacketRaw(out var chunk))
                 {
                     data.AddRange(chunk!);
                 }
