@@ -5,13 +5,13 @@
 // Full license text is available in 'licenses/MIT.txt'.
 //
 
-using System;
-
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Core.USB;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Time;
+using Antmicro.Renode.Utilities;
+using Antmicro.Renode.Utilities.Chain;
 using Antmicro.Renode.Utilities.Collections;
 
 #nullable enable
@@ -61,46 +61,37 @@ namespace Antmicro.Renode.Peripherals.USB
             return device != null;
         }
 
-        protected void EnumerateDevice(IUSBDevice device)
+        protected async Chain EnumerateDevice(IUSBDevice device)
         {
+            // Delay the first try so that the device has a chance to enable
+            await Delay();
             var conn = device.ConnectUSB();
             addressCounter += 1;
-            // Delay the first try so that the device has a chance to enable
-            ExecuteWithDelay(() =>
+            var ep0 = await WaitForSetupEndpoint(conn, 0, maxSetupRetries);
+            if(ep0 == null)
             {
-                WaitForSetupEndpoint(conn, 0, (ep0) =>
-                {
-                    ep0.SetAddress(addressCounter, () =>
-                    {
-                        // USB configurations are 1-based (0 means unconfigured),
-                        // so choose the first configuration, which all devices should have
-                        ep0.SetConfiguration(1, () => DeviceEnumerated(conn));
-                    });
-                }, maxSetupRetries);
-            });
-        }
-
-        protected void WaitForSetupEndpoint(IUSBConnection connection, byte endpointAddress, Action<IUSBPipeSetup> onConnected, uint retriesLeft)
-        {
-            if(retriesLeft == 0)
-            {
-                this.WarningLog("Failed to connect to endpoint {0} as setup. Maxmimum number of retries exceeded", endpointAddress);
                 return;
             }
-            var endpoint = connection.ConnectEndpointSetup(endpointAddress);
-            if(endpoint is not null)
+
+            await ep0.SetAddress(addressCounter);
+            await ep0.SetConfiguration(1);
+            DeviceEnumerated(conn);
+        }
+
+        protected async Chain<IUSBPipeSetup?> WaitForSetupEndpoint(IUSBConnection connection, byte endpointAddress, uint retries)
+        {
+            for(var tryNumber = 0; tryNumber < retries; tryNumber += 1)
             {
-                onConnected.Invoke(endpoint);
-            }
-            else
-            {
-                // Delay and then try again
-                this.DebugLog("Failed to connect to endpoint {0} as setup. Retrying ({1} attempts left)", endpointAddress, retriesLeft);
-                ExecuteWithDelay(() =>
+                var ep = connection.ConnectEndpointSetup(endpointAddress);
+                if(ep != null)
                 {
-                    WaitForSetupEndpoint(connection, endpointAddress, onConnected, retriesLeft - 1);
-                });
+                    return ep;
+                }
+                this.DebugLog("Failed to connect to endpoint {0} as setup. Retrying ({1} attempts left)", endpointAddress, retries - tryNumber - 1);
+                await Delay();
             }
+            this.WarningLog("Failed to connect to endpoint {0} as setup. Maxmimum number of retries exceeded", endpointAddress);
+            return null;
         }
 
         private bool TryInitializeConnectedDevice(IUSBDevice peripheral)
@@ -120,20 +111,16 @@ namespace Antmicro.Renode.Peripherals.USB
                 // Initialize device with it's first configuration
                 // Note: Delay here is necessary, as if we start to do anything before
                 // the USB device gets to pullup, then we'll stall endpoints
-                ExecuteWithDelay(() => { EnumerateDevice(peripheral); });
+                EnumerateDevice(peripheral).Invoke(_ => { });
                 return true;
             }
         }
 
-        private void ExecuteWithDelay(Action action)
+        // FIXME: Is this still needed? USB Framework emulates all delays
+        private Chain Delay()
         {
-            var now = timeSource.ElapsedVirtualTime;
-            var calculatedDelay = now + TimeInterval.FromMilliseconds(defaultDelay);
-            var calculatedTimestamp = new TimeStamp(calculatedDelay, timeSource.Domain);
-            timeSource.ExecuteInSyncedState(_ =>
-            {
-                action();
-            }, calculatedTimestamp);
+            return timeSource.WaitFor(TimeInterval.FromMilliseconds(defaultDelay))
+                .Select(_ => { });
         }
 
         private byte addressCounter;

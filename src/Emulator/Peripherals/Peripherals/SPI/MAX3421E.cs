@@ -480,8 +480,12 @@ namespace Antmicro.Renode.Peripherals.SPI
 
                 var bytesToSend = sendQueue.DequeueRange((int)sendByteCount.Value);
                 this.Log(LogLevel.Noisy, "Writing {0} bytes to the device", bytesToSend.Length);
-                endpoint.WritePacket(bytesToSend, () =>
+                endpoint.WritePacket(bytesToSend).Invoke(cancelled =>
                 {
+                    if(cancelled)
+                    {
+                        return;
+                    }
                     sendDataBufferAvailableInterruptRequest.Value = true;
                     hostTransferDoneInterruptRequest.Value = true;
                     UpdateInterrupts();
@@ -499,8 +503,12 @@ namespace Antmicro.Renode.Peripherals.SPI
             if(pipe != null)
             {
                 this.Log(LogLevel.Noisy, "Initiated read from the device");
-                pipe.ReadPacket(data =>
+                pipe.ReadPacket().Invoke((data, cancelled) =>
                 {
+                    if(cancelled)
+                    {
+                        return;
+                    }
                     this.Log(LogLevel.Noisy, "Received data from the device");
 #if DEBUG_PACKETS
                     this.Log(LogLevel.Noisy, Misc.PrettyPrintCollectionHex(data));
@@ -527,8 +535,12 @@ namespace Antmicro.Renode.Peripherals.SPI
                 return;
             }
 
-            pipe.SetupPacketWrite(setupPacket, () =>
+            pipe.SetupPacketWrite(setupPacket).Invoke(cancelled =>
             {
+                if(cancelled)
+                {
+                    return;
+                }
                 hostTransferDoneInterruptRequest.Value = true;
                 UpdateInterrupts();
             });

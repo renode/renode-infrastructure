@@ -13,6 +13,7 @@ using Antmicro.Renode.Extensions.Utilities.USB;
 using Antmicro.Renode.Peripherals;
 using Antmicro.Renode.Time;
 using Antmicro.Renode.Utilities;
+using Antmicro.Renode.Utilities.Chain;
 using Antmicro.Renode.Utilities.Packets;
 
 namespace Antmicro.Renode.Core.USB;
@@ -23,47 +24,37 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 {
     void SetupPacketWriteRaw(SetupPacket packet);
 
-    void SetupPacketWrite(SetupPacket packet, Action cb)
+    Chain SetupPacketWrite(SetupPacket packet)
     {
-        IUSBConnection.DelayForTransmission(SetupPacketLength, () =>
-        {
-            SetupPacketWriteRaw(packet);
-            cb();
-        });
+        return IUSBConnection.DelayForTransmission(SetupPacketLength)
+            .Select(() => SetupPacketWriteRaw(packet));
     }
 
-    void SetupRead(SetupPacket packet, Action<byte[]> onRead)
+    async Chain<byte[]> SetupRead(SetupPacket packet)
     {
-        SetupPacketWrite(packet, () =>
-        {
-            ReadAtLeast(packet.Count, data =>
-            {
-                WritePacket(new byte[] { }, () => onRead(data));
-            });
-        });
+        await SetupPacketWrite(packet);
+        var data = await ReadAtLeast(packet.Count);
+        await WritePacket(Array.Empty<byte>());
+        return data;
     }
 
-    byte[] SetupReadBlocking(SetupPacket packet, CancellationToken token = default) => Misc.WaitForCallback<byte[]>(onDone => SetupRead(packet, onDone), token);
+    byte[] SetupReadBlocking(SetupPacket packet, CancellationToken token = default) => SetupRead(packet).Block(token);
 
-    void SetupWrite(SetupPacket packet, byte[]? data, Action onDone)
+    async Chain SetupWrite(SetupPacket packet, byte[]? data)
     {
-        SetupPacketWrite(packet, () =>
+        await SetupPacketWrite(packet);
+        if(data != null)
         {
-            if(data == null)
-            {
-                ReadPacket(_ => onDone());
-                return;
-            }
-            WritePacket(data, () =>
-            {
-                ReadPacket(_ => onDone());
-            });
-        });
+            await WritePacket(data);
+        }
+        await ReadPacket();
     }
 
-    void SetupWriteBlocking(SetupPacket packet, byte[] data, CancellationToken token = default) => Misc.WaitForCallback(onDone => SetupWrite(packet, data, onDone), token);
+    void SetupWriteBlocking(SetupPacket packet, byte[] data, CancellationToken token = default) => SetupWrite(packet, data).Block(token);
 
-    void SetAddress(byte address, Action onDone)
+    Chain SetupWriteEmpty(SetupPacket packet) => SetupWrite(packet, null);
+
+    Chain SetAddress(byte address)
     {
         var setup = new SetupPacket
         {
@@ -75,10 +66,10 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             Index = 0,
             Count = 0
         };
-        SetupWrite(setup, null, onDone);
+        return SetupWriteEmpty(setup);
     }
 
-    void SetConfiguration(byte configuration, Action onDone)
+    Chain SetConfiguration(byte configuration)
     {
         var setup = new SetupPacket
         {
@@ -90,10 +81,37 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             Index = 0,
             Count = 0
         };
-        SetupWrite(setup, null, onDone);
+        return SetupWriteEmpty(setup);
     }
 
-    void ReadDeviceDescriptor(Action<DeviceDescriptor?> onRead)
+    Chain<byte> ReadMaxPacketSize()
+    {
+        var setupPacket = new SetupPacket
+        {
+            Recipient = PacketRecipient.Device,
+            Type = PacketType.Standard,
+            Direction = Direction.DeviceToHost,
+            Request = (byte)StandardRequest.GetDescriptor,
+            Value = ((int)DescriptorType.Device << 8),
+            Index = 0,
+            Count = 8,
+        };
+
+        return SetupRead(setupPacket).Select(data =>
+        {
+            var offset = Packet.CalculateOffset<DeviceDescriptor>(nameof(DeviceDescriptor.MaximumPacketSize));
+            if(data == null || data.Length < offset)
+            {
+                return (byte)0;
+            }
+            else
+            {
+                return data[offset];
+            }
+        });
+    }
+
+    async Chain<DeviceDescriptor?> ReadDeviceDescriptor()
     {
         var setupPacket = new SetupPacket
         {
@@ -106,23 +124,17 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             Count = (ushort)Packet.CalculateLength<DeviceDescriptor>()
         };
 
-        SetupRead(
-            setupPacket,
-            data =>
-            {
-                if(data == null || !Packet.TryDecode<DeviceDescriptor>(data, out var desc))
-                {
-                    onRead(null);
-                    return;
-                }
-                onRead(desc);
-            }
-        );
+        var data = await SetupRead(setupPacket);
+        if(data == null || !Packet.TryDecode<DeviceDescriptor>(data, out var desc))
+        {
+            return null;
+        }
+        return desc;
     }
 
-    DeviceDescriptor? ReadDeviceDescriptorBlocking(CancellationToken token = default) => Misc.WaitForCallback<DeviceDescriptor?>(onDone => ReadDeviceDescriptor(onDone), token);
+    DeviceDescriptor? ReadDeviceDescriptorBlocking(CancellationToken token = default) => ReadDeviceDescriptor().Block(token);
 
-    void ReadConfigurationDescriptor(byte configuration, Action<(ConfigurationDescriptor?, IEnumerable<IDescriptor>?)> onRead)
+    async Chain<(ConfigurationDescriptor?, IEnumerable<IDescriptor>?)> ReadConfigurationDescriptor(byte configuration)
     {
         var setupPacket = new SetupPacket
         {
@@ -135,46 +147,36 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             Count = (ushort)Packet.CalculateLength<ConfigurationDescriptor>()
         };
 
-        SetupRead(
-            setupPacket,
-            dataPart =>
-            {
-                if(dataPart == null || !Packet.TryDecode<ConfigurationDescriptor>(dataPart, out var config))
-                {
-                    onRead((null, null));
-                    return;
-                }
-                setupPacket.Count = config.TotalLength;
-                SetupRead(
-                    setupPacket,
-                    dataFull =>
-                    {
-                        if(dataFull == null)
-                        {
-                            onRead((config, null));
-                            return;
-                        }
-                        // FIXME: Ideally, this would be
-                        // `TryEnumerateDescriptors` and we wouldn't need to
-                        // `try`/`catch` here
-                        try
-                        {
-                            // Use `ToArray` to force exceptions to happen early
-                            onRead((config, IDescriptor.EnumerateDescriptors(dataFull).ToArray()));
-                        }
-                        catch
-                        {
-                            onRead((config, null));
-                        }
-                    }
-                );
-            }
-        );
+        var dataPart = await SetupRead(setupPacket);
+        if(dataPart == null || !Packet.TryDecode<ConfigurationDescriptor>(dataPart, out var config))
+        {
+            return (null, null);
+        }
+        setupPacket.Count = config.TotalLength;
+
+        var dataFull = await SetupRead(setupPacket);
+
+        if(dataFull == null)
+        {
+            return (config, null);
+        }
+
+        // FIXME: Ideally, this would be `TryEnumerateDescriptors` and we
+        // wouldn't need to `try`/`catch` here
+        try
+        {
+            // Use `ToArray` to force exceptions to happen early
+            return (config, IDescriptor.EnumerateDescriptors(dataFull).ToArray());
+        }
+        catch
+        {
+            return (config, null);
+        }
     }
 
-    (ConfigurationDescriptor?, IEnumerable<IDescriptor>?) ReadConfigurationDescriptorBlocking(byte configuration, CancellationToken token = default) => Misc.WaitForCallback<(ConfigurationDescriptor?, IEnumerable<IDescriptor>?)>(onDone => ReadConfigurationDescriptor(configuration, onDone), token);
+    (ConfigurationDescriptor?, IEnumerable<IDescriptor>?) ReadConfigurationDescriptorBlocking(byte configuration, CancellationToken token = default) => ReadConfigurationDescriptor(configuration).Block(token);
 
-    void EnableInterface(byte interfaceNumber, byte alternateSetting, Action onDone)
+    Chain EnableInterface(byte interfaceNumber, byte alternateSetting)
     {
         var setup = new SetupPacket
         {
@@ -186,10 +188,10 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             Index = interfaceNumber,
             Count = 0
         };
-        SetupWrite(setup, null, onDone);
+        return SetupWriteEmpty(setup);
     }
 
-    void CDCControlLineState(byte interfaceNumber, bool rts, bool dtr, Action onDone)
+    Chain CDCControlLineState(byte interfaceNumber, bool rts, bool dtr)
     {
         var setup = new SetupPacket
         {
@@ -201,7 +203,7 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             Index = interfaceNumber,
             Count = 0
         };
-        SetupWrite(setup, null, onDone);
+        return SetupWriteEmpty(setup);
     }
 
     private static readonly int SetupPacketLength = Packet.CalculateLength<SetupPacket>();
@@ -211,99 +213,62 @@ public interface IUSBPipeWrite
 {
     void WritePacketRaw(byte[] data);
 
-    void WritePacket(byte[] data, Action cb)
+    Chain WritePacket(byte[] data)
     {
-        IUSBConnection.DelayForTransmission(data.Length, () =>
-        {
-            WritePacketRaw(data);
-            cb();
-        });
+        return IUSBConnection.DelayForTransmission(data.Length)
+            .Select(() => WritePacketRaw(data));
     }
 
-    void WritePacketBlocking(byte[] data, CancellationToken token = default) => Misc.WaitForCallback(onDone => WritePacket(data, onDone), token);
+    void WritePacketBlocking(byte[] data, CancellationToken token = default) => WritePacket(data).Block(token);
 }
 
 public interface IUSBPipeRead
 {
     bool TryReadPacketRaw(out byte[]? data);
 
-    void TryReadPacket(Action<(bool, byte[]?)> cb)
+    Chain<(bool, byte[]?)> TryReadPacket()
     {
         var result = TryReadPacketRaw(out var data);
-        IUSBConnection.DelayForTransmission(data?.Length ?? 0, () => cb((result, data)));
+        return IUSBConnection.DelayForTransmission(data?.Length ?? 0)
+            .Select(() => (result, data));
     }
 
     // NOTE: If multiple reads are requested at once, earlier calls to `Read*` will take precedence over later onces
 
-    void ReadPacket(Action<byte[]> cb)
+    async Chain<byte[]> ReadPacket()
     {
-        var calledBack = false;
-        var packetLock = new object();
-
-        Action? collectChunk = null;
-        collectChunk = () =>
+        var newDataEvent = new ChainManualResetEvent();
+        NewPacket += newDataEvent.Set;
+        try
         {
-            byte[]? data;
-            lock(packetLock)
+            while(true)
             {
-                if(calledBack)
+                newDataEvent.Reset();
+                var (result, data) = await TryReadPacket();
+                if(result)
                 {
-                    return;
+                    return data!;
                 }
-                if(!TryReadPacketRaw(out data))
-                {
-                    return;
-                }
-                calledBack = true;
-                NewPacket -= collectChunk;
+                await newDataEvent.Wait();
             }
-            IUSBConnection.DelayForTransmission(data!.Length, () => cb(data!));
-        };
-
-        lock(this)
+        }
+        finally
         {
-            NewPacket += collectChunk;
-            // Call collectChunk to collect any data that is already ready
-            collectChunk();
+            NewPacket -= newDataEvent.Set;
         }
     }
 
-    byte[] ReadPacketBlocking(CancellationToken token = default) => Misc.WaitForCallback<byte[]>(ReadPacket, token);
+    byte[] ReadPacketBlocking(CancellationToken token = default) => ReadPacket().Block(token);
 
-    void ReadAtLeast(int minLength, Action<byte[]> cb)
+    async Chain<byte[]> ReadAtLeast(int count)
     {
-        var calledBack = false;
         var data = new List<byte>();
-        var packetLock = new object();
-
-        Action? collectChunk = null;
-        collectChunk = () =>
+        while(data.Count < count)
         {
-            lock(packetLock)
-            {
-                if(calledBack)
-                {
-                    return;
-                }
-                while(data.Count < minLength && TryReadPacketRaw(out var chunk))
-                {
-                    data.AddRange(chunk!);
-                }
-                if(data.Count < minLength)
-                {
-                    return;
-                }
-                calledBack = true;
-                NewPacket -= collectChunk;
-            }
-            IUSBConnection.DelayForTransmission(data.Count, () => cb(data.ToArray()));
-        };
-
-        lock(this)
-        {
-            NewPacket += collectChunk;
-            collectChunk();
+            var chunk = await ReadPacket();
+            data.AddRange(chunk);
         }
+        return data.ToArray();
     }
 
     event Action NewPacket;
@@ -311,13 +276,11 @@ public interface IUSBPipeRead
 
 public interface IUSBConnection : IDisposable
 {
-    public static void DelayForTransmission(int transmissionLength, Action cb)
+    public static Chain DelayForTransmission(int transmissionLength)
     {
-        var timeSource = EmulationManager.Instance.CurrentEmulation.MasterTimeSource;
-        var now = timeSource.ElapsedVirtualTime;
-        var calculatedDelay = now + TimeInterval.FromSeconds((DataPacketOverheadBytes + transmissionLength) * SecondsPerByte);
-        var calculatedTimestamp = new TimeStamp(calculatedDelay, timeSource.Domain);
-        timeSource.ExecuteInSyncedState(_ => cb(), calculatedTimestamp);
+        return EmulationManager.Instance.CurrentEmulation.MasterTimeSource.WaitFor(
+            TimeInterval.FromSeconds((DataPacketOverheadBytes + transmissionLength) * SecondsPerByte)
+        ).Select(_ => { });
     }
 
     public static double SecondsPerByte => 1.0 / 1_500_000; // 1.5MB/s for USB FS

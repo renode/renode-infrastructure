@@ -381,8 +381,12 @@ namespace Antmicro.Renode.Peripherals.USB
 
                             var packet = Packet.Decode<SetupPacket>(data);
                             var ep0 = peripheral.ConnectEndpointSetup(0);
-                            ep0.SetupRead(packet, receivedBytes =>
+                            ep0.SetupRead(packet).Invoke((receivedBytes, cancelled) =>
                             {
+                                if(cancelled)
+                                {
+                                    return;
+                                }
                                 fifoFromDeviceToHost[0].EnqueueRange(receivedBytes);
                                 txInterruptsManager.SetInterrupt(TxInterrupt.Endpoint0);
                             });
@@ -442,8 +446,12 @@ namespace Antmicro.Renode.Peripherals.USB
                                 this.Log(LogLevel.Warning, "Trying to read from a non-existing endpoint #{0}", receiveTargetEndpointNumber[endpointId].Value);
                                 return;
                             }
-                            endpoint.ReadPacket(bytes =>
+                            endpoint.ReadPacket().Invoke((bytes, cancelled) =>
                             {
+                                if(cancelled)
+                                {
+                                    return;
+                                }
                                 fifoFromDeviceToHost[endpointId].EnqueueRange(bytes);
                                 requestInTransaction[endpointId].Value = false;
                                 localReceivedPacketReady.Value = true;
@@ -508,7 +516,7 @@ namespace Antmicro.Renode.Peripherals.USB
                             else
                             {
                                 var data = fifoFromHostToDevice[endpointId].DequeueAll();
-                                endpoint.WritePacket(data, () => { });
+                                endpoint.WritePacket(data).Invoke(_ => { });
                             }
 
                             txPktRdy.Value = false;

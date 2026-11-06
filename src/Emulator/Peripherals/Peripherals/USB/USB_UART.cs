@@ -15,6 +15,8 @@ using Antmicro.Renode.Core.USB;
 using Antmicro.Renode.Extensions.Utilities.USB;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.UART;
+using Antmicro.Renode.Utilities;
+using Antmicro.Renode.Utilities.Chain;
 
 namespace Antmicro.Renode.Peripherals.USB;
 
@@ -57,28 +59,7 @@ public class USB_UART : USBHost, IUART, IExternal
 
     protected override void DeviceEnumerated(IUSBConnection conn)
     {
-        var ep0 = conn.ConnectEndpointSetup(0);
-        ep0.ReadConfigurationDescriptor(0, res =>
-        {
-            (_, var descs) = res;
-            var (controlIface, cdcDescriptors) = IDescriptor.EnumerateInterfaceDescriptors(descs)
-                .Where(item => item.Item1.Class == (byte)USBClassCode.CommunicationsCDCControl)
-                .FirstOrDefault();
-
-            var (dataIface, dataDescriptors) = IDescriptor.EnumerateInterfaceDescriptors(descs)
-                .Where(item => item.Item1.Class == (byte)USBClassCode.CDCData)
-                .FirstOrDefault();
-
-            if(cdcDescriptors == null || dataDescriptors == null)
-            {
-                this.WarningLog("Device doesn't have CDC or CDC-Data interface");
-                return;
-            }
-            ep0.CDCControlLineState(controlIface.Number, rts: false, dtr: true, () =>
-            {
-                ListenOnInterface(conn, cdcDescriptors, dataDescriptors);
-            });
-        });
+        DeviceEnumeratedInner(conn).Invoke(_ => { });
     }
 
     private static byte? FindEndpoint(IDescriptor[] descriptors, EndpointDirection direction)
@@ -97,13 +78,36 @@ public class USB_UART : USBHost, IUART, IExternal
         return epDesc?.EndpointNumber;
     }
 
+    private async Chain DeviceEnumeratedInner(IUSBConnection conn)
+    {
+        var ep0 = conn.ConnectEndpointSetup(0);
+        var (_, descs) = await ep0.ReadConfigurationDescriptor(0);
+
+        var (controlIface, cdcDescriptors) = IDescriptor.EnumerateInterfaceDescriptors(descs)
+            .Where(item => item.Item1.Class == (byte)USBClassCode.CommunicationsCDCControl)
+            .FirstOrDefault();
+
+        var (dataIface, dataDescriptors) = IDescriptor.EnumerateInterfaceDescriptors(descs)
+            .Where(item => item.Item1.Class == (byte)USBClassCode.CDCData)
+            .FirstOrDefault();
+
+        if(cdcDescriptors == null || dataDescriptors == null)
+        {
+            this.WarningLog("Device doesn't have CDC or CDC-Data interface");
+            return;
+        }
+        await ep0.CDCControlLineState(controlIface.Number, rts: false, dtr: true);
+
+        ListenOnInterface(conn, cdcDescriptors, dataDescriptors);
+    }
+
     private void WriteBuffered()
     {
         if(writePipe == null)
         {
             return;
         }
-        writePipe.WritePacketRaw(bufferedChars.ToArray());
+        writePipe.WritePacket(bufferedChars.ToArray()).Invoke(_ => { });
         bufferedChars.Clear();
     }
 
