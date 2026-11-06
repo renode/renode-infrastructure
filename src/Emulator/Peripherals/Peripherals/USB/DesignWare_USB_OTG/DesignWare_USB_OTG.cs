@@ -166,7 +166,7 @@ public partial class DesignWare_USB_OTG : BasicDoubleWordPeripheral, IUSBDevice,
             .WithTaggedFlag("Mode mismatch (MMIS)", 1)
             .WithFlag(2, mode: FieldMode.Read, valueProviderCallback: _ => otgSessionEndFlag.Value, name: "On-the-go (OTGINT)")
             .WithTaggedFlag("Start of frame (SOF)", 3)
-            .WithFlag(4, mode: FieldMode.Read, valueProviderCallback: _ => rxFifoPackets.Count > 0, name: "Rx Fifo level (RXFLVL)")
+            .WithFlag(4, mode: FieldMode.Read, valueProviderCallback: _ => RxFifoNotEmpty, name: "Rx Fifo level (RXFLVL)")
             .WithReservedBits(5, 1)
             .WithTaggedFlag("Global IN non-periodic NAK effective (GINAKEFF)", 6)
             .WithTaggedFlag("Global OUT NAK effective (GONAKEFF)", 7)
@@ -479,7 +479,7 @@ public partial class DesignWare_USB_OTG : BasicDoubleWordPeripheral, IUSBDevice,
         {
             var otgInterrupt = otgSessionEndFlag.Value;
             interrupt |= otgInterrupt && otgInterruptMaskFlag.Value;
-            interrupt |= rxFifoPackets.Count > 0 && rxFifoNotEmptyInterruptFlag.Value;
+            interrupt |= RxFifoNotEmpty && rxFifoNotEmptyInterruptFlag.Value;
             interrupt |= resetInterruptFlag.Value && resetInterruptMaskFlag.Value;
             interrupt |= enumerationFinishedInterruptFlag.Value && enumerationFinishedInterruptMaskFlag.Value;
             interrupt |= connectedInterruptFlag.Value && connectedInterruptMaskFlag.Value;
@@ -522,6 +522,8 @@ public partial class DesignWare_USB_OTG : BasicDoubleWordPeripheral, IUSBDevice,
     private bool OutEndpointsInterruptActive => epOutInterruptMaskFlags
         .Where((mask, idx) => mask.Value && endpointsOut[idx].MaskMatches(allMaskOut))
         .Any();
+
+    private bool RxFifoNotEmpty => rxFifoPackets.Count > 0;
 
     private IValueRegisterField addressField;
 
