@@ -384,7 +384,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
 
             Registers.Control9_Accelerometer.Define(this, resetValue: 0b11100000)
                 .WithReservedBits(0, 1)
-                .WithTaggedFlag("I3C_disable", 1)
+                .WithTaggedFlag("I3C_disable", 1, silent: true)
                 .WithTaggedFlag("DEN_LH", 2)
                 .WithTaggedFlag("DEN_XL_EN", 3)
                 .WithTaggedFlag("DEN_XL_G", 4)
