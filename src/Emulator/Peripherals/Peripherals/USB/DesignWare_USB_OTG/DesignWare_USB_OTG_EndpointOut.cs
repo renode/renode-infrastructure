@@ -42,14 +42,13 @@ public partial class DesignWare_USB_OTG
 
         public void WritePacketRaw(byte[] data)
         {
-            if(!Active || nakStatusFlag.Value)
+            if(!CheckAccess())
             {
-                parent.WarningLog("Out endpoint #{0} - host tried to write out when endpoint is inactive", endpointNumber);
                 return;
             }
             if(data.Length > (int)maxPacketSize.Value)
             {
-                parent.WarningLog("Out endpoint #{0} - host didn't respect max packet size, ignoring packet", endpointNumber);
+                parent.WarningLog("Out endpoint #{0} - host didn't respect max packet size of {1}, ignoring packet of size {2}", endpointNumber, maxPacketSize.Value, data.Length);
                 return;
             }
             parent.DebugLog("Out endpoint #{0} - writing out packet from host - {1}", endpointNumber, data.ToLazyHexString());
@@ -64,9 +63,8 @@ public partial class DesignWare_USB_OTG
 
         public void SetupPacketWrite(SetupPacket packet)
         {
-            if(!Active)
+            if(!CheckAccess(checkNak: false))
             {
-                parent.WarningLog("Out endpoint #{0} - host tried to write setup when endpoint is inactive", endpointNumber);
                 return;
             }
             parent.DebugLog("Out endpoint #{0} - writing setup packet from host - {1}", endpointNumber, packet);

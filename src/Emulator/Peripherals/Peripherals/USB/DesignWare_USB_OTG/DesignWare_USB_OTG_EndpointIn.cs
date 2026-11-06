@@ -55,14 +55,8 @@ public partial class DesignWare_USB_OTG
         public bool TryReadPacketRaw(out byte[] data)
         {
             data = null;
-            if(!Active)
+            if(!CheckAccess())
             {
-                parent.WarningLog("In endpoint #{0} - host tried to read when endpoint is inactive", endpointNumber);
-                return false;
-            }
-            if(!endpointEnabledFlag.Value || nakStatusFlag.Value)
-            {
-                parent.DebugLog("In endpoint #{0} - host tried to read an empty endpoint", endpointNumber);
                 return false;
             }
             parent.DebugLog("In endpoint #{0} - host tried to read at {1}/{2} (max: {3})", endpointNumber, fifo.Count, transferSizeField.Value, maxPacketSize.Value);

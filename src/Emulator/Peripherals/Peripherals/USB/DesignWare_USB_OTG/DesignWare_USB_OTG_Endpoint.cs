@@ -6,6 +6,7 @@
 //
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Core.USB;
+using Antmicro.Renode.Logging;
 
 namespace Antmicro.Renode.Peripherals.USB;
 
@@ -16,13 +17,12 @@ public partial class DesignWare_USB_OTG
         public Endpoint(DesignWare_USB_OTG parent, ulong offset, bool isIn, byte endpointNumber)
         {
             this.parent = parent;
+            this.isIn = isIn;
             this.endpointNumber = endpointNumber;
             DefineRegisters(offset, isIn, endpointNumber == 0);
         }
 
         public IEnumRegisterField<EndpointTransferType> EndpointTransferTypeField { get; private set; }
-
-        public bool Active => endpointActiveFlag.Value;
 
         protected void DefineRegisters(ulong offset, bool isIn, bool isEp0)
         {
@@ -118,6 +118,27 @@ public partial class DesignWare_USB_OTG
             EndpointTransferTypeField = endpointTransferTypeField;
         }
 
+        protected bool CheckAccess(bool checkNak = true)
+        {
+            var epType = isIn ? "In" : "Out";
+            if(!endpointActiveFlag.Value)
+            {
+                parent.WarningLog("{0} endpoint #{1} - host accessed inactive endpoint", epType, endpointNumber);
+                return true;
+            }
+            if(!endpointEnabledFlag.Value)
+            {
+                parent.DebugLog("{0} endpoint #{1} - host accessed disabled endpoint", epType, endpointNumber);
+                return false;
+            }
+            if(checkNak && nakStatusFlag.Value)
+            {
+                parent.DebugLog("{0} endpoint #{1} - host accessed nakked endpoint", epType, endpointNumber);
+                return false;
+            }
+            return true;
+        }
+
         protected virtual void OnEndpointEnable()
         {
             // Intentionally left empty
@@ -140,6 +161,7 @@ public partial class DesignWare_USB_OTG
         protected IFlagRegisterField setupPacketReceivedInterruptFlag;
 
         protected readonly byte endpointNumber;
+        protected readonly bool isIn;
         protected readonly DesignWare_USB_OTG parent;
 
         private enum Registers
