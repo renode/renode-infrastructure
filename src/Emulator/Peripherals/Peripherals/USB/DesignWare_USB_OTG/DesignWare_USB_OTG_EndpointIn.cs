@@ -59,12 +59,17 @@ public partial class DesignWare_USB_OTG
             {
                 return false;
             }
+
+            var packetSize = (int)Math.Min(transferSizeField.Value, maxPacketSize.Value);
+
             parent.DebugLog("In endpoint #{0} - host tried to read at {1}/{2} (max: {3})", endpointNumber, fifo.Count, transferSizeField.Value, maxPacketSize.Value);
-            if(fifo.Count < (int)transferSizeField.Value)
+
+            if(fifo.Count < packetSize)
             {
                 return false;
             }
-            data = fifo.DequeueRange((int)transferSizeField.Value);
+
+            data = fifo.DequeueRange(packetSize);
             if(fifo.Count == 0)
             {
                 txFifoEmptyInterruptFlag.Value = true;
