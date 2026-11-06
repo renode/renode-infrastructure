@@ -6,6 +6,7 @@
 //
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 using Antmicro.Renode.Extensions.Utilities.USB;
@@ -92,7 +93,7 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
         SetupWrite(setup, null, onDone);
     }
 
-    void ReadDeviceDescriptor(Action<DeviceDescriptor> onRead)
+    void ReadDeviceDescriptor(Action<DeviceDescriptor?> onRead)
     {
         var setupPacket = new SetupPacket
         {
@@ -107,13 +108,21 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 
         SetupRead(
             setupPacket,
-            res => onRead(Packet.Decode<DeviceDescriptor>(res))
+            data =>
+            {
+                if(data == null || !Packet.TryDecode<DeviceDescriptor>(data, out var desc))
+                {
+                    onRead(null);
+                    return;
+                }
+                onRead(desc);
+            }
         );
     }
 
-    DeviceDescriptor ReadDeviceDescriptorBlocking(CancellationToken token = default) => Misc.WaitForCallback<DeviceDescriptor>(onDone => ReadDeviceDescriptor(onDone), token);
+    DeviceDescriptor? ReadDeviceDescriptorBlocking(CancellationToken token = default) => Misc.WaitForCallback<DeviceDescriptor?>(onDone => ReadDeviceDescriptor(onDone), token);
 
-    void ReadConfigurationDescriptor(byte configuration, Action<(ConfigurationDescriptor, IEnumerable<IDescriptor>)> onRead)
+    void ReadConfigurationDescriptor(byte configuration, Action<(ConfigurationDescriptor?, IEnumerable<IDescriptor>?)> onRead)
     {
         var setupPacket = new SetupPacket
         {
@@ -128,19 +137,42 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 
         SetupRead(
             setupPacket,
-            res =>
+            dataPart =>
             {
-                var config = Packet.Decode<ConfigurationDescriptor>(res);
+                if(dataPart == null || !Packet.TryDecode<ConfigurationDescriptor>(dataPart, out var config))
+                {
+                    onRead((null, null));
+                    return;
+                }
                 setupPacket.Count = config.TotalLength;
                 SetupRead(
                     setupPacket,
-                    res => onRead((config, IDescriptor.EnumerateDescriptors(res)))
+                    dataFull =>
+                    {
+                        if(dataFull == null)
+                        {
+                            onRead((config, null));
+                            return;
+                        }
+                        // FIXME: Ideally, this would be
+                        // `TryEnumerateDescriptors` and we wouldn't need to
+                        // `try`/`catch` here
+                        try
+                        {
+                            // Use `ToArray` to force exceptions to happen early
+                            onRead((config, IDescriptor.EnumerateDescriptors(dataFull).ToArray()));
+                        }
+                        catch
+                        {
+                            onRead((config, null));
+                        }
+                    }
                 );
             }
         );
     }
 
-    (ConfigurationDescriptor, IEnumerable<IDescriptor>) ReadConfigurationDescriptorBlocking(byte configuration, CancellationToken token = default) => Misc.WaitForCallback<(ConfigurationDescriptor, IEnumerable<IDescriptor>)>(onDone => ReadConfigurationDescriptor(configuration, onDone), token);
+    (ConfigurationDescriptor?, IEnumerable<IDescriptor>?) ReadConfigurationDescriptorBlocking(byte configuration, CancellationToken token = default) => Misc.WaitForCallback<(ConfigurationDescriptor?, IEnumerable<IDescriptor>?)>(onDone => ReadConfigurationDescriptor(configuration, onDone), token);
 
     void EnableInterface(byte interfaceNumber, byte alternateSetting, Action onDone)
     {

@@ -378,14 +378,27 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
         private IEnumerable<byte> GenerateDeviceDescriptor(IUSBConnection conn, uint deviceNumber, bool includeInterfaces)
         {
             var ep0 = conn.ConnectEndpointSetup(0);
-            var deviceDescriptor = ep0.ReadDeviceDescriptorBlocking(cancellationToken.Token);
+            var deviceDescriptorResult = ep0.ReadDeviceDescriptorBlocking(cancellationToken.Token);
+            if(deviceDescriptorResult == null)
+            {
+                return null;
+            }
+            var deviceDescriptor = deviceDescriptorResult.Value;
+
             var interfaceDescriptors = new List<USB.InterfaceDescriptor>();
+
+            byte configurationCount = 0;
 
             if(includeInterfaces)
             {
                 for(var i = 0; i < deviceDescriptor.NumberOfConfigurations; i++)
                 {
                     var (_, descs) = ep0.ReadConfigurationDescriptorBlocking((byte)i, cancellationToken.Token);
+                    if(descs == null)
+                    {
+                        continue;
+                    }
+                    configurationCount += 1;
                     interfaceDescriptors.AddRange(USB.IDescriptor.EnumerateInterfaceDescriptors(descs).Select(v => v.Item1));
                 }
             }
@@ -406,7 +419,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                 DeviceSubClass = deviceDescriptor.Subclass,
                 DeviceProtocol = deviceDescriptor.Protocol,
 
-                NumberOfConfigurations = deviceDescriptor.NumberOfConfigurations,
+                NumberOfConfigurations = configurationCount,
                 NumberOfInterfaces = (byte)interfaceDescriptors.Count
             };
 
@@ -446,17 +459,22 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
 
             var regCount = new USBIP.DeviceListCount
             {
-                NumberOfExportedDevices = (uint)ChildCollection.Count
+                NumberOfExportedDevices = 0
             };
 
-            var result = Packet.Encode(header).Concat(Packet.Encode(regCount));
+            var descriptors = Enumerable.Empty<byte>();
 
             foreach(var child in ChildCollection)
             {
-                result = result.Concat(GenerateDeviceDescriptor(deviceToConnection[child.Value], (uint)child.Key, true));
+                var descriptor = GenerateDeviceDescriptor(deviceToConnection[child.Value], (uint)child.Key, true);
+                if(descriptor != null)
+                {
+                    descriptors = descriptors.Concat(descriptor);
+                    regCount.NumberOfExportedDevices += 1;
+                }
             }
 
-            return result;
+            return Packet.Encode(header).Concat(Packet.Encode(regCount)).Concat(descriptors);
         }
 
         private (bool, IEnumerable<byte>) HandleDeviceAttachCommand(string deviceIdString)
@@ -488,6 +506,15 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                 }
             }
 
+            IEnumerable<byte> descriptor = null;
+
+            if(success)
+            {
+                var conn = deviceToConnection[device];
+                descriptor = GenerateDeviceDescriptor(conn, (uint)deviceId, false);
+                success &= descriptor != null;
+            }
+
             var header = new USBIP.Header
             {
                 Version = ProtocolVersion,
@@ -496,10 +523,9 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
             };
 
             var response = Packet.Encode(header).AsEnumerable();
-            if(success)
+            if(descriptor != null)
             {
-                var conn = deviceToConnection[device];
-                response = response.Concat(GenerateDeviceDescriptor(conn, (uint)deviceId, false));
+                response = response.Concat(descriptor);
             }
 
             return (success, response);
