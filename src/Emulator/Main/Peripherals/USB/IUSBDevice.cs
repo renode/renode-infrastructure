@@ -22,7 +22,7 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 {
     void SetupPacketWrite(SetupPacket packet);
 
-    void SetupRead(SetupPacket packet, Action<byte[]?> onRead)
+    void SetupRead(SetupPacket packet, Action<byte[]> onRead)
     {
         SetupPacketWrite(packet);
         onRead = WrapReadCallbackInDelay(onRead);
@@ -33,7 +33,7 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
         });
     }
 
-    byte[]? SetupReadBlocking(SetupPacket packet, CancellationToken token = default) => Misc.WaitForCallback<byte[]?>(onDone => SetupRead(packet, onDone), token);
+    byte[] SetupReadBlocking(SetupPacket packet, CancellationToken token = default) => Misc.WaitForCallback<byte[]>(onDone => SetupRead(packet, onDone), token);
 
     void SetupWrite(SetupPacket packet, byte[]? data, Action onDone)
     {
@@ -169,7 +169,7 @@ public interface IUSBPipeRead
 
     // NOTE: If multiple reads are requested at once, earlier calls to `Read*` will take precedence over later onces
 
-    void ReadPacket(Action<byte[]?> cb)
+    void ReadPacket(Action<byte[]> cb)
     {
         var calledBack = false;
         var packetLock = new object();
@@ -179,7 +179,7 @@ public interface IUSBPipeRead
         Action? collectChunk = null;
         collectChunk = () =>
         {
-            byte[] data;
+            byte[]? data;
             lock(packetLock)
             {
                 if(calledBack)
@@ -193,7 +193,7 @@ public interface IUSBPipeRead
                 calledBack = true;
                 NewPacket -= collectChunk;
             }
-            cb(data);
+            cb(data!);
         };
 
         lock(this)
@@ -204,9 +204,9 @@ public interface IUSBPipeRead
         }
     }
 
-    byte[]? ReadPacketBlocking(CancellationToken token = default) => Misc.WaitForCallback<byte[]?>(ReadPacket, token);
+    byte[] ReadPacketBlocking(CancellationToken token = default) => Misc.WaitForCallback<byte[]>(ReadPacket, token);
 
-    void ReadAtLeast(int minLength, Action<byte[]?> cb)
+    void ReadAtLeast(int minLength, Action<byte[]> cb)
     {
         var calledBack = false;
         var data = new List<byte>();
@@ -225,7 +225,7 @@ public interface IUSBPipeRead
                 }
                 while(data.Count < minLength && TryRead(out var chunk))
                 {
-                    data.AddRange(chunk);
+                    data.AddRange(chunk!);
                 }
                 if(data.Count < minLength)
                 {
@@ -244,13 +244,13 @@ public interface IUSBPipeRead
         }
     }
 
-    static Action<byte[]?> WrapReadCallbackInDelay(Action<byte[]?> cb)
+    static Action<byte[]> WrapReadCallbackInDelay(Action<byte[]> cb)
     {
-        return (byte[]? data) =>
+        return (byte[] data) =>
         {
             var timeSource = EmulationManager.Instance.CurrentEmulation.MasterTimeSource;
             var now = timeSource.ElapsedVirtualTime;
-            var calculatedDelay = now + TimeInterval.FromSeconds((DataPacketOverheadBytes + (data != null ? data.Length : 0)) * SecondsPerByte);
+            var calculatedDelay = now + TimeInterval.FromSeconds((DataPacketOverheadBytes + data.Length) * SecondsPerByte);
             var calculatedTimestamp = new TimeStamp(calculatedDelay, timeSource.Domain);
             timeSource.ExecuteInSyncedState(_ =>
             {
@@ -263,7 +263,7 @@ public interface IUSBPipeRead
 
     public static uint DataPacketOverheadBytes = 4; // One for Token, one for Data, two for CRC16
 
-    bool TryRead(out byte[] data);
+    bool TryRead(out byte[]? data);
 }
 
 public interface IUSBConnection : IDisposable
