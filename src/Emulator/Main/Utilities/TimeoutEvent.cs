@@ -21,7 +21,7 @@ namespace Antmicro.Renode.Utilities
         // that it's guaranteed the timeout event
         // will not trigger earlier than current time
         // plus `virtualMilliseconds` (except for the
-        // serialization, in which case the event will 
+        // serialization, in which case the event will
         // be triggered immediately);
         // technically the event is triggered in the synchronization phase,
         // so it might be delayed maximally by the size of the quantum
