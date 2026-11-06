@@ -65,6 +65,11 @@ public partial class DesignWare_USB_OTG
                 return;
             }
             parent.DebugLog("Out endpoint #{0} - writing out packet from host - {1}", endpointNumber, data.ToLazyHexString());
+            DecrementPacketCount();
+            if((ulong)data.Length < MaxPacketSize)
+            {
+                nakStatusFlag.Value = true;
+            }
             parent.rxFifoPackets.Enqueue(new RxPacket
             {
                 IsSetup = false,
@@ -88,6 +93,19 @@ public partial class DesignWare_USB_OTG
                 Data = Packet.Encode(packet)
             });
             parent.UpdateInterrupts();
+        }
+
+        private void DecrementPacketCount()
+        {
+            if(packetCountField.Value > 0)
+            {
+                packetCountField.Value -= 1;
+                if(packetCountField.Value == 0)
+                {
+                    parent.DebugLog("Out endpoint #{0} - Packet count limit reached, NAKing", endpointNumber);
+                    nakStatusFlag.Value = true;
+                }
+            }
         }
     }
 }

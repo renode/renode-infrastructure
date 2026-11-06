@@ -105,7 +105,7 @@ public partial class DesignWare_USB_OTG
                 .WithChangeCallback((_, __) => parent.UpdateInterrupts());
             ((Registers)((ulong)Registers.TransferSize + offset)).Define(parent)
                 .WithValueField(0, 19, out transferSizeField, name: "Transfer size (XFRSIZ)")
-                .WithTag("Packet count (PKTCNT)", 19, 10, true)
+                .WithValueField(19, 10, out packetCountField, name: "Packet count (PKTCNT)")
                 .WithTag("Received data PID/SETUP packet count/Multi count (RXDPID/STUPCNT/MCNT)", 29, 2)
                 .WithReservedBits(31, 1);
             ((Registers)((ulong)Registers.DmaAddress + offset)).Define(parent)
@@ -166,6 +166,7 @@ public partial class DesignWare_USB_OTG
 
         protected IValueRegisterField maxPacketSize;
         protected IValueRegisterField transferSizeField;
+        protected IValueRegisterField packetCountField;
 
         // This endpoint is active from a USB logic standpoint (ie. the revelant interface has been activated)
         protected IFlagRegisterField endpointActiveFlag;
