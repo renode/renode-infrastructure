@@ -55,16 +55,17 @@ public partial class DesignWare_USB_OTG
             }
         }
 
-        public bool TryWritePacketRaw(byte[] data)
+        public RequestResult TryWritePacketRaw(byte[] data)
         {
-            if(!CheckAccess())
+            var res = CheckAccess();
+            if(res != RequestResult.Ack)
             {
-                return false;
+                return res;
             }
             if(data.Length > (int)MaxPacketSize)
             {
                 parent.WarningLog("Out endpoint #{0} - host didn't respect max packet size of {1}, ignoring packet of size {2}", endpointNumber, MaxPacketSize, data.Length);
-                return true;
+                return RequestResult.Stall;
             }
             parent.DebugLog("Out endpoint #{0} - writing out packet from host - {1}", endpointNumber, data.ToLazyHexString());
             DecrementPacketCount();
@@ -79,12 +80,12 @@ public partial class DesignWare_USB_OTG
                 Data = data
             });
             parent.UpdateInterrupts();
-            return true;
+            return RequestResult.Ack;
         }
 
         public void SetupPacketWrite(SetupPacket packet)
         {
-            if(!CheckAccess(checkNak: false))
+            if(CheckAccess(checkNak: false) != RequestResult.Ack)
             {
                 return;
             }
@@ -103,6 +104,8 @@ public partial class DesignWare_USB_OTG
         protected override void OnEndpointEnable() => SpaceAvailable?.Invoke();
 
         protected override void OnNakOff() => SpaceAvailable?.Invoke();
+
+        protected override void OnEndpointStalled() => SpaceAvailable?.Invoke();
 
         private void DecrementPacketCount()
         {

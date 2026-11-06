@@ -269,16 +269,17 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                         var replyHeader = urbHeader;
                         var ep = conn.ConnectEndpointSetup(0);
 
+                        RequestResult result;
                         byte[] response = null;
                         if(additionalData != null)
                         {
-                            ep.SetupWrite(setupPacket, additionalData).Block(cancellationToken.Token);
+                            result = ep.SetupWrite(setupPacket, additionalData).Block(cancellationToken.Token);
                         }
                         else
                         {
-                            response = ep.SetupRead(setupPacket).Block(cancellationToken.Token);
+                            (result, response) = ep.SetupRead(setupPacket).Block(cancellationToken.Token);
                         }
-                        SendResponse(GenerateURBReply(replyHeader, packet, response));
+                        SendResponse(GenerateURBReply(replyHeader, packet, result, response));
                     }
                     else
                     {
@@ -296,11 +297,11 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                             else
                             {
                                 this.Log(LogLevel.Noisy, "Reading from endpoint #{0}", urbHeader.EndpointNumber);
-                                var response = ep.ReadPacket().Block(token: cancellationToken.Token);
+                                var (result, response) = ep.ReadPacket().Block(token: cancellationToken.Token);
 #if DEBUG_PACKETS
                             this.Log(LogLevel.Noisy, "Count {0}: {1}", response.Length, Misc.PrettyPrintCollectionHex(response));
 #endif
-                                SendResponse(GenerateURBReply(urbHeader, packet, response));
+                                SendResponse(GenerateURBReply(urbHeader, packet, result, response));
                             }
                         }
                         else
@@ -314,8 +315,8 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                             {
                                 var additionalData = buffer.Skip(buffer.Count - additionalDataCount).Take(additionalDataCount).ToArray();
 
-                                ep.WritePacket(additionalData).Block(token: cancellationToken.Token);
-                                SendResponse(GenerateURBReply(urbHeader, packet));
+                                var result = ep.WritePacket(additionalData).Block(token: cancellationToken.Token);
+                                SendResponse(GenerateURBReply(urbHeader, packet, result));
                             }
                         }
                     }
@@ -345,7 +346,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
             }
         }
 
-        private IEnumerable<byte> GenerateURBReply(URBHeader hdr, URBRequest req, IEnumerable<byte> data = null)
+        private IEnumerable<byte> GenerateURBReply(URBHeader hdr, URBRequest req, RequestResult requestResult, IEnumerable<byte> data = null)
         {
             var header = new URBHeader
             {
@@ -355,6 +356,7 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
                 DeviceId = hdr.DeviceId,
                 Direction = hdr.Direction,
                 EndpointNumber = hdr.EndpointNumber,
+                FlagsOrStatus = requestResult == RequestResult.Stall ? (uint)Errno.Pipe : 0
             };
 
             var reply = new URBReply
@@ -544,6 +546,11 @@ namespace Antmicro.Renode.Extensions.Utilities.USBIP
 
         private const uint ExportedBusId = 1;
         private const ushort ProtocolVersion = 0x0111;
+
+        private enum Errno : uint
+        {
+            Pipe = unchecked((uint)-32)
+        }
 
         private enum USBSpeed
         {

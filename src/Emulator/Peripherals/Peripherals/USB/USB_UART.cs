@@ -158,7 +158,7 @@ public class USB_UART : USBHost, IUART, IExternal
     {
         while(true)
         {
-            var data = await readPipe.ReadPacket();
+            var (_, data) = await readPipe.ReadPacket();
             foreach(var ch in data)
             {
                 CharReceived?.Invoke(ch);

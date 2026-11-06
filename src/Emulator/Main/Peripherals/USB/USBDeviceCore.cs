@@ -315,7 +315,10 @@ namespace Antmicro.Renode.Core.USB
                 this.core = core;
             }
 
-            public bool TryReadPacketRaw(out byte[] data) => readBuffer.TryDequeue(out data);
+            public RequestResult TryReadPacketRaw(out byte[] data)
+            {
+                return readBuffer.TryDequeue(out data) ? RequestResult.Ack : RequestResult.Nak;
+            }
 
             public void SetupPacketWriteRaw(SetupPacket packet)
             {
@@ -341,21 +344,26 @@ namespace Antmicro.Renode.Core.USB
                 }
             }
 
-            public bool TryWritePacketRaw(byte[] data)
+            public RequestResult TryWritePacketRaw(byte[] data)
             {
+                // Always allow zero writes for the setup status stage to pass
+                if(data.Length == 0)
+                {
+                    return RequestResult.Ack;
+                }
                 if(pendingPacket == null)
                 {
-                    core.device.WarningLog("Recieved a write without a write setup packet");
-                    return true;
+                    core.device.WarningLog("Received a write without a write setup packet");
+                    return RequestResult.Stall;
                 }
                 core.HandleEp0SetupPacket(pendingPacket.Value, data);
                 pendingPacket = null;
-                return true;
+                return RequestResult.Ack;
             }
 
             public event Action NewPacket;
 
-            // `TryWritePacketRaw` never returns `false`, so `SpaceAvailable` is never listened to
+            // `TryWritePacketRaw` never `Nak`s, so `SpaceAvailable` is never listened to
             public event Action SpaceAvailable
             {
                 add {}

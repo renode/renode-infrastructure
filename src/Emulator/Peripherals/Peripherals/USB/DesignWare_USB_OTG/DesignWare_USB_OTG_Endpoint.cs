@@ -37,7 +37,13 @@ public partial class DesignWare_USB_OTG
                 .If(isIn)
                     .Then(reg => reg.WithReservedBits(20, 1))
                     .Else(reg => reg.WithTaggedFlag("Snoop mode (SNPM)", 20))
-                .WithTaggedFlag("STALL handshake (STALL)", 21)
+                .WithFlag(21, out stallFlag, changeCallback: (_, value) =>
+                {
+                    if(value)
+                    {
+                        OnEndpointStalled();
+                    }
+                }, name: "STALL handshake (STALL)")
                 .If(isIn)
                     .Then(reg => reg.WithTag("Tx FIFO number (TXFNUM)", 22, 4))
                     .Else(reg => reg.WithReservedBits(22, 4))
@@ -119,28 +125,43 @@ public partial class DesignWare_USB_OTG
             EndpointTransferTypeField = endpointTransferTypeField;
         }
 
-        protected bool CheckAccess(bool checkNak = true)
+        protected RequestResult CheckAccess(bool checkNak = true)
         {
             var epType = isIn ? "In" : "Out";
             if(!endpointActiveFlag.Value)
             {
                 parent.WarningLog("{0} endpoint #{1} - host accessed inactive endpoint", epType, endpointNumber);
-                return true;
+                return RequestResult.Stall;
+            }
+            if(stallFlag.Value)
+            {
+                parent.DebugLog("{0} endpoint #{1} - host accessed stalled endpoint", epType, endpointNumber);
+                if(endpointNumber == 0)
+                {
+                    // Stall is auto-cleared for setup
+                    stallFlag.Value = false;
+                }
+                return RequestResult.Stall;
             }
             if(!endpointEnabledFlag.Value)
             {
                 parent.DebugLog("{0} endpoint #{1} - host accessed disabled endpoint", epType, endpointNumber);
-                return false;
+                return RequestResult.Nak;
             }
             if(checkNak && nakStatusFlag.Value)
             {
                 parent.DebugLog("{0} endpoint #{1} - host accessed nakked endpoint", epType, endpointNumber);
-                return false;
+                return RequestResult.Nak;
             }
-            return true;
+            return RequestResult.Ack;
         }
 
         protected virtual void OnEndpointEnable()
+        {
+            // Intentionally left empty
+        }
+
+        protected virtual void OnEndpointStalled()
         {
             // Intentionally left empty
         }
@@ -184,6 +205,7 @@ public partial class DesignWare_USB_OTG
         protected IFlagRegisterField setupPhaseDoneInterruptFlag;
         protected IFlagRegisterField txFifoEmptyInterruptFlag;
         protected IFlagRegisterField setupPacketReceivedInterruptFlag;
+        protected IFlagRegisterField stallFlag;
 
         protected readonly byte endpointNumber;
         protected readonly bool isIn;

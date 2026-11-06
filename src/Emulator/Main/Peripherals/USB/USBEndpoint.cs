@@ -101,7 +101,10 @@ namespace Antmicro.Renode.Core.USB
             return packetCreator;
         }
 
-        public bool TryReadPacketRaw(out byte[] data) => readBuffer.TryDequeue(out data);
+        public RequestResult TryReadPacketRaw(out byte[] data)
+        {
+            return readBuffer.TryDequeue(out data) ? RequestResult.Ack : RequestResult.Nak;
+        }
 
         public override string ToString()
         {
@@ -124,12 +127,12 @@ namespace Antmicro.Renode.Core.USB
 
         public event Action SpaceAvailable;
 
-        bool IUSBPipeWrite.TryWritePacketRaw(byte[] packet)
+        RequestResult IUSBPipeWrite.TryWritePacketRaw(byte[] packet)
         {
             if(Direction != Direction.HostToDevice)
             {
                 device.Log(LogLevel.Warning, "Trying to write to a Read-Only endpoint");
-                return true;
+                return RequestResult.Stall;
             }
 
             device.Log(LogLevel.Noisy, "Writing {0} bytes of data", packet.Length);
@@ -141,11 +144,11 @@ namespace Antmicro.Renode.Core.USB
             if(dw == null)
             {
                 device.Log(LogLevel.Warning, "There is no data handler currently registered. Ignoring the written data!");
-                return false;
+                return RequestResult.Nak;
             }
 
             dw(packet);
-            return true;
+            return RequestResult.Ack;
         }
 
         protected override void FillDescriptor(BitStream buffer)

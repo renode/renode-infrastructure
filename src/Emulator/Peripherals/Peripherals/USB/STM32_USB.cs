@@ -182,7 +182,7 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
                 changeCallback: (oldValue, value) =>
                 {
                     parent.NoisyLog("Endpoint #{0}: changing reception status from {1} to {2}", endpointNumber, oldValue, value);
-                    if(value == TransmissionStatus.Valid)
+                    if(value is TransmissionStatus.Valid or TransmissionStatus.Stall)
                     {
                         parent.NoisyLog("Enpoint #{0}: Invoking MoreSpace", endpointNumber);
                         SpaceAvailable?.Invoke();
@@ -198,7 +198,7 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
                 {
                     parent.NoisyLog("Endpoint #{0}: changing transmission status from {1} to {2}", endpointNumber, oldValue, value);
                     // When the status switches to VALID (as part of the interrupt servicing or setup) we need to trigger a new packet event
-                    if(value == TransmissionStatus.Valid)
+                    if(value is TransmissionStatus.Valid or TransmissionStatus.Stall)
                     {
                         parent.NoisyLog("Enpoint #{0}: Invoking NewPacket", endpointNumber);
                         NewPacket?.Invoke();
@@ -241,14 +241,14 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
             ReceiveData(tableEntry, Packet.Encode(packet));
         }
 
-        public bool TryReadPacketRaw(out byte[] data)
+        public RequestResult TryReadPacketRaw(out byte[]? data)
         {
             if(statusTX.Value != TransmissionStatus.Valid)
             {
                 // Debug level as reads from non-enabled endpoints is expected
                 parent.DebugLog("Endpoint #{0}: Host tried to read from non-enabled endpoint {1}", this.endpointNumber, statusTX.Value);
-                data = new byte[0];
-                return false;
+                data = null;
+                return statusTX.Value == TransmissionStatus.Stall ? RequestResult.Stall : RequestResult.Nak;
             }
             var tableEntry = parent.GetBufferTableEntry(endpointNumber);
             parent.DebugLog("Endpoint #{0}: Reading {1} bytes from offset 0x{2:X}", endpointNumber, tableEntry.TransmissionByteCount, tableEntry.TransmissionBufferAddress);
@@ -260,22 +260,22 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
             correctTransferTX.Value = true;
             dataToggleTX.Value = !dataToggleTX.Value;
             parent.UpdateInterrupts();
-            return true;
+            return RequestResult.Ack;
         }
 
-        public bool TryWritePacketRaw(byte[] data)
+        public RequestResult TryWritePacketRaw(byte[] data)
         {
             if(statusRX.Value != TransmissionStatus.Valid)
             {
                 parent.WarningLog("Endpoint #{0}: Host tried writing to non-enabled endpoint", this.endpointNumber);
-                return false;
+                return statusRX.Value == TransmissionStatus.Stall ? RequestResult.Stall : RequestResult.Nak;
             }
             setupComplete.Value = false; // Gets cleared on non-setup write
             parent.DebugLog("Endpoint #{0}: Writing data packet from host {1}", endpointNumber, data);
             var tableEntry = parent.GetBufferTableEntry(endpointNumber);
             dataToggleRX.Value = !dataToggleRX.Value;
             ReceiveData(tableEntry, data);
-            return true;
+            return RequestResult.Ack;
         }
 
         public bool SetupComplete => setupComplete.Value;

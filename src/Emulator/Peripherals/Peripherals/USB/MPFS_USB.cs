@@ -388,13 +388,16 @@ namespace Antmicro.Renode.Peripherals.USB
 
                             var packet = Packet.Decode<SetupPacket>(data);
                             var ep0 = peripheral.ConnectEndpointSetup(0);
-                            cancelSet.Add(ep0.SetupRead(packet)).Invoke((receivedBytes, cancelled) =>
+                            cancelSet.Add(ep0.SetupRead(packet)).Invoke((response, cancelled) =>
                             {
                                 if(cancelled)
                                 {
                                     return;
                                 }
-                                fifoFromDeviceToHost[0].EnqueueRange(receivedBytes);
+                                if(response.Item2 != null)
+                                {
+                                    fifoFromDeviceToHost[0].EnqueueRange(response.Item2);
+                                }
                                 txInterruptsManager.SetInterrupt(TxInterrupt.Endpoint0);
                             });
                         }
@@ -453,13 +456,16 @@ namespace Antmicro.Renode.Peripherals.USB
                                 this.Log(LogLevel.Warning, "Trying to read from a non-existing endpoint #{0}", receiveTargetEndpointNumber[endpointId].Value);
                                 return;
                             }
-                            cancelSet.Add(endpoint.ReadPacket()).Invoke((bytes, cancelled) =>
+                            cancelSet.Add(endpoint.ReadPacket()).Invoke((response, cancelled) =>
                             {
                                 if(cancelled)
                                 {
                                     return;
                                 }
-                                fifoFromDeviceToHost[endpointId].EnqueueRange(bytes);
+                                if(response.Item2 != null)
+                                {
+                                    fifoFromDeviceToHost[endpointId].EnqueueRange(response.Item2);
+                                }
                                 requestInTransaction[endpointId].Value = false;
                                 localReceivedPacketReady.Value = true;
                                 rxInterruptsManager.SetInterrupt((RxInterrupt)endpointId);

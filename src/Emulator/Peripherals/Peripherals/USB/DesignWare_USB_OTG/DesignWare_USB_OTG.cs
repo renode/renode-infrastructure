@@ -606,9 +606,9 @@ public partial class DesignWare_USB_OTG : BasicDoubleWordPeripheral, IUSBDevice,
             return true;
         }
 
-        public bool TryReadPacketRaw(out byte[] data) => epIn.TryReadPacketRaw(out data);
+        public RequestResult TryReadPacketRaw(out byte[] data) => epIn.TryReadPacketRaw(out data);
 
-        public bool TryWritePacketRaw(byte[] data) => epOut.TryWritePacketRaw(data);
+        public RequestResult TryWritePacketRaw(byte[] data) => epOut.TryWritePacketRaw(data);
 
         public event Action NewPacket
         {

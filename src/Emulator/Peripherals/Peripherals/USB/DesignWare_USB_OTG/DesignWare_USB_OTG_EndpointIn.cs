@@ -52,12 +52,13 @@ public partial class DesignWare_USB_OTG
             parent.UpdateInterrupts();
         }
 
-        public bool TryReadPacketRaw(out byte[] data)
+        public RequestResult TryReadPacketRaw(out byte[] data)
         {
             data = null;
-            if(!CheckAccess())
+            var res = CheckAccess();
+            if(res != RequestResult.Ack)
             {
-                return false;
+                return res;
             }
 
             var packetSize = (int)Math.Min(transferSizeField.Value, MaxPacketSize);
@@ -66,7 +67,7 @@ public partial class DesignWare_USB_OTG
 
             if(fifo.Count < packetSize)
             {
-                return false;
+                return RequestResult.Nak;
             }
 
             data = fifo.DequeueRange(packetSize);
@@ -81,7 +82,7 @@ public partial class DesignWare_USB_OTG
                 endpointEnabledFlag.Value = false;
             }
             parent.UpdateInterrupts();
-            return true;
+            return RequestResult.Ack;
         }
 
         public event Action NewPacket;
@@ -97,6 +98,8 @@ public partial class DesignWare_USB_OTG
         }
 
         protected override void OnNakOff() => NewPacket?.Invoke();
+
+        protected override void OnEndpointStalled() => NewPacket?.Invoke();
 
         protected override ulong FifoAvailableSpace => (ulong)Math.Max(0, (int)transferSizeField.Value - fifo.Count);
 

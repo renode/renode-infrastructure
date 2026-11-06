@@ -506,7 +506,7 @@ namespace Antmicro.Renode.Peripherals.SPI
             if(pipe != null)
             {
                 this.Log(LogLevel.Noisy, "Initiated read from the device");
-                cancelSet.Add(pipe.ReadPacket()).Invoke((data, cancelled) =>
+                cancelSet.Add(pipe.ReadPacket()).Invoke((response, cancelled) =>
                 {
                     if(cancelled)
                     {
@@ -516,7 +516,10 @@ namespace Antmicro.Renode.Peripherals.SPI
 #if DEBUG_PACKETS
                     this.Log(LogLevel.Noisy, Misc.PrettyPrintCollectionHex(data));
 #endif
-                    EnqueueReceiveData(data);
+                    if(response.Item2 != null)
+                    {
+                        EnqueueReceiveData(response.Item2);
+                    }
 
                     hostTransferDoneInterruptRequest.Value = true;
                     UpdateInterrupts();
