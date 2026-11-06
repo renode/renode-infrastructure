@@ -182,6 +182,11 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
                 changeCallback: (oldValue, value) =>
                 {
                     parent.NoisyLog("Endpoint #{0}: changing reception status from {1} to {2}", endpointNumber, oldValue, value);
+                    if(value == TransmissionStatus.Valid)
+                    {
+                        parent.NoisyLog("Enpoint #{0}: Invoking MoreSpace", endpointNumber);
+                        SpaceAvailable?.Invoke();
+                    }
                 })
                 .WithFlag(11, out setupComplete, mode: FieldMode.Read, name: "SETUP")
                 .WithEnumField(9, 2, out endpointType, name: "EP_TYPE")
@@ -258,18 +263,19 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
             return true;
         }
 
-        public void WritePacketRaw(byte[] data)
+        public bool TryWritePacketRaw(byte[] data)
         {
             if(statusRX.Value != TransmissionStatus.Valid)
             {
                 parent.WarningLog("Endpoint #{0}: Host tried writing to non-enabled endpoint", this.endpointNumber);
-                return;
+                return false;
             }
             setupComplete.Value = false; // Gets cleared on non-setup write
             parent.DebugLog("Endpoint #{0}: Writing data packet from host {1}", endpointNumber, data);
             var tableEntry = parent.GetBufferTableEntry(endpointNumber);
             dataToggleRX.Value = !dataToggleRX.Value;
             ReceiveData(tableEntry, data);
+            return true;
         }
 
         public bool SetupComplete => setupComplete.Value;
@@ -285,6 +291,8 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
         public bool IsEnabled => statusRX.Value != TransmissionStatus.Disabled || statusTX.Value != TransmissionStatus.Disabled;
 
         public event Action? NewPacket;
+
+        public event Action? SpaceAvailable;
 
         private void ReceiveData(BufferTableEntry bufferTableEntry, byte[] data)
         {

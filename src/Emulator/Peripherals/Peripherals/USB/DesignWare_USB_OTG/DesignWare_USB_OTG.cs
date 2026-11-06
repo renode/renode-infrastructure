@@ -608,12 +608,18 @@ public partial class DesignWare_USB_OTG : BasicDoubleWordPeripheral, IUSBDevice,
 
         public bool TryReadPacketRaw(out byte[] data) => epIn.TryReadPacketRaw(out data);
 
-        public void WritePacketRaw(byte[] data) => epOut.WritePacketRaw(data);
+        public bool TryWritePacketRaw(byte[] data) => epOut.TryWritePacketRaw(data);
 
         public event Action NewPacket
         {
             add => epIn.NewPacket += value;
             remove => epIn.NewPacket -= value;
+        }
+
+        public event Action SpaceAvailable
+        {
+            add => epOut.SpaceAvailable += value;
+            remove => epOut.SpaceAvailable -= value;
         }
 
         private readonly byte endpointNumber;

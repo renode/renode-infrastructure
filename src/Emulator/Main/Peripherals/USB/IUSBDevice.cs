@@ -202,13 +202,38 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 
 public interface IUSBPipeWrite
 {
-    void WritePacketRaw(byte[] data);
+    bool TryWritePacketRaw(byte[] data);
 
-    Chain WritePacket(byte[] data)
+    Chain<bool> TryWritePacket(byte[] data)
     {
         return IUSBConnection.DelayForTransmission(data.Length)
-            .Select(() => WritePacketRaw(data));
+            .Select(() => TryWritePacketRaw(data));
     }
+
+    async Chain WritePacket(byte[] data)
+    {
+        var spaceAvailableEvent = new ChainManualResetEvent();
+        SpaceAvailable += spaceAvailableEvent.Set;
+        try
+        {
+            while(true)
+            {
+                spaceAvailableEvent.Reset();
+                var result = await TryWritePacket(data);
+                if(result)
+                {
+                    return;
+                }
+                await spaceAvailableEvent.Wait();
+            }
+        }
+        finally
+        {
+            SpaceAvailable -= spaceAvailableEvent.Set;
+        }
+    }
+
+    event Action SpaceAvailable;
 }
 
 public interface IUSBPipeRead

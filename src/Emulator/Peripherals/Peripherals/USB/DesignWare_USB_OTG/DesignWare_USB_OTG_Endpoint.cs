@@ -47,6 +47,7 @@ public partial class DesignWare_USB_OTG
                     if(value)
                     {
                         nakStatusFlag.Value = false;
+                        OnNakOff();
                     }
                 }, name: "Clear NAK (CNAK)")
                 .WithFlag(27, mode: FieldMode.Write, writeCallback: (_, value) =>
@@ -140,6 +141,11 @@ public partial class DesignWare_USB_OTG
         }
 
         protected virtual void OnEndpointEnable()
+        {
+            // Intentionally left empty
+        }
+
+        protected virtual void OnNakOff()
         {
             // Intentionally left empty
         }

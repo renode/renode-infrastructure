@@ -483,7 +483,7 @@ namespace Antmicro.Renode.Peripherals.SPI
 
                 var bytesToSend = sendQueue.DequeueRange((int)sendByteCount.Value);
                 this.Log(LogLevel.Noisy, "Writing {0} bytes to the device", bytesToSend.Length);
-                cancelSet.Add(endpoint.WritePacket(bytesToSend)).Invoke(cancelled =>
+                cancelSet.Add(endpoint.WritePacket(bytesToSend)).Invoke((_, cancelled) =>
                 {
                     if(cancelled)
                     {

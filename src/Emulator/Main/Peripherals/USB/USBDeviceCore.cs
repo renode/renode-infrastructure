@@ -341,28 +341,26 @@ namespace Antmicro.Renode.Core.USB
                 }
             }
 
-            public void WritePacketRaw(byte[] data)
+            public bool TryWritePacketRaw(byte[] data)
             {
                 if(pendingPacket == null)
                 {
                     core.device.WarningLog("Recieved a write without a write setup packet");
-                    return;
+                    return true;
                 }
                 core.HandleEp0SetupPacket(pendingPacket.Value, data);
                 pendingPacket = null;
-            }
-
-            public void SetupWrite(SetupPacket packet, byte[] data)
-            {
-                core.HandleEp0SetupPacket(packet, data);
-            }
-
-            public void SetupRead(SetupPacket packet, Action<byte[]> onRead)
-            {
-                core.HandleEp0SetupPacket(packet, null, onRead);
+                return true;
             }
 
             public event Action NewPacket;
+
+            // `TryWritePacketRaw` never returns `false`, so `SpaceAvailable` is never listened to
+            public event Action SpaceAvailable
+            {
+                add {}
+                remove {}
+            }
 
             private SetupPacket? pendingPacket;
 

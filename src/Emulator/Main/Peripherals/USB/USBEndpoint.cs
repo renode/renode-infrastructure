@@ -44,6 +44,7 @@ namespace Antmicro.Renode.Core.USB
                     throw new ArgumentException("Reading from this descriptor is not supported");
                 }
                 DataWrittenInner += value;
+                SpaceAvailable?.Invoke();
             }
 
             remove
@@ -121,12 +122,14 @@ namespace Antmicro.Renode.Core.USB
 
         public event Action NewPacket;
 
-        void IUSBPipeWrite.WritePacketRaw(byte[] packet)
+        public event Action SpaceAvailable;
+
+        bool IUSBPipeWrite.TryWritePacketRaw(byte[] packet)
         {
             if(Direction != Direction.HostToDevice)
             {
                 device.Log(LogLevel.Warning, "Trying to write to a Read-Only endpoint");
-                return;
+                return true;
             }
 
             device.Log(LogLevel.Noisy, "Writing {0} bytes of data", packet.Length);
@@ -138,10 +141,11 @@ namespace Antmicro.Renode.Core.USB
             if(dw == null)
             {
                 device.Log(LogLevel.Warning, "There is no data handler currently registered. Ignoring the written data!");
-                return;
+                return false;
             }
 
             dw(packet);
+            return true;
         }
 
         protected override void FillDescriptor(BitStream buffer)

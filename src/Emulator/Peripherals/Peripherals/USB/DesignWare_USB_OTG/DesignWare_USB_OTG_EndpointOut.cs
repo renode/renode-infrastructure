@@ -4,6 +4,8 @@
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System;
+
 using Antmicro.Renode.Core.USB;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Utilities;
@@ -53,16 +55,16 @@ public partial class DesignWare_USB_OTG
             }
         }
 
-        public void WritePacketRaw(byte[] data)
+        public bool TryWritePacketRaw(byte[] data)
         {
             if(!CheckAccess())
             {
-                return;
+                return false;
             }
             if(data.Length > (int)MaxPacketSize)
             {
                 parent.WarningLog("Out endpoint #{0} - host didn't respect max packet size of {1}, ignoring packet of size {2}", endpointNumber, MaxPacketSize, data.Length);
-                return;
+                return true;
             }
             parent.DebugLog("Out endpoint #{0} - writing out packet from host - {1}", endpointNumber, data.ToLazyHexString());
             DecrementPacketCount();
@@ -77,6 +79,7 @@ public partial class DesignWare_USB_OTG
                 Data = data
             });
             parent.UpdateInterrupts();
+            return true;
         }
 
         public void SetupPacketWrite(SetupPacket packet)
@@ -94,6 +97,12 @@ public partial class DesignWare_USB_OTG
             });
             parent.UpdateInterrupts();
         }
+
+        public event Action SpaceAvailable;
+
+        protected override void OnEndpointEnable() => SpaceAvailable?.Invoke();
+
+        protected override void OnNakOff() => SpaceAvailable?.Invoke();
 
         private void DecrementPacketCount()
         {

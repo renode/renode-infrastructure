@@ -96,6 +96,8 @@ public partial class DesignWare_USB_OTG
             parent.UpdateInterrupts();
         }
 
+        protected override void OnNakOff() => NewPacket?.Invoke();
+
         protected override ulong FifoAvailableSpace => (ulong)Math.Max(0, (int)transferSizeField.Value - fifo.Count);
 
         private readonly Queue<byte> fifo = new();
