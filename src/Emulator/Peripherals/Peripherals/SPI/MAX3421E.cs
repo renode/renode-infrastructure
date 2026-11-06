@@ -480,13 +480,18 @@ namespace Antmicro.Renode.Peripherals.SPI
 
                 var bytesToSend = sendQueue.DequeueRange((int)sendByteCount.Value);
                 this.Log(LogLevel.Noisy, "Writing {0} bytes to the device", bytesToSend.Length);
-                endpoint.WritePacketRaw(bytesToSend);
-
-                sendDataBufferAvailableInterruptRequest.Value = true;
+                endpoint.WritePacket(bytesToSend, () =>
+                {
+                    sendDataBufferAvailableInterruptRequest.Value = true;
+                    hostTransferDoneInterruptRequest.Value = true;
+                    UpdateInterrupts();
+                });
             }
-
-            hostTransferDoneInterruptRequest.Value = true;
-            UpdateInterrupts();
+            else
+            {
+                hostTransferDoneInterruptRequest.Value = true;
+                UpdateInterrupts();
+            }
         }
 
         private void HandleBulkIn(IUSBPipeRead pipe)
@@ -522,10 +527,11 @@ namespace Antmicro.Renode.Peripherals.SPI
                 return;
             }
 
-            pipe.SetupPacketWriteRaw(setupPacket);
-
-            hostTransferDoneInterruptRequest.Value = true;
-            UpdateInterrupts();
+            pipe.SetupPacketWrite(setupPacket, () =>
+            {
+                hostTransferDoneInterruptRequest.Value = true;
+                UpdateInterrupts();
+            });
         }
 
         private void EnqueueReceiveData(IEnumerable<byte> data)

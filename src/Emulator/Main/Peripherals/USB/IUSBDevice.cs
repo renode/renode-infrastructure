@@ -22,13 +22,23 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 {
     void SetupPacketWriteRaw(SetupPacket packet);
 
+    void SetupPacketWrite(SetupPacket packet, Action cb)
+    {
+        IUSBConnection.DelayForTransmission(SetupPacketLength, () =>
+        {
+            SetupPacketWriteRaw(packet);
+            cb();
+        });
+    }
+
     void SetupRead(SetupPacket packet, Action<byte[]> onRead)
     {
-        SetupPacketWriteRaw(packet);
-        ReadAtLeast(packet.Count, data =>
+        SetupPacketWrite(packet, () =>
         {
-            WritePacketRaw(new byte[] { });
-            onRead(data);
+            ReadAtLeast(packet.Count, data =>
+            {
+                WritePacket(new byte[] { }, () => onRead(data));
+            });
         });
     }
 
@@ -36,12 +46,18 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
 
     void SetupWrite(SetupPacket packet, byte[]? data, Action onDone)
     {
-        SetupPacketWriteRaw(packet);
-        if(data != null)
+        SetupPacketWrite(packet, () =>
         {
-            WritePacketRaw(data);
-        }
-        ReadPacket(_ => onDone());
+            if(data == null)
+            {
+                ReadPacket(_ => onDone());
+                return;
+            }
+            WritePacket(data, () =>
+            {
+                ReadPacket(_ => onDone());
+            });
+        });
     }
 
     void SetupWriteBlocking(SetupPacket packet, byte[] data, CancellationToken token = default) => Misc.WaitForCallback(onDone => SetupWrite(packet, data, onDone), token);
@@ -155,16 +171,35 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
         };
         SetupWrite(setup, null, onDone);
     }
+
+    private static readonly int SetupPacketLength = Packet.CalculateLength<SetupPacket>();
 }
 
 public interface IUSBPipeWrite
 {
     void WritePacketRaw(byte[] data);
+
+    void WritePacket(byte[] data, Action cb)
+    {
+        IUSBConnection.DelayForTransmission(data.Length, () =>
+        {
+            WritePacketRaw(data);
+            cb();
+        });
+    }
+
+    void WritePacketBlocking(byte[] data, CancellationToken token = default) => Misc.WaitForCallback(onDone => WritePacket(data, onDone), token);
 }
 
 public interface IUSBPipeRead
 {
     bool TryReadPacketRaw(out byte[]? data);
+
+    void TryReadPacket(Action<(bool, byte[]?)> cb)
+    {
+        var result = TryReadPacketRaw(out var data);
+        IUSBConnection.DelayForTransmission(data?.Length ?? 0, () => cb((result, data)));
+    }
 
     // NOTE: If multiple reads are requested at once, earlier calls to `Read*` will take precedence over later onces
 

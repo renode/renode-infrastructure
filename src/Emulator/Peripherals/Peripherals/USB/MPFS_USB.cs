@@ -508,7 +508,7 @@ namespace Antmicro.Renode.Peripherals.USB
                             else
                             {
                                 var data = fifoFromHostToDevice[endpointId].DequeueAll();
-                                endpoint.WritePacketRaw(data);
+                                endpoint.WritePacket(data, () => { });
                             }
 
                             txPktRdy.Value = false;
