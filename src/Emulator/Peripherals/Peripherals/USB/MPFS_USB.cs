@@ -442,15 +442,13 @@ namespace Antmicro.Renode.Peripherals.USB
                                 this.Log(LogLevel.Warning, "Trying to read from a non-existing endpoint #{0}", receiveTargetEndpointNumber[endpointId].Value);
                                 return;
                             }
-                            endpoint.ReadPacket(
-                                bytes =>
-                                {
-                                    fifoFromDeviceToHost[endpointId].EnqueueRange(bytes);
-                                    requestInTransaction[endpointId].Value = false;
-                                    localReceivedPacketReady.Value = true;
-                                    rxInterruptsManager.SetInterrupt((RxInterrupt)endpointId);
-                                }
-                            );
+                            endpoint.ReadPacket(bytes =>
+                            {
+                                fifoFromDeviceToHost[endpointId].EnqueueRange(bytes);
+                                requestInTransaction[endpointId].Value = false;
+                                localReceivedPacketReady.Value = true;
+                                rxInterruptsManager.SetInterrupt((RxInterrupt)endpointId);
+                            });
                         })
                     .WithFlag(4, FieldMode.WriteOneToClear, name: "FlushFIFO", writeCallback: (_, val) =>
                     {

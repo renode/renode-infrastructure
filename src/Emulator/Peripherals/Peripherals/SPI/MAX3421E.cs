@@ -494,8 +494,7 @@ namespace Antmicro.Renode.Peripherals.SPI
             if(pipe != null)
             {
                 this.Log(LogLevel.Noisy, "Initiated read from the device");
-                pipe.ReadPacket(
-                    data =>
+                pipe.ReadPacket(data =>
                 {
                     this.Log(LogLevel.Noisy, "Received data from the device");
 #if DEBUG_PACKETS
