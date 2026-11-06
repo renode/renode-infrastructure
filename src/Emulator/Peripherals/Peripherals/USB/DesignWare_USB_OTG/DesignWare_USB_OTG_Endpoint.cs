@@ -146,6 +146,24 @@ public partial class DesignWare_USB_OTG
 
         protected virtual ulong FifoAvailableSpace => 0;
 
+        protected ulong MaxPacketSize
+        {
+            get
+            {
+                if(endpointNumber == 0)
+                {
+                    return maxPacketSize.Value switch
+                    {
+                        0 => 64,
+                        1 => 32,
+                        2 => 16,
+                        _ => 8,
+                    };
+                }
+                return maxPacketSize.Value;
+            }
+        }
+
         protected IValueRegisterField maxPacketSize;
         protected IValueRegisterField transferSizeField;
 

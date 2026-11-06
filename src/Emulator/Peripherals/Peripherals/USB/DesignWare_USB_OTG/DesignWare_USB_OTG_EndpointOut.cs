@@ -46,9 +46,9 @@ public partial class DesignWare_USB_OTG
             {
                 return;
             }
-            if(data.Length > (int)maxPacketSize.Value)
+            if(data.Length > (int)MaxPacketSize)
             {
-                parent.WarningLog("Out endpoint #{0} - host didn't respect max packet size of {1}, ignoring packet of size {2}", endpointNumber, maxPacketSize.Value, data.Length);
+                parent.WarningLog("Out endpoint #{0} - host didn't respect max packet size of {1}, ignoring packet of size {2}", endpointNumber, MaxPacketSize, data.Length);
                 return;
             }
             parent.DebugLog("Out endpoint #{0} - writing out packet from host - {1}", endpointNumber, data.ToLazyHexString());

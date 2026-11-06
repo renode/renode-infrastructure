@@ -60,9 +60,9 @@ public partial class DesignWare_USB_OTG
                 return false;
             }
 
-            var packetSize = (int)Math.Min(transferSizeField.Value, maxPacketSize.Value);
+            var packetSize = (int)Math.Min(transferSizeField.Value, MaxPacketSize);
 
-            parent.DebugLog("In endpoint #{0} - host tried to read at {1}/{2} (max: {3})", endpointNumber, fifo.Count, transferSizeField.Value, maxPacketSize.Value);
+            parent.DebugLog("In endpoint #{0} - host tried to read at {1}/{2} (max: {3})", endpointNumber, fifo.Count, transferSizeField.Value, MaxPacketSize);
 
             if(fifo.Count < packetSize)
             {
