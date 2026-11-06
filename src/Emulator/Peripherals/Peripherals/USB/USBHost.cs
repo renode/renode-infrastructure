@@ -29,7 +29,7 @@ namespace Antmicro.Renode.Peripherals.USB
             addressCounter = 2; // Zero is reserved, 1 is host, so we start from 2
         }
 
-        public void Reset()
+        public virtual void Reset()
         {
             devices.Clear();
             addressCounter = 2;
