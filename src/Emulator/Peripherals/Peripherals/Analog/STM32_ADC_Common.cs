@@ -707,7 +707,13 @@ namespace Antmicro.Renode.Peripherals.Analog
                         }, name: "ADSTP")
                     .WithFlag(28, out adcRegulatorEnable, name: "ADVREGEN")
                     .WithReservedBits(29, 2)
-                    .WithTaggedFlag("ADCAL", 31);
+                    .WithFlag(31, valueProviderCallback: _ => false, writeCallback: (_, val) =>
+                        {
+                            if (val && enabled)
+                            {
+                                this.Log(LogLevel.Warning, "Tried to issue calibration with ADC enabled");
+                            }
+                        }, name: "ADCAL");
 
             if(hasLinearityCalibration)
             {
