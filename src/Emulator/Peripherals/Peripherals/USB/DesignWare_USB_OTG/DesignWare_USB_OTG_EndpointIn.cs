@@ -70,9 +70,13 @@ public partial class DesignWare_USB_OTG
             }
 
             data = fifo.DequeueRange(packetSize);
+            transferSizeField.Value -= (ulong)packetSize;
             if(fifo.Count == 0)
             {
                 txFifoEmptyInterruptFlag.Value = true;
+            }
+            if(transferSizeField.Value == 0)
+            {
                 transferCompleteInterruptFlag.Value = true;
                 endpointEnabledFlag.Value = false;
             }
