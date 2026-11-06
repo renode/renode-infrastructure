@@ -223,36 +223,8 @@ public partial class DesignWare_USB_OTG : BasicDoubleWordPeripheral, IUSBDevice,
             .WithTaggedFlag("Wake-up detected (WKUPINT)", 31)
             .WithChangeCallback((_, __) => UpdateInterrupts());
 
-        Registers.RxFifoStatusDebug.Define(this)
-            .WithValueField(0, 4, mode: FieldMode.Read, valueProviderCallback: _ => rxFifoPackets.TryPeek(out var packet) ? packet.Endpoint : 0u, name: "Endpoint number (EPNUM)")
-            .WithValueField(4, 11, mode: FieldMode.Read, valueProviderCallback: _ => rxFifoPackets.TryPeek(out var packet) ? (ulong)packet.Data.Length : 0u, name: "Byte count (BCNT)")
-            .WithTag("Data PID (DPID)", 15, 2)
-            .WithValueField(17, 4, mode: FieldMode.Read, valueProviderCallback: _ => rxFifoPackets.TryPeek(out var packet) ? (ulong)packet.Status : 0u, name: "Packet status (PKTSTS)")
-            .WithTag("Frame number (FRMNUM)", 21, 4)
-            .WithReservedBits(25, 2)
-            .WithTaggedFlag("Status phase start (STSPHST)", 27)
-            .WithReservedBits(28, 4);
-
-        Registers.RxFifoStatusPop.Define(this)
-            .WithValueField(0, 4, mode: FieldMode.Read, valueProviderCallback: _ => rxFifoPackets.TryPeek(out var packet) ? packet.Endpoint : 0u, name: "Endpoint number (EPNUM)")
-            .WithValueField(4, 11, mode: FieldMode.Read, valueProviderCallback: _ => rxFifoPackets.TryPeek(out var packet) ? (ulong)packet.Data.Length : 0u, name: "Byte count (BCNT)")
-            .WithTag("Data PID (DPID)", 15, 2)
-            .WithValueField(17, 4, mode: FieldMode.Read, valueProviderCallback: _ => rxFifoPackets.TryPeek(out var packet) ? (ulong)packet.Status : 0u, name: "Packet status (PKTSTS)")
-            .WithTag("Frame number (FRMNUM)", 21, 4)
-            .WithReservedBits(25, 2)
-            .WithTaggedFlag("Status phase start (STSPHST)", 27)
-            .WithReservedBits(28, 4)
-            .WithReadCallback((_, __) =>
-            {
-                if(!rxFifoPackets.TryDequeue(out var packet))
-                {
-                    return;
-                }
-                this.DebugLog("Dequeued RX packet: {0}, {1} packets left", packet, rxFifoPackets.Count);
-                rxFifo.EnqueueRange(BitHelper.ToUInt32Array(packet.Data, littleEndian: true));
-                var ep = endpointsOut[packet.Endpoint];
-                ep.SetInterruptsForPacket(packet);
-            });
+        DefineRxRegister(Registers.RxFifoStatusDebug.Define(this), peek: true);
+        DefineRxRegister(Registers.RxFifoStatusPop.Define(this), peek: false);
 
         Registers.RxFifoDepth.Define(this)
             .WithTag("Rx FIFO depth (RXFD)", 0, 16)
@@ -513,6 +485,37 @@ public partial class DesignWare_USB_OTG : BasicDoubleWordPeripheral, IUSBDevice,
         resetInterruptFlag.Value = true;
         enumerationFinishedInterruptFlag.Value = true;
         UpdateInterrupts();
+    }
+
+    private void DefineRxRegister(DoubleWordRegister reg, bool peek)
+    {
+        reg
+            .WithValueField(0, 4, out var epNum, mode: FieldMode.Read, name: "Endpoint number (EPNUM)")
+            .WithValueField(4, 11, out var byteCount, mode: FieldMode.Read, name: "Byte count (BCNT)")
+            .WithTag("Data PID (DPID)", 15, 2)
+            .WithValueField(17, 4, out var packetStatus, mode: FieldMode.Read, name: "Packet status (PKTSTS)")
+            .WithTag("Frame number (FRMNUM)", 21, 4)
+            .WithReservedBits(25, 2)
+            .WithTaggedFlag("Status phase start (STSPHST)", 27)
+            .WithReservedBits(28, 4)
+            .WithBeforeReadCallback(_ =>
+            {
+                RxPacket packet;
+                if(peek ? !rxFifoPackets.TryPeek(out packet) : !rxFifoPackets.TryDequeue(out packet))
+                {
+                    epNum.Value = 0;
+                    byteCount.Value = 0;
+                    packetStatus.Value = 0;
+                    return;
+                }
+                this.DebugLog("Dequeued RX packet: {0}, {1} packets left", packet, rxFifoPackets.Count);
+                rxFifo.EnqueueRange(BitHelper.ToUInt32Array(packet.Data, littleEndian: true));
+                epNum.Value = packet.Endpoint;
+                byteCount.Value = (ulong)packet.Data.Length;
+                packetStatus.Value = (ulong)packet.Status;
+                var ep = endpointsOut[packet.Endpoint];
+                ep.SetInterruptsForPacket(packet);
+            });
     }
 
     private bool InEndpoinsInterruptActive => epInInterruptMaskFlags
