@@ -167,6 +167,8 @@ public interface IUSBPipeRead
 {
     event Action NewPacket;
 
+    bool TryRead(out byte[]? data);
+
     // NOTE: If multiple reads are requested at once, earlier calls to `Read*` will take precedence over later onces
 
     void ReadPacket(Action<byte[]> cb)
@@ -262,8 +264,6 @@ public interface IUSBPipeRead
     public static double SecondsPerByte => 1.0 / 1_500_000; // 1.5MB/s for USB FS
 
     public static uint DataPacketOverheadBytes = 4; // One for Token, one for Data, two for CRC16
-
-    bool TryRead(out byte[]? data);
 }
 
 public interface IUSBConnection : IDisposable
