@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -11,6 +11,7 @@ using System.Threading;
 using Antmicro.Migrant;
 using Antmicro.Migrant.Hooks;
 using Antmicro.Renode.Time;
+using Antmicro.Renode.Utilities.Chain;
 
 namespace Antmicro.Renode.Utilities
 {
@@ -25,6 +26,7 @@ namespace Antmicro.Renode.Utilities
         // be triggered immediately);
         // technically the event is triggered in the synchronization phase,
         // so it might be delayed maximally by the size of the quantum
+        // TODO: Replace all uses of this with `WaitFor`
         public static TimeoutEvent EnqueueTimeoutEvent(this TimeSourceBase timeSource, ulong virtualMilliseconds,
             Action callback = null)
         {
@@ -47,6 +49,27 @@ namespace Antmicro.Renode.Utilities
             }
 
             return timeoutEvent;
+        }
+
+        // FIXME: Comment below states that `TimeSourceBase` can't be
+        // serialised, but that seems to be incorrect. `Machine` contains
+        // `TimeSourceBase`, and it serialises fine.
+        public static Chain<TimeStamp> WaitFor(this TimeSourceBase timeSource, TimeInterval interval)
+        {
+            return new(callback =>
+            {
+                var now = timeSource.ElapsedVirtualTime;
+
+                var cancelId = timeSource.ExecuteInSyncedState(time => callback(time, false), new TimeStamp(now + interval, timeSource.Domain));
+
+                return () =>
+                {
+                    if(timeSource.CancelActionToExecuteInSyncedState(cancelId))
+                    {
+                        callback(default, true);
+                    }
+                };
+            });
         }
     }
 
