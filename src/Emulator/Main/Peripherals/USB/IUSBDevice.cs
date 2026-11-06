@@ -7,7 +7,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 
 using Antmicro.Renode.Extensions.Utilities.USB;
 using Antmicro.Renode.Peripherals;
@@ -38,8 +37,6 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
         return data;
     }
 
-    byte[] SetupReadBlocking(SetupPacket packet, CancellationToken token = default) => SetupRead(packet).Block(token);
-
     async Chain SetupWrite(SetupPacket packet, byte[]? data)
     {
         await SetupPacketWrite(packet);
@@ -49,8 +46,6 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
         }
         await ReadPacket();
     }
-
-    void SetupWriteBlocking(SetupPacket packet, byte[] data, CancellationToken token = default) => SetupWrite(packet, data).Block(token);
 
     Chain SetupWriteEmpty(SetupPacket packet) => SetupWrite(packet, null);
 
@@ -132,8 +127,6 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
         return desc;
     }
 
-    DeviceDescriptor? ReadDeviceDescriptorBlocking(CancellationToken token = default) => ReadDeviceDescriptor().Block(token);
-
     async Chain<(ConfigurationDescriptor?, IEnumerable<IDescriptor>?)> ReadConfigurationDescriptor(byte configuration)
     {
         var setupPacket = new SetupPacket
@@ -173,8 +166,6 @@ public interface IUSBPipeSetup : IUSBPipeRead, IUSBPipeWrite
             return (config, null);
         }
     }
-
-    (ConfigurationDescriptor?, IEnumerable<IDescriptor>?) ReadConfigurationDescriptorBlocking(byte configuration, CancellationToken token = default) => ReadConfigurationDescriptor(configuration).Block(token);
 
     Chain EnableInterface(byte interfaceNumber, byte alternateSetting)
     {
@@ -218,8 +209,6 @@ public interface IUSBPipeWrite
         return IUSBConnection.DelayForTransmission(data.Length)
             .Select(() => WritePacketRaw(data));
     }
-
-    void WritePacketBlocking(byte[] data, CancellationToken token = default) => WritePacket(data).Block(token);
 }
 
 public interface IUSBPipeRead
@@ -257,8 +246,6 @@ public interface IUSBPipeRead
             NewPacket -= newDataEvent.Set;
         }
     }
-
-    byte[] ReadPacketBlocking(CancellationToken token = default) => ReadPacket().Block(token);
 
     async Chain<byte[]> ReadAtLeast(int count)
     {
