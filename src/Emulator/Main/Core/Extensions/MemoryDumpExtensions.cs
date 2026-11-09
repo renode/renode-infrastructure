@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -29,13 +29,13 @@ namespace Antmicro.Renode.Core.Extensions
             {
                 using(var writer = new FileStream(fileName, FileMode.Create, FileAccess.Write))
                 {
-                    var windows = (int)((size - offset + WindowSize - 1) / WindowSize - 1);
+                    var windows = (int)((size + WindowSize - 1) / WindowSize - 1);
                     for(var i = 0; i < windows; ++i)
                     {
                         WriteBinaryMemoryChunk(writer, memory, offset, i, context);
                     }
 
-                    var lastChunkSize = (size - offset) % WindowSize;
+                    var lastChunkSize = size % WindowSize;
                     lastChunkSize = lastChunkSize == 0 ? WindowSize : lastChunkSize;
                     WriteBinaryMemoryChunk(writer, memory, offset, windows, context, lastChunkSize);
                 }
@@ -76,13 +76,13 @@ namespace Antmicro.Renode.Core.Extensions
             {
                 using(var writer = new StreamWriter(fileName))
                 {
-                    var chunks = (int)((size - offset + MaxHexRecordDataLength - 1) / MaxHexRecordDataLength - 1);
+                    var chunks = (int)((size + MaxHexRecordDataLength - 1) / MaxHexRecordDataLength - 1);
                     for(var i = 0; i < chunks; ++i)
                     {
                         WriteHexMemoryChunk(writer, memory, offset, baseAddress, ref extendedAddress, i, context);
                     }
 
-                    var lastChunkSize = (size - offset) % MaxHexRecordDataLength;
+                    var lastChunkSize = size % MaxHexRecordDataLength;
                     lastChunkSize = lastChunkSize == 0 ? MaxHexRecordDataLength : lastChunkSize;
                     WriteHexMemoryChunk(writer, memory, offset, baseAddress, ref extendedAddress, chunks, context, lastChunkSize);
                     writer.WriteLine(":00000001FF"); // End Of File record
