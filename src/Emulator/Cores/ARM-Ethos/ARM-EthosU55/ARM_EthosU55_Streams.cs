@@ -97,7 +97,7 @@ public partial class ARM_EthosU55
         var inputBlockDepth = (isPartkernel || inputBitDepth == 16) ? 16 : 32;
 
         const int inputMicroblockDepth = 8;
-        const int outputMicroblockDepth = 8; // Always 8 for macs 128 and 256
+        var outputMicroblockDepth = (int)configs.OutputMicroblockDepth;
 
         var weightStreamIndex = 0;
 

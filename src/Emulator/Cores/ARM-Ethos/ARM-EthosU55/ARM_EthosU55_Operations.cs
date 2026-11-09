@@ -180,7 +180,7 @@ public partial class ARM_EthosU55
         }
 
         var tableSpan = activation.EntryCount * activation.EntryByteLength;
-        var tableOffset = (int)(SharedBufferSizeInKilobytes * 1024 - LutAreaBytes + lutIndex * LutSlotBytes);
+        var tableOffset = (int)(sharedBuffer.Length - LutAreaBytes + lutIndex * LutSlotBytes);
         if(tableOffset + tableSpan > sharedBuffer.Length)
         {
             this.ErrorLog("Lookup table {0} exceeds the shared buffer lookup area", lutIndex);
@@ -545,9 +545,14 @@ public partial class ARM_EthosU55
         var ifmIbEnd = commandRegisters.IfmIbEnd;
         var ifm2IbStart = commandRegisters.Ifm2IbStart;
         var abStart = commandRegisters.AbStart;
-        // 128/256-MAC configurations always reserve the last 2KB, even
-        // without a LUT (U55 Table 4-144).
-        var bufferEnd = sharedBuffer.Length / 1024 - 2;
+
+        var bufferEnd = configs.SharedBufferSizeInKilobytes;
+        if(macsPerCycle > 64 || (commandRegisters.Activation & 0x10) != 0)
+        {
+            // Last 2KB are always reserved on NPU with 128/256 macs per cycle and
+            // are reserved on 32/64 macs per cycle NPUs when LUT table is used (U55 Table 4-144).
+            bufferEnd -= 2;
+        }
 
         if(((ifmIbEnd | (useIfm2 ? ifm2IbStart : 0) | abStart) & 1) != 0)
         {
@@ -561,7 +566,7 @@ public partial class ARM_EthosU55
             || (useIfm2 && (ifm2IbStart <= 2 || ifm2IbStart >= ifmIbEnd)))
         {
             this.ErrorLog("Invalid shared buffer layout: IFM2_IB_START={0}, IFM_IB_END={1}, AB_START={2}, SB_SIZE={3}KB",
-                ifm2IbStart, ifmIbEnd, abStart, sharedBuffer.Length / 1024);
+                ifm2IbStart, ifmIbEnd, abStart, configs.SharedBufferSizeInKilobytes);
             return false;
         }
 
