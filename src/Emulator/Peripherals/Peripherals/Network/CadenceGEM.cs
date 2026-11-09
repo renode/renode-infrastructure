@@ -1311,8 +1311,8 @@ namespace Antmicro.Renode.Peripherals.Network
             ScreeningType2Compare21Word1 = 0x7AC,
             ScreeningType2Compare22Word0 = 0x7B0,
             ScreeningType2Compare22Word1 = 0x7B4,
-            ScreeningType2Compare23Word0 = 0x7B0,
-            ScreeningType2Compare23Word1 = 0x7B4
+            ScreeningType2Compare23Word0 = 0x7B8,
+            ScreeningType2Compare23Word1 = 0x7BC,
         }
     }
 }
