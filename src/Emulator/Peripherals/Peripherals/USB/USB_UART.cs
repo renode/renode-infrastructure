@@ -37,12 +37,15 @@ public class USB_UART : USBHost, IUART, IExternal
         }
     }
 
+    public override void Reset()
+    {
+        CancelLoops();
+        base.Reset();
+    }
+
     public override void Dispose()
     {
-        if(readPipe != null)
-        {
-            readPipe.NewPacket -= OnUSBWritten;
-        }
+        CancelLoops();
         base.Dispose();
     }
 
@@ -113,14 +116,7 @@ public class USB_UART : USBHost, IUART, IExternal
 
     private void ListenOnInterface(IUSBConnection conn, IDescriptor[] cdcIfaceDescs, IDescriptor[] dataIfaceDescs)
     {
-        if(readPipe != null)
-        {
-            readPipe.NewPacket -= OnUSBWritten;
-        }
-        if(interruptPipe != null)
-        {
-            interruptPipe.NewPacket -= OnUSBInterrupt;
-        }
+        CancelLoops();
 
         var interruptEp = FindEndpoint(cdcIfaceDescs, EndpointDirection.In);
 
@@ -132,9 +128,7 @@ public class USB_UART : USBHost, IUART, IExternal
         }
         else
         {
-            interruptPipe.NewPacket += OnUSBInterrupt;
-            // Clear out remnant data
-            OnUSBInterrupt();
+            CancelInterruptLoop = USBInterruptLoop().Invoke(_ => { });
         }
 
         var readEp = FindEndpoint(dataIfaceDescs, EndpointDirection.In);
@@ -147,8 +141,7 @@ public class USB_UART : USBHost, IUART, IExternal
         }
         else
         {
-            readPipe.NewPacket += OnUSBWritten;
-            OnUSBWritten();
+            CancelReadLoop = USBReadLoop().Invoke(_ => { });
         }
 
         var writeEp = FindEndpoint(dataIfaceDescs, EndpointDirection.Out);
@@ -162,28 +155,39 @@ public class USB_UART : USBHost, IUART, IExternal
         WriteBuffered();
     }
 
-    private void OnUSBWritten()
+    private async Chain USBReadLoop()
     {
-        while(readPipe.TryReadPacketRaw(out var data))
+        while(true)
         {
-            foreach(var b in data)
+            var data = await readPipe.ReadPacket();
+            foreach(var ch in data)
             {
-                CharReceived?.Invoke(b);
+                CharReceived?.Invoke(ch);
             }
         }
     }
 
-    private void OnUSBInterrupt()
+    private async Chain USBInterruptLoop()
     {
-        while(interruptPipe.TryReadPacketRaw(out var data))
+        // We don't care about interrupts, but devices will wait indefinitely for us to read them
+        while(true)
         {
-            // We don't care about interrupts, but devices will wait indefinitely for us to read them
+            await interruptPipe.ReadPacket();
         }
+    }
+
+    private void CancelLoops()
+    {
+        CancelReadLoop?.Invoke();
+        CancelInterruptLoop?.Invoke();
     }
 
     private IUSBPipeRead interruptPipe;
     private IUSBPipeRead readPipe;
     private IUSBPipeWrite writePipe;
+
+    private Action CancelReadLoop;
+    private Action CancelInterruptLoop;
 
     private readonly List<byte> bufferedChars = new();
     private readonly IMachine machine;
