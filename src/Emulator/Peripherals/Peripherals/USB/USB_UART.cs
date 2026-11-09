@@ -15,6 +15,7 @@ using Antmicro.Renode.Core.USB;
 using Antmicro.Renode.Extensions.Utilities.USB;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.UART;
+using Antmicro.Renode.Time;
 using Antmicro.Renode.Utilities;
 using Antmicro.Renode.Utilities.Chain;
 
@@ -110,7 +111,7 @@ public class USB_UART : USBHost, IUART, IExternal
         {
             return;
         }
-        cancelSetEndpoints.Add(writePipe.WritePacket(bufferedChars.ToArray())).Invoke(_ => { });
+        cancelSetEndpoints.Add(writePipe.WritePacket(bufferedChars.ToArray())).Invoke((_, __) => { });
         bufferedChars.Clear();
     }
 
@@ -158,7 +159,7 @@ public class USB_UART : USBHost, IUART, IExternal
     {
         while(true)
         {
-            var (_, data) = await readPipe.ReadPacket();
+            var data = await ReadPacketRetry(readPipe);
             foreach(var ch in data)
             {
                 CharReceived?.Invoke(ch);
@@ -171,7 +172,22 @@ public class USB_UART : USBHost, IUART, IExternal
         // We don't care about interrupts, but devices will wait indefinitely for us to read them
         while(true)
         {
-            await interruptPipe.ReadPacket();
+            await ReadPacketRetry(interruptPipe);
+        }
+    }
+
+    private async Chain<byte[]> ReadPacketRetry(IUSBPipeRead pipe)
+    {
+        while(true)
+        {
+            var (res, data) = await pipe.ReadPacket();
+            if(res == RequestResult.Stall)
+            {
+                this.WarningLog("Pipe stalled, and stall recovery is not supported");
+                await machine.LocalTimeSource.WaitFor(stallDelayInterval);
+                continue;
+            }
+            return data;
         }
     }
 
@@ -191,4 +207,6 @@ public class USB_UART : USBHost, IUART, IExternal
 
     private readonly CancelSet cancelSetEnumeration = new();
     private readonly CancelSet cancelSetEndpoints = new();
+
+    private static readonly TimeInterval stallDelayInterval = TimeInterval.FromMilliseconds(1000);
 }
