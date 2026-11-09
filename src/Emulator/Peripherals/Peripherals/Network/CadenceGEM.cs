@@ -548,6 +548,14 @@ namespace Antmicro.Renode.Peripherals.Network
 
         public event Action<EthernetFrame> FrameReady;
 
+        private static void EnsureArrayLength(ref byte[] bytesArray, int length)
+        {
+            if(bytesArray.Length < length)
+            {
+                Array.Resize(ref bytesArray, length);
+            }
+        }
+
         private uint HandlePhyRead()
         {
             return phyDataRead;
@@ -615,14 +623,6 @@ namespace Antmicro.Renode.Peripherals.Network
             else
             {
                 rxDescriptorsQueue.CurrentDescriptor.HasValidTimestamp = false;
-            }
-        }
-
-        private void EnsureArrayLength(ref byte[] bytesArray, int length)
-        {
-            if(bytesArray.Length < length)
-            {
-                Array.Resize(ref bytesArray, length);
             }
         }
 
