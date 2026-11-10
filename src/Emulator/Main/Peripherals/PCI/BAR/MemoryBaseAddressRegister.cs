@@ -8,6 +8,8 @@ namespace Antmicro.Renode.Peripherals.PCI.BAR
 {
     public class MemoryBaseAddressRegister : BaseAddressRegister
     {
+        public static MemoryBaseAddressRegister DummyMemoryBAR = new(0, MemoryBaseAddressRegister.BarType.LocateIn32Bit, prefetchable: false);
+
         public MemoryBaseAddressRegister(uint requestedSize, BarType barType, bool prefetchable) : base(requestedSize)
         {
             this.barType = barType;

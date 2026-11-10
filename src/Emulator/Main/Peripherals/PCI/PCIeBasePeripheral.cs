@@ -218,6 +218,26 @@ namespace Antmicro.Renode.Peripherals.PCI
                     .WithWriteCallback((_, value) => parent.RegisterBar(new Range(baseAddressRegisters[i].BaseAddress, baseAddressRegisters[i].RequestedSize), this, i));
         }
 
+        protected void DisableBaseAddressRegister(uint i)
+        {
+            if(i > HeaderType.MaxNumberOfBARs())
+            {
+                throw new ConstructionException($"Cannot add Base address register {i} as it exceeds the maximum amount of these registers for this type of peripheral.");
+            }
+            if(baseAddressRegisters[i] != null)
+            {
+                throw new ConstructionException($"Base address register number at {i} is already registered.");
+            }
+            // A dummy BAR, so it cannot be re-added via `AddBaseAddressRegister` and cause conflicts
+            baseAddressRegisters[i] = MemoryBaseAddressRegister.DummyMemoryBAR;
+            registers.AddRegister(
+                (long)RegistersCommon.BaseAddressRegister0 + 4 * i,
+                new DoubleWordRegister(this)
+                    // Hardwired to zero, means that BAR is not supported for this peripheral
+                    .WithValueField(0, 32, valueProviderCallback: _ => 0x0, name: $"BAR{i}")
+            );
+        }
+
         protected void AddCapability(byte initialOffset, Capability capability)
         {
             if(initialOffset < CapabilitiesOffset)

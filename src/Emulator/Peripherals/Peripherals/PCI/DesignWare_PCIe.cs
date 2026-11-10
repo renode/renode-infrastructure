@@ -32,6 +32,13 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
         {
             throw new ConstructionException("Endpoint mode is not yet supported");
         }
+        else
+        {
+            // Non functional BARs exist in the controller mode
+            // They are here to hush warnings when the SW accesses them
+            DisableBaseAddressRegister(0);
+            DisableBaseAddressRegister(1);
+        }
 
         if(iATUHighLimitBits > 31)
         {
@@ -239,8 +246,9 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
             // The cast is safe
             if(!registeredPCIePeripherals.TryGetValue((int)region.Bus, out var peripheral))
             {
-                this.Log(LogLevel.Warning, "No peripheral registered for iATU target: {0}, configured for 0x{1:X}, bus 0x{2:X}, write failed",
-                    region.TargetSpace, currentAccessAbsoluteAddress, region.Bus);
+                // This path is used in the discovery process, so it's not visible by default
+                this.Log(LogLevel.Debug, "No peripheral registered for iATU target: {0}, configured for 0x{1:X}, bus 0x{2:X}, device 0x{3:X}, write failed",
+                    region.TargetSpace, currentAccessAbsoluteAddress, region.Bus, region.Device);
                 return;
             }
             peripheral.ConfigurationWriteDoubleWord(offset, value);
@@ -278,8 +286,9 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
             // The cast is safe
             if(!registeredPCIePeripherals.TryGetValue((int)region.Bus, out var peripheral))
             {
-                this.Log(LogLevel.Warning, "No peripheral registered for iATU target: {0}, configured for 0x{1:X}, bus 0x{2:X}, read failed",
-                    region.TargetSpace, currentAccessAbsoluteAddress, region.Bus);
+                // This path is used in the discovery process, so it's not visible by default
+                this.Log(LogLevel.Debug, "No peripheral registered for iATU target: {0}, configured for 0x{1:X}, bus 0x{2:X}, device 0x{3:X}, read failed",
+                    region.TargetSpace, currentAccessAbsoluteAddress, region.Bus, region.Device);
                 return 0x0;
             }
             return peripheral.ConfigurationReadDoubleWord(offset);
@@ -308,12 +317,12 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
         if(!barContainer.TryRegisterBar(range, peripheral, bar))
         {
             // This is a valid path, that is triggered by SW discovering BAR sizes
-            this.Log(LogLevel.Debug, "Cannot register BAR: {0} for peripheral: {1} at range: {2}, because it overlaps with an existing BAR",
+            this.Log(LogLevel.Noisy, "Cannot register BAR: {0} for peripheral: {1} at range: {2}, because it overlaps with an existing BAR",
                 bar, peripheral.GetName(), range);
         }
         else
         {
-            this.Log(LogLevel.Debug, "Registered BAR: {0} for peripheral: {1} at range: {2}",
+            this.Log(LogLevel.Noisy, "Registered BAR: {0} for peripheral: {1} at range: {2}",
                 bar, peripheral.GetName(), range);
         }
     }
