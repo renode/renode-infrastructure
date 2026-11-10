@@ -1852,6 +1852,19 @@ namespace Antmicro.Renode.Utilities
             }
         }
 
+        public static bool TryRemoveFirst<T>(this LinkedList<T> list, out T item)
+        {
+            var node = list.First;
+            if(node == null)
+            {
+                item = default;
+                return false;
+            }
+            item = node.Value;
+            list.Remove(node);
+            return true;
+        }
+
         public static bool IsOnOsX
         {
             get
