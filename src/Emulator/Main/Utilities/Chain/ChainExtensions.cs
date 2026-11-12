@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Threading;
 
 namespace Antmicro.Renode.Utilities.Chain;
 
@@ -77,4 +78,33 @@ public static class ChainExtensions
     {
         return ((Chain<ValueTuple>)chain).Select(_ => map());
     }
+
+    public static T Block<T>(this Chain<T> chain, CancellationToken token = default)
+    {
+        using var finishEvent = new ManualResetEventSlim();
+
+        var cancelled = false;
+        T? result = default;
+
+        var cancel = chain.Invoke((innerResult, innerCancelled) =>
+        {
+            result = innerResult;
+            cancelled = innerCancelled;
+            finishEvent.Set();
+        });
+
+        using(token.Register(cancel))
+        {
+            finishEvent.Wait();
+        }
+
+        if(cancelled)
+        {
+            throw new OperationCanceledException();
+        }
+
+        return result!;
+    }
+
+    public static void Block(this Chain chain, CancellationToken token = default) => Block((Chain<ValueTuple>)chain, token);
 }
