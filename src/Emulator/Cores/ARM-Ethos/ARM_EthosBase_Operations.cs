@@ -318,6 +318,8 @@ public abstract partial class ARM_EthosBase
 
     protected int GetElementByteLength(FeatureMap map) => GetElementType(map).ByteLength;
 
+    protected abstract bool TryGetAccumulatorBits(out int accumulatorBits);
+
     protected enum FeatureMap
     {
         Ifm,

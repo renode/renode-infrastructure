@@ -15,6 +15,19 @@ namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
 public partial class ARM_EthosU85
 {
+    protected override bool TryGetAccumulatorBits(out int accumulatorBits)
+    {
+        var register = commandRegisters.AccFormat;
+        var format = register & 0b11;
+        accumulatorBits = format == 1 ? 48 : 32;
+        if(format > 1)
+        {
+            this.ErrorLog("Reserved accumulator format: {0}", format);
+            return false;
+        }
+        return true;
+    }
+
     private bool ValidateZeroPoint(FeatureMap map, int byteLength, bool signed)
     {
         var value = GetZeroPoint(map, signed);
