@@ -23,9 +23,10 @@ namespace Antmicro.Renode.Peripherals.Crypto;
 // This is the implementation of: https://github.com/chipsalliance/adams-bridge/tree/76aa70ef4d27ce9c6bfc4a1b1f04d81b90c480d6
 public class Adams_Bridge : BasicDoubleWordPeripheral, IKnownSize
 {
-    public Adams_Bridge(IMachine machine, Caliptra_KeyVault keyVault) : base(machine)
+    public Adams_Bridge(IMachine machine, Caliptra_KeyVault keyVault, Caliptra_SHA512 sha512) : base(machine)
     {
         this.keyVault = keyVault;
+        this.sha512 = sha512;
 
         DefineRegisters();
         Reset();
@@ -305,14 +306,19 @@ public class Adams_Bridge : BasicDoubleWordPeripheral, IKnownSize
             return;
         }
 
-        if(platformConfigurationRegistersSign.Value && command != MldsaCommand.KeygenAndSign)
+        if(platformConfigurationRegistersSign.Value)
         {
-            this.Log(LogLevel.Warning, "PCR_SIGN asserted for command other than KeygenAndSign: {0}", command);
-            mldsaReady.Value = false;
-            mldsaValid.Value = true;
-            mldsaError.Value = true;
-            TriggerErrorInterrupt();
-            return;
+            if(command != MldsaCommand.KeygenAndSign)
+            {
+                this.Log(LogLevel.Warning, "PCR_SIGN asserted for command other than KeygenAndSign: {0}", command);
+                mldsaReady.Value = false;
+                mldsaValid.Value = true;
+                mldsaError.Value = true;
+                TriggerErrorInterrupt();
+                return;
+            }
+            uint[] pcrDigest = sha512.ShaPcrDigest;
+            Array.Copy(pcrDigest, mldsaMessage, mldsaMessage.Length);
         }
 
         if(streamMessage.Value && (command == MldsaCommand.Sign || command == MldsaCommand.Verify || command == MldsaCommand.KeygenAndSign))
@@ -413,15 +419,22 @@ public class Adams_Bridge : BasicDoubleWordPeripheral, IKnownSize
 
     private void ExecuteKeygen()
     {
-        var seed = ToBytes(mldsaSeed).ToArray();
-        this.Log(LogLevel.Debug, "Executing MLDSA Keygen (seed from KV: {0}), value {1}", keyvaultStatusValid.Value, seed.ToLazyHexString().ToString());
-
         if(platformConfigurationRegistersSign.Value)
         {
-            this.ErrorLog("PCR signing is not yet implemented");
-            TriggerErrorInterrupt();
-            return;
+            if(keyVault.TryGetKey(kvEntryForSigning, out var key, Caliptra_KeyVault.DestinationCode.MldsaSeed))
+            {
+                Array.Clear(mldsaSeed);
+                Array.Copy(key, mldsaSeed, mldsaSeed.Length);
+            }
+            else
+            {
+                this.ErrorLog("Failed to get MLDSA seed from KeyVault slot {0} for PCR signing", kvEntryForSigning);
+                TriggerErrorInterrupt();
+            }
         }
+
+        var seed = ToBytes(mldsaSeed).ToArray();
+        this.Log(LogLevel.Debug, "Executing MLDSA Keygen (seed from KV: {0}), PCR_SIGN: {1}), value {2}", keyvaultStatusValid.Value, platformConfigurationRegistersSign.Value, seed.ToLazyHexString().ToString());
 
         var privKey = MLDsaPrivateKeyParameters.FromSeed(MLDsaParameters.ml_dsa_87, seed);
         BitHelper.ToUintAndCopy(privKey.GetPublicKeyEncoded(), pubKey, littleEndian: true);
@@ -652,7 +665,11 @@ public class Adams_Bridge : BasicDoubleWordPeripheral, IKnownSize
     private readonly uint[] mldsaSeed = new uint[MLDSASeedSizeWords];
 
     private readonly Caliptra_KeyVault keyVault;
+    private readonly Caliptra_SHA512 sha512;
     private readonly List<byte> streamedMessage = new List<byte>();
+
+    // Hardcoded in RTL (KV_ENTRY_FOR_MLDSA_SIGNING = 8)
+    private readonly uint kvEntryForSigning = 8;
 
     private const int PubKeyWords = 648;
 
