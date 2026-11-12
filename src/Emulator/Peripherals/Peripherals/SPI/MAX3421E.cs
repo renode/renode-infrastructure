@@ -16,6 +16,7 @@ using Antmicro.Renode.Core.USB;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus.Wrappers;
 using Antmicro.Renode.Utilities;
+using Antmicro.Renode.Utilities.Chain;
 using Antmicro.Renode.Utilities.Packets;
 
 namespace Antmicro.Renode.Peripherals.SPI
@@ -74,6 +75,7 @@ namespace Antmicro.Renode.Peripherals.SPI
 
         public override void Dispose()
         {
+            cancelSet.Cancel().Block();
             foreach(var (_, conn) in deviceToConnection)
             {
                 conn.Dispose();
@@ -84,6 +86,7 @@ namespace Antmicro.Renode.Peripherals.SPI
 
         public override void Reset()
         {
+            cancelSet.Cancel().Block();
             RegistersCollection.Reset();
             UpdateInterrupts();
 
@@ -480,7 +483,7 @@ namespace Antmicro.Renode.Peripherals.SPI
 
                 var bytesToSend = sendQueue.DequeueRange((int)sendByteCount.Value);
                 this.Log(LogLevel.Noisy, "Writing {0} bytes to the device", bytesToSend.Length);
-                endpoint.WritePacket(bytesToSend).Invoke(cancelled =>
+                cancelSet.Add(endpoint.WritePacket(bytesToSend)).Invoke(cancelled =>
                 {
                     if(cancelled)
                     {
@@ -503,7 +506,7 @@ namespace Antmicro.Renode.Peripherals.SPI
             if(pipe != null)
             {
                 this.Log(LogLevel.Noisy, "Initiated read from the device");
-                pipe.ReadPacket().Invoke((data, cancelled) =>
+                cancelSet.Add(pipe.ReadPacket()).Invoke((data, cancelled) =>
                 {
                     if(cancelled)
                     {
@@ -535,7 +538,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 return;
             }
 
-            pipe.SetupPacketWrite(setupPacket).Invoke(cancelled =>
+            cancelSet.Add(pipe.SetupPacketWrite(setupPacket)).Invoke(cancelled =>
             {
                 if(cancelled)
                 {
@@ -583,6 +586,8 @@ namespace Antmicro.Renode.Peripherals.SPI
         private readonly Queue<byte> sendQueue;
         private readonly IManagedThread bumper;
         private readonly IDictionary<IUSBDevice, IUSBConnection> deviceToConnection = new Dictionary<IUSBDevice, IUSBConnection>();
+
+        private readonly CancelSet cancelSet = new();
 
         private const byte ChipRevision = 0x13;
         private const int BumpsPerSecond = 100;

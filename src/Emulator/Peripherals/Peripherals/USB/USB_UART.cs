@@ -39,13 +39,13 @@ public class USB_UART : USBHost, IUART, IExternal
 
     public override void Reset()
     {
-        CancelLoops();
+        Cancel().Block();
         base.Reset();
     }
 
     public override void Dispose()
     {
-        CancelLoops();
+        Cancel().Block();
         base.Dispose();
     }
 
@@ -62,7 +62,7 @@ public class USB_UART : USBHost, IUART, IExternal
 
     protected override void DeviceEnumerated(IUSBConnection conn)
     {
-        DeviceEnumeratedInner(conn).Invoke(_ => { });
+        cancelSetEnumeration.Add(DeviceEnumeratedInner(conn)).Invoke(_ => { });
     }
 
     private static byte? FindEndpoint(IDescriptor[] descriptors, EndpointDirection direction)
@@ -101,7 +101,7 @@ public class USB_UART : USBHost, IUART, IExternal
         }
         await ep0.CDCControlLineState(controlIface.Number, rts: false, dtr: true);
 
-        ListenOnInterface(conn, cdcDescriptors, dataDescriptors);
+        await ListenOnInterface(conn, cdcDescriptors, dataDescriptors);
     }
 
     private void WriteBuffered()
@@ -110,14 +110,13 @@ public class USB_UART : USBHost, IUART, IExternal
         {
             return;
         }
-        writePipe.WritePacket(bufferedChars.ToArray()).Invoke(_ => { });
+        cancelSetEndpoints.Add(writePipe.WritePacket(bufferedChars.ToArray())).Invoke(_ => { });
         bufferedChars.Clear();
     }
 
-    private void ListenOnInterface(IUSBConnection conn, IDescriptor[] cdcIfaceDescs, IDescriptor[] dataIfaceDescs)
+    private async Chain ListenOnInterface(IUSBConnection conn, IDescriptor[] cdcIfaceDescs, IDescriptor[] dataIfaceDescs)
     {
-        CancelLoops();
-
+        await cancelSetEndpoints.Cancel();
         var interruptEp = FindEndpoint(cdcIfaceDescs, EndpointDirection.In);
 
         interruptPipe = interruptEp != null ? conn.ConnectEndpointRead(interruptEp.Value) : null;
@@ -128,7 +127,7 @@ public class USB_UART : USBHost, IUART, IExternal
         }
         else
         {
-            CancelInterruptLoop = USBInterruptLoop().Invoke(_ => { });
+            cancelSetEndpoints.Add(USBInterruptLoop()).Invoke(_ => { });
         }
 
         var readEp = FindEndpoint(dataIfaceDescs, EndpointDirection.In);
@@ -141,7 +140,7 @@ public class USB_UART : USBHost, IUART, IExternal
         }
         else
         {
-            CancelReadLoop = USBReadLoop().Invoke(_ => { });
+            cancelSetEndpoints.Add(USBReadLoop()).Invoke(_ => { });
         }
 
         var writeEp = FindEndpoint(dataIfaceDescs, EndpointDirection.Out);
@@ -176,19 +175,20 @@ public class USB_UART : USBHost, IUART, IExternal
         }
     }
 
-    private void CancelLoops()
+    private async Chain Cancel()
     {
-        CancelReadLoop?.Invoke();
-        CancelInterruptLoop?.Invoke();
+        // Cancel enumeration before endpoint loops because partially-cancelled enumeration might've started some endpoints
+        await cancelSetEnumeration.Cancel();
+        await cancelSetEndpoints.Cancel();
     }
 
     private IUSBPipeRead interruptPipe;
     private IUSBPipeRead readPipe;
     private IUSBPipeWrite writePipe;
 
-    private Action CancelReadLoop;
-    private Action CancelInterruptLoop;
-
     private readonly List<byte> bufferedChars = new();
     private readonly IMachine machine;
+
+    private readonly CancelSet cancelSetEnumeration = new();
+    private readonly CancelSet cancelSetEndpoints = new();
 }

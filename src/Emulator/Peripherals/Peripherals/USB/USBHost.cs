@@ -32,7 +32,14 @@ namespace Antmicro.Renode.Peripherals.USB
         public virtual void Reset()
         {
             devices.Clear();
+            cancelSet.Cancel().Block();
             addressCounter = 2;
+        }
+
+        public override void Dispose()
+        {
+            cancelSet.Cancel().Block();
+            base.Dispose();
         }
 
         public override void Register(IUSBDevice peripheral, NumberRegistrationPoint<int> registrationPoint)
@@ -111,7 +118,7 @@ namespace Antmicro.Renode.Peripherals.USB
                 // Initialize device with it's first configuration
                 // Note: Delay here is necessary, as if we start to do anything before
                 // the USB device gets to pullup, then we'll stall endpoints
-                EnumerateDevice(peripheral).Invoke(_ => { });
+                cancelSet.Add(EnumerateDevice(peripheral)).Invoke(_ => { });
                 return true;
             }
         }
@@ -128,5 +135,7 @@ namespace Antmicro.Renode.Peripherals.USB
         private readonly TwoWayDictionary<byte, IUSBDevice> devices;
         private readonly uint defaultDelay;
         private readonly uint maxSetupRetries;
+
+        private readonly CancelSet cancelSet = new();
     }
 }

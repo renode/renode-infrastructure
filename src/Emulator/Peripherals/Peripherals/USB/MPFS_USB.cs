@@ -64,11 +64,18 @@ namespace Antmicro.Renode.Peripherals.USB
             ResetInterrupts();
         }
 
+        public override void Dispose()
+        {
+            cancelSet.Cancel().Block();
+            base.Dispose();
+        }
+
         public override void Reset()
         {
             byteRegisters.Reset();
             wordRegisters.Reset();
             doubleWordRegisters.Reset();
+            cancelSet.Cancel().Block();
             ResetInterrupts();
         }
 
@@ -381,7 +388,7 @@ namespace Antmicro.Renode.Peripherals.USB
 
                             var packet = Packet.Decode<SetupPacket>(data);
                             var ep0 = peripheral.ConnectEndpointSetup(0);
-                            ep0.SetupRead(packet).Invoke((receivedBytes, cancelled) =>
+                            cancelSet.Add(ep0.SetupRead(packet)).Invoke((receivedBytes, cancelled) =>
                             {
                                 if(cancelled)
                                 {
@@ -446,7 +453,7 @@ namespace Antmicro.Renode.Peripherals.USB
                                 this.Log(LogLevel.Warning, "Trying to read from a non-existing endpoint #{0}", receiveTargetEndpointNumber[endpointId].Value);
                                 return;
                             }
-                            endpoint.ReadPacket().Invoke((bytes, cancelled) =>
+                            cancelSet.Add(endpoint.ReadPacket()).Invoke((bytes, cancelled) =>
                             {
                                 if(cancelled)
                                 {
@@ -516,7 +523,7 @@ namespace Antmicro.Renode.Peripherals.USB
                             else
                             {
                                 var data = fifoFromHostToDevice[endpointId].DequeueAll();
-                                endpoint.WritePacket(data).Invoke(_ => { });
+                                cancelSet.Add(endpoint.WritePacket(data)).Invoke(_ => { });
                             }
 
                             txPktRdy.Value = false;
@@ -657,6 +664,8 @@ namespace Antmicro.Renode.Peripherals.USB
 
         // I couldn't find any mention of how to change mode by the software in the documentation.
         private readonly ControllerMode mode;
+
+        private readonly CancelSet cancelSet = new();
 
         private const int NumberOfEndpoints = 5;
 
