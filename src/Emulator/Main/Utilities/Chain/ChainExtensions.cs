@@ -107,4 +107,53 @@ public static class ChainExtensions
     }
 
     public static void Block(this Chain chain, CancellationToken token = default) => Block((Chain<ValueTuple>)chain, token);
+
+    public static (Action, Chain<(T?, bool)>) Try<T>(this Chain<T> chain)
+    {
+        var subChainCancelAttempted = false;
+        Action? subCancel = null;
+
+        var cancelSubChain = () =>
+        {
+            Volatile.Write(ref subChainCancelAttempted, true);
+            Volatile.Read(ref subCancel)?.Invoke();
+        };
+
+        return (cancelSubChain, new(callback =>
+        {
+            var superChainCancelled = false;
+            Volatile.Write(ref subCancel, chain.Invoke((value, cancelled) =>
+            {
+                if(!cancelled)
+                {
+                    callback((value, false), false);
+                    return;
+                }
+                if(Volatile.Read(ref superChainCancelled))
+                {
+                    callback(default, true);
+                    return;
+                }
+                callback((default, true), false);
+            }));
+            if(Volatile.Read(ref subChainCancelAttempted))
+            {
+                subCancel!();
+            }
+            return () =>
+            {
+                Volatile.Write(ref superChainCancelled, true);
+                subCancel!();
+            };
+        }));
+    }
+
+    public static (Action, Chain<bool>) Try(this Chain chain)
+    {
+        var (subCancel, subChain) = ((Chain<ValueTuple>)chain).Try();
+        return (subCancel, subChain.Select(subResult => subResult switch
+        {
+            (_, var cancelled) => cancelled
+        }));
+    }
 }
