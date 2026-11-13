@@ -25,7 +25,7 @@ public abstract partial class ARM_EthosBase : BasicDoubleWordPeripheral, IKnownS
 
     public abstract long Size { get; }
 
-    protected ARM_EthosBase(IMachine machine, int macsPerCycle = 256) : base(machine)
+    protected ARM_EthosBase(IMachine machine, uint macsPerCycle = 256) : base(machine)
     {
         this.macsPerCycle = macsPerCycle;
         IRQ = new GPIO();
@@ -97,7 +97,7 @@ public abstract partial class ARM_EthosBase : BasicDoubleWordPeripheral, IKnownS
 
     protected abstract bool Supports64BitActivations { get; }
 
-    protected readonly int macsPerCycle;
+    protected readonly uint macsPerCycle;
 
     protected readonly DmaEngine dmaEngine;
 

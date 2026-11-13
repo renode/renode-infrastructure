@@ -242,7 +242,7 @@ public partial class ARM_EthosU85
             3 => macsPerCycle / 32,  // u2x2
             4 => macsPerCycle / 64,  // u2x4
             5 => macsPerCycle / 128, // u4x4
-            _ => 0,
+            _ => 0u,
         };
         if(microblockDepth == 0)
         {

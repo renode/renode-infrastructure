@@ -17,7 +17,7 @@ namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 // The M55 executes firmware; this device consumes the NPU queue submitted through MMIO.
 public partial class ARM_EthosU55 : ARM_EthosBase
 {
-    public ARM_EthosU55(IMachine machine, int macsPerCycle = 256, int clockMhz = 500) : base(machine, macsPerCycle)
+    public ARM_EthosU55(IMachine machine, uint macsPerCycle = 256, int clockMhz = 500) : base(machine, macsPerCycle)
     {
         if(clockMhz <= 0)
         {
