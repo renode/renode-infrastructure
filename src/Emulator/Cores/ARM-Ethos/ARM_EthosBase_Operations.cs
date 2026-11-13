@@ -147,6 +147,17 @@ public abstract partial class ARM_EthosBase
         return (signed, byteLength);
     }
 
+    protected (int X, int Y) GetKernelStrides()
+    {
+        var kernelStrideXBottomBits = BitHelper.GetValue(CommonRegisters.KernelStride, 0, 1);
+        var kernelStrideYBottomBits = BitHelper.GetValue(CommonRegisters.KernelStride, 1, 1);
+        var kernelStrideXTopBits = BitHelper.GetValue(CommonRegisters.KernelStride, 6, 2);
+        var kernelStrideYTopBits = BitHelper.GetValue(CommonRegisters.KernelStride, 9, 2);
+        var kernelStrideX = (kernelStrideXTopBits << 1 | kernelStrideXBottomBits) + 1;
+        var kernelStrideY = (kernelStrideYTopBits << 1 | kernelStrideYBottomBits) + 1;
+        return (kernelStrideX, kernelStrideY);
+    }
+
     protected ushort GetPrecision(FeatureMap map)
     {
         return map switch

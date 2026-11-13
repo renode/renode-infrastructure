@@ -999,17 +999,6 @@ public partial class ARM_EthosU55
         return checked(operandA + sign * operandB);
     }
 
-    private (int X, int Y) GetKernelStrides()
-    {
-        var kernelStrideXBottomBits = BitHelper.GetValue(commandRegisters.KernelStride, 0, 1);
-        var kernelStrideYBottomBits = BitHelper.GetValue(commandRegisters.KernelStride, 1, 1);
-        var kernelStrideXTopBits = BitHelper.GetValue(commandRegisters.KernelStride, 6, 2);
-        var kernelStrideYTopBits = BitHelper.GetValue(commandRegisters.KernelStride, 9, 2);
-        var kernelStrideX = (kernelStrideXTopBits << 1 | kernelStrideXBottomBits) + 1;
-        var kernelStrideY = (kernelStrideYTopBits << 1 | kernelStrideYBottomBits) + 1;
-        return (kernelStrideX, kernelStrideY);
-    }
-
     private bool ExecutePool(ushort parameter, out FeatureMapTiles output)
     {
         output = default;
