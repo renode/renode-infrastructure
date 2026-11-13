@@ -294,6 +294,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             {
                 this.type = type;
                 this.channelNumber = channelNumber;
+                drivesBus = BusDrivingChannelNumbers.ContainsValue(channelNumber);
                 this.parent = parent;
                 this.OutputPin = outputPin;
                 this.baseFrequency = clockFrequency;
@@ -324,8 +325,12 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                 {
                     // ScheduleNextTick guarantees that ticks before the timer limit only increment the counter
                     counterField.Value += internalTimer.Value;
-                    foreach(var listener in Listeners)
+                    foreach(var listener in parent.unifiedChannels)
                     {
+                        if(!IsListener(listener))
+                        {
+                            continue;
+                        }
                         if(listener.Mode is ChannelModes.SingleActionInputCapture or ChannelModes.OutputPWMBuffered)
                         {
                             listener.counterField.Value = counterField.Value;
@@ -365,8 +370,12 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                 ticks = Math.Min(ticks, TicksToNextMatch(counter, ownCounter: true));
 
                 // Match on any channel listening on the bus this channel drives.
-                foreach(var listener in Listeners)
+                foreach(var listener in parent.unifiedChannels)
                 {
+                    if(!IsListener(listener))
+                    {
+                        continue;
+                    }
                     ticks = Math.Min(ticks, listener.TicksToNextMatch(counter, ownCounter: false));
                 }
                 internalTimer.Limit = ticks;
@@ -914,17 +923,10 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                 );
             }
 
-            private IEnumerable<UnifiedChannel> Listeners
+            // Only a few channels drive buses, the others have no listeners.
+            private bool IsListener(UnifiedChannel channel)
             {
-                get
-                {
-                    // Only a few channels drive buses so there's no point in going through all channels if this isn't one of them.
-                    if(!BusDrivingChannelNumbers.ContainsValue(channelNumber))
-                    {
-                        return default;
-                    }
-                    return parent.unifiedChannels.Where(ch => ch != this && parent.GetChannelDrivingBus(ch.SelectedCounterBus) == this);
-                }
+                return drivesBus && channel != this && parent.GetChannelDrivingBus(channel.SelectedCounterBus) == this;
             }
 
             private uint AS1 { get; set; }
@@ -957,6 +959,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             private bool OPWMBMatchAS1;
             private readonly ChannelType type;
             private readonly uint channelNumber;
+            private readonly bool drivesBus;
             private readonly S32K3XX_eMIOS parent;
             private readonly LimitTimer internalTimer;
             private const uint MCBOPCode = 0b101_0000;
