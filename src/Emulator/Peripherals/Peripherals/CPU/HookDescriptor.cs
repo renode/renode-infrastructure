@@ -37,9 +37,13 @@ namespace Antmicro.Renode.Peripherals.CPU
         {
             lock(hooks)
             {
-                foreach(var newHook in hooks.Where(x => x.Value.IsNew))
+                // Runs before every execution chunk, so no LINQ iterator here
+                foreach(var hook in hooks.Values)
                 {
-                    Activate(newHook.Value);
+                    if(hook.IsNew)
+                    {
+                        Activate(hook);
+                    }
                 }
             }
         }
