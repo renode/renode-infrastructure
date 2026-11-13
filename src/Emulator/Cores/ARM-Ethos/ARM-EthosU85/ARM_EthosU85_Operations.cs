@@ -8,6 +8,7 @@
 using System;
 
 using Antmicro.Renode.Logging;
+using Antmicro.Renode.Utilities;
 
 #nullable enable
 
@@ -26,6 +27,29 @@ public partial class ARM_EthosU85
             return false;
         }
         return true;
+    }
+
+    private uint GetMicroblockDepth()
+    {
+        var microblock = BitHelper.GetValue(commandRegisters.AccFormat,8,3);
+        uint depthDivider = microblock switch
+        {
+            0 => 8,   // u1x1
+            1 => 16,  // u1x2
+            2 => 32,  // u1x4
+            3 => 32,  // u2x2
+            4 => 64,  // u2x4
+            5 => 128, // u4x4
+            _ => 0,
+        };
+
+        if(depthDivider == 0)
+        {
+            this.ErrorLog("Reserved microblock encoding");
+            return 0;
+        }
+
+        return macsPerCycle / depthDivider;
     }
 
     private bool ValidateZeroPoint(FeatureMap map, int byteLength, bool signed)
@@ -233,20 +257,10 @@ public partial class ARM_EthosU85
             return true;
         }
 
-        // U85 TRM 3.6.4 microblock_depth() and 3.6.5 write_ofm().
-        var microblockDepth = ((commandRegisters.AccFormat >> 8) & 0b111) switch
-        {
-            0 => macsPerCycle / 8,   // u1x1
-            1 => macsPerCycle / 16,  // u1x2
-            2 => macsPerCycle / 32,  // u1x4
-            3 => macsPerCycle / 32,  // u2x2
-            4 => macsPerCycle / 64,  // u2x4
-            5 => macsPerCycle / 128, // u4x4
-            _ => 0u,
-        };
+        var microblockDepth= GetMicroblockDepth();
+
         if(microblockDepth == 0)
         {
-            this.ErrorLog("Reserved microblock encoding for OFM channel reverse");
             return false;
         }
         var (_, _, depth) = GetOfmStripeDimensions();

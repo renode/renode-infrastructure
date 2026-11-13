@@ -58,6 +58,8 @@ public partial class ARM_EthosU55
 
     protected bool TryGenerateWeightTensor(List<int> weightStream, bool isDepthwise, out int[] weightTensor)
     {
+        // Mainly adapted from Vela source code
+        // https://github.com/nxp-imx/ethos-u-vela/blob/lf-6.18.20_2.0.0/ethosu/mlw_codec/mlw_encode.c#L969
         var isPartkernel = BitHelper.GetValue(commandRegisters.KernelStride, 2, 1) == 1;
 
         var dilatedKernelHeightM1 = commandRegisters.KernelHeightM1;

@@ -70,6 +70,8 @@ public class BitStreamReader
         }
     }
 
+    public bool AtEnd => offset == bitStream.Length;
+
     private uint offset;
 
     private readonly BitStream bitStream;

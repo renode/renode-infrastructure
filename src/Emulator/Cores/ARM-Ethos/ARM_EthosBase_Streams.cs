@@ -12,6 +12,8 @@ using System.Linq;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Utilities;
 
+#nullable enable
+
 namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
 public partial class ARM_EthosBase
@@ -28,7 +30,6 @@ public partial class ARM_EthosBase
     {
         weightStream = new List<int>();
 
-        // U85 TODO: Implement support for fast weight decoding
         var endOfStream = false;
         var palette = new List<uint>();
         var paletteSize = 0u;
@@ -320,5 +321,5 @@ public partial class ARM_EthosBase
     protected List<long> biasStream;
     protected List<long> scaleStream;
     protected List<int> shiftStream;
-    protected int[] weights;
+    protected int[] weights = [];
 }
