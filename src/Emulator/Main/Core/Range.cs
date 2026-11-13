@@ -284,13 +284,27 @@ namespace Antmicro.Renode.Core
 
         public bool ContainsOverlappingRange(Range range)
         {
-            return ranges.Any(existingRange => existingRange.Intersects(range));
+            foreach(var existingRange in ranges)
+            {
+                if(existingRange.Intersects(range))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public bool ContainsWholeRange(Range range)
         {
             // Ranges are merged when added to the collection which means it's only possible if one of elements contains this whole range.
-            return ranges.Any(existingRange => existingRange.Contains(range));
+            foreach(var existingRange in ranges)
+            {
+                if(existingRange.Contains(range))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public bool ContainsPoint(ulong point)
