@@ -179,8 +179,12 @@ namespace Antmicro.Renode.Peripherals.UART
                 var originalObj = obj;
                 obj = FlipBits(rng, obj, out var flipParity);
 
-                foreach(var recipient in uarts.Where(x => shouldLoopback || x.Key != sender).Select(x => x.Key))
+                foreach(var recipient in uarts.Keys)
                 {
+                    if(recipient == sender && !shouldLoopback)
+                    {
+                        continue;
+                    }
                     var compatible = CheckUARTCompatibility(sender, recipient);
                     var localWhen = when;
 
@@ -271,21 +275,23 @@ namespace Antmicro.Renode.Peripherals.UART
         private bool CheckUARTCompatibility(I sender, I recipient)
         {
             var result = true;
-            // Only warn once for given connection. Not perfect as the UART's might be reconfigured during runtime
-            var logLevel = hasWarnedForConnection.Contains(Tuple.Create(sender, recipient)) ? LogLevel.Debug : LogLevel.Warning;
+            LogLevel level = null;  // It's rarely needed so it's only established right before logging.
             if(sender.BaudRate != recipient.BaudRate)
             {
-                this.Log(logLevel, "Uart sender's ({0}) baudrate does not match reciver's ({1}). ({2} != {3})", sender.GetName(), recipient.GetName(), sender.BaudRate, recipient.BaudRate);
+                level ??= GetLogLevelForConnection(sender, recipient);
+                this.Log(level, "Uart sender's ({0}) baudrate does not match receiver's ({1}). ({2} != {3})", sender.GetName(), recipient.GetName(), sender.BaudRate, recipient.BaudRate);
                 result = false;
             }
             if(sender.ParityBit != Parity.Unsupported && recipient.ParityBit != Parity.Unsupported && sender.ParityBit != recipient.ParityBit)
             {
-                this.Log(logLevel, "Uart sender's ({0}) parity bit mode does not match reciver's ({1}). ({2} != {3})", sender.GetName(), recipient.GetName(), sender.ParityBit, recipient.ParityBit);
+                level ??= GetLogLevelForConnection(sender, recipient);
+                this.Log(level, "Uart sender's ({0}) parity bit mode does not match receiver's ({1}). ({2} != {3})", sender.GetName(), recipient.GetName(), sender.ParityBit, recipient.ParityBit);
                 result = false;
             }
             if(sender.StopBits != recipient.StopBits)
             {
-                this.Log(logLevel, "Uart sender's ({0}) stop bits mode does not match reciver's ({1}). ({2} != {3})", sender.GetName(), recipient.GetName(), sender.StopBits, recipient.StopBits);
+                level ??= GetLogLevelForConnection(sender, recipient);
+                this.Log(level, "Uart sender's ({0}) stop bits mode does not match receiver's ({1}). ({2} != {3})", sender.GetName(), recipient.GetName(), sender.StopBits, recipient.StopBits);
                 result = false;
             }
             if(!result)
@@ -293,6 +299,12 @@ namespace Antmicro.Renode.Peripherals.UART
                 hasWarnedForConnection.Add(Tuple.Create(sender, recipient));
             }
             return result;
+        }
+
+        private LogLevel GetLogLevelForConnection(I sender, I recipient)
+        {
+            // Only warn once for given connection. Not perfect as the UARTs might be reconfigured during runtime
+            return hasWarnedForConnection.Contains(Tuple.Create(sender, recipient)) ? LogLevel.Debug : LogLevel.Warning;
         }
 
         [PostDeserialization]
