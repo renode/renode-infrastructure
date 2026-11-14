@@ -22,8 +22,16 @@ namespace Antmicro.Renode.Core
             StartAddress = startAddress;
             EndAddress = startAddress + size - 1;
 
-            // Check if overflow occurred.
-            CreationAssert(EndAddress >= StartAddress, startAddress, () => $"size is too large: 0x{size:X}");
+            // Check if overflow occurred. `EndAdress >= StartAddress` could be passed to the `CreationAssert`
+            // and that'd be logically equivalent but with this `if` and closure variable declared inside this
+            // `if` we can avoid closure allocation capturing `size` for every `Range` construction.
+            if(EndAddress < StartAddress)
+            {
+                // Closure gets created at variable's scope entry so another variable needs to be used
+                // to prevent having closure allocated at constructor entry anyway (`if` isn't enough).
+                var capturedSize = size;
+                CreationAssert(false, startAddress, () => $"size is too large: 0x{capturedSize:X}");
+            }
         }
 
         /// <summary>
