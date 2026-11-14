@@ -2449,7 +2449,8 @@ namespace Antmicro.Renode.Peripherals.CPU
 
             public void Initialize()
             {
-                guard.Value = new object();
+                // Only checked against null, so a shared marker is enough.
+                guard.Value = InitializedMarker;
             }
 
             public void InitializeForWriting(ulong address, SysbusAccessWidth width, ulong value)
@@ -2545,6 +2546,8 @@ namespace Antmicro.Renode.Peripherals.CPU
             private readonly ThreadLocal<object> guard;
 
             private readonly TranslationCPU parent;
+
+            private static readonly object InitializedMarker = new();
         }
 
         protected enum TlibExecutionResult : ulong
