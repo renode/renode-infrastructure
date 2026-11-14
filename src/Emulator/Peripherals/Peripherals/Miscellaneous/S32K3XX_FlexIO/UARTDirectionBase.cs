@@ -26,7 +26,14 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         }
 
         // The following properties support also unexpected configurations.
-        public uint BaudRateDivider => (((shifter.Timer?.Compare ?? 0) & 0xFF) + 1) * 2 * (shifter.Timer?.Divider ?? 1);
+        public uint BaudRateDivider
+        {
+            get
+            {
+                var timer = shifter.Timer;
+                return (((timer?.Compare ?? 0) & 0xFF) + 1) * 2 * (timer?.Divider ?? 1);
+            }
+        }
 
         public Bits StopBits => shifter.StopBit == ShifterStopBitConfiguration ? Bits.One : Bits.None;
 
