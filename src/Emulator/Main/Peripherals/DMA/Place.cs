@@ -9,10 +9,12 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public class Place
+    // A struct, as two places are created for every DMA request
+    public readonly struct Place
     {
         public Place(byte[] array, int startIndex)
         {
+            Address = null;
             Array = array;
             StartIndex = startIndex;
         }
@@ -20,6 +22,8 @@ namespace Antmicro.Renode.Peripherals.DMA
         public Place(ulong address)
         {
             Address = address;
+            Array = null;
+            StartIndex = null;
         }
 
         public override string ToString()
@@ -27,11 +31,11 @@ namespace Antmicro.Renode.Peripherals.DMA
             return Address.HasValue ? $"0x{Address:X}" : $"{{{Misc.PrettyPrintCollectionHex(Array)}, start: {StartIndex}}}";
         }
 
-        public ulong? Address { get; private set; }
+        public ulong? Address { get; }
 
-        public byte[] Array { get; private set; }
+        public byte[] Array { get; }
 
-        public int? StartIndex { get; private set; }
+        public int? StartIndex { get; }
 
         public static implicit operator Place(ulong address)
         {

@@ -368,8 +368,8 @@ public partial class ARM_EthosU85
                         }
 
                         var request = new Request(
-                            source: srcPlace,
-                            destination: dstPlace,
+                            source: srcPlace.Value,
+                            destination: dstPlace.Value,
                             size: (int)length,
                             readTransferType: TransferType.Byte,
                             writeTransferType: TransferType.Byte,
