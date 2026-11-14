@@ -657,9 +657,12 @@ namespace Antmicro.Renode.Peripherals.UART
                 }
                 if(InjectFramingError)
                 {
+                    // Prevents allocating closures for `frame` in cases without the error.
+                    var capturedFrame = frame;
+
                     // For the error injection it does not matter which setting we end up with, as long as it is not the original one.
                     // Since there are many possible settings for the stop bits, here we use a LINQ statement to get the next value numerically in the enum.
-                    frame.StopBits = Enum.GetValues<Bits>().FirstOrDefault(val => val > frame.StopBits);
+                    frame.StopBits = Enum.GetValues<Bits>().FirstOrDefault(val => val > capturedFrame.StopBits);
                 }
 
                 // Clear all error injection flags after using them
