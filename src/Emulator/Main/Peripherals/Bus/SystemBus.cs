@@ -935,19 +935,27 @@ namespace Antmicro.Renode.Peripherals.Bus
                 {
                     if(target.What.Peripheral is IMultibyteWritePeripheral multibytePeripheral)
                     {
+                        var previousAccess = currentAccess;
                         if(target.What.Peripheral is IAbsoluteAddressAware absoluteAddressAwarePeripheral)
                         {
                             absoluteAddressAwarePeripheral.SetAbsoluteAddress(address);
+                            currentAccess = new CurrentAccess(target.What.Peripheral, target.Offset);
                         }
-
-                        var invalidationCtx = delayedInvalidation ? multibytePeripheral as IHasDelayedInvalidationContext : null;
-                        using(var ctx = invalidationCtx?.EnterDelayedInvalidationContext())
+                        try
                         {
-                            checked
+                            var invalidationCtx = delayedInvalidation ? multibytePeripheral as IHasDelayedInvalidationContext : null;
+                            using(var ctx = invalidationCtx?.EnterDelayedInvalidationContext())
                             {
-                                var peripheralAddress = (long)(target.Offset - target.What.RegistrationPoint.Range.StartAddress + target.What.RegistrationPoint.Offset);
-                                multibytePeripheral.WriteBytes(peripheralAddress, bytes, startingIndex + (int)target.SourceIndex, (int)target.SourceLength);
+                                checked
+                                {
+                                    var peripheralAddress = (long)(target.Offset - target.What.RegistrationPoint.Range.StartAddress + target.What.RegistrationPoint.Offset);
+                                    multibytePeripheral.WriteBytes(peripheralAddress, bytes, startingIndex + (int)target.SourceIndex, (int)target.SourceLength);
+                                }
                             }
+                        }
+                        finally
+                        {
+                            currentAccess = previousAccess;
                         }
                     }
                     else
@@ -1001,16 +1009,24 @@ namespace Antmicro.Renode.Peripherals.Bus
                 {
                     if(target.What.Peripheral is IMultibyteWritePeripheral multibytePeripheral)
                     {
+                        var previousAccess = currentAccess;
                         if(target.What.Peripheral is IAbsoluteAddressAware absoluteAddressAwarePeripheral)
                         {
                             absoluteAddressAwarePeripheral.SetAbsoluteAddress(address);
+                            currentAccess = new CurrentAccess(target.What.Peripheral, target.Offset);
                         }
-
-                        checked
+                        try
                         {
-                            var peripheralAddress = (long)(target.Offset - target.What.RegistrationPoint.Range.StartAddress + target.What.RegistrationPoint.Offset);
-                            var buffer = multibytePeripheral.ReadBytes(peripheralAddress, (int)target.SourceLength);
-                            Array.Copy(buffer, 0, destination, startIndex + (int)target.SourceIndex, (int)target.SourceLength);
+                            checked
+                            {
+                                var peripheralAddress = (long)(target.Offset - target.What.RegistrationPoint.Range.StartAddress + target.What.RegistrationPoint.Offset);
+                                var buffer = multibytePeripheral.ReadBytes(peripheralAddress, (int)target.SourceLength);
+                                Array.Copy(buffer, 0, destination, startIndex + (int)target.SourceIndex, (int)target.SourceLength);
+                            }
+                        }
+                        finally
+                        {
+                            currentAccess = previousAccess;
                         }
                     }
                     else
@@ -1547,6 +1563,25 @@ namespace Antmicro.Renode.Peripherals.Bus
 
         public const string TagNestSymbol = "->";
 
+        /// <summary>
+        /// Returns the bus address of the access that the calling thread currently makes to <paramref name="peripheral"/>.
+        /// Peripherals should use <c>CurrentAccessAddress</c> of <see cref="IAbsoluteAddressAware"/> instead.
+        /// </summary>
+        /// <exception cref="RecoverableException">
+        /// The calling thread is not in a bus access to <paramref name="peripheral"/>.
+        /// </exception>
+        internal static ulong GetCurrentAccessAddress(IAbsoluteAddressAware peripheral)
+        {
+            if(currentAccess.Peripheral != peripheral)
+            {
+                throw new RecoverableException(
+                    $"Cannot get the absolute address for {peripheral.GetName()} access. This can happen if the access was made directly, e.g., with 'sysbus.<peripheral> ReadDoubleWord <offset>' from the Monitor. " +
+                    $"Access it through the bus instead, for example with 'sysbus ReadDoubleWord <peripheral_address + offset>'."
+                );
+            }
+            return currentAccess.Address;
+        }
+
         private static void ThrowIfNotAllMemory(IEnumerable<PeripheralLookupResult> targets)
         {
             foreach(var target in targets)
@@ -1571,6 +1606,9 @@ namespace Antmicro.Renode.Peripherals.Bus
             var desiredSize = Math.Min(segment.Size, registrationPoint.Range.Size + registrationPoint.Offset - segment.StartingOffset);
             return new MappedSegmentWrapper(segment, registrationPoint.Range.StartAddress - registrationPoint.Offset, desiredSize, context);
         }
+
+        [ThreadStatic]
+        private static CurrentAccess currentAccess;
 
         private Dictionary<string, List<StateMask>> ParseNewConditions(string newCondition)
         {
@@ -3011,6 +3049,8 @@ namespace Antmicro.Renode.Peripherals.Bus
             private readonly Dictionary<IPeripheral, TValue> cpuAllAccess = new Dictionary<IPeripheral, TValue>();
             private readonly TValue globalAllAccess;
         }
+
+        private readonly record struct CurrentAccess(IBusPeripheral Peripheral, ulong Address);
 
         private readonly struct FoundRegistrationInfo
         {
