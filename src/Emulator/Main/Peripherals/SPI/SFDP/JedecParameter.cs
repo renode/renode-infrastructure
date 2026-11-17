@@ -377,7 +377,7 @@ namespace Antmicro.Renode.Peripherals.SPI.SFDP
         public uint? ProhibitedOperationsDuringProgramSuspend;
         [PacketField, Offset(doubleWords: 11, bits:  4), Width(bits:4), PresentIf(nameof(HasDWi), 12)]
         public uint? ProhibitedOperationsDuringEraseSuspend;
-        // reserved 8 
+        // reserved 8
         [PacketField, Offset(doubleWords: 11, bits:  9), Width(bits: 4), PresentIf(nameof(HasDWi), 12)]
         public uint? ProgramResumeToSuspendInterval;
         [PacketField, Offset(doubleWords: 11, bits:  13), Width(bits:7), PresentIf(nameof(HasDWi), 12)]

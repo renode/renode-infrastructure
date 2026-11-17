@@ -87,7 +87,7 @@ namespace Antmicro.Renode.Peripherals.SPI.SFDP
 
         // 2nd DWORD
         [PacketField, Offset(doubleWords: 1, bits:  0), Width(bits: 8)]
-        public uint EraseType1Cmd; // industry standard: 21h - 4KB 
+        public uint EraseType1Cmd; // industry standard: 21h - 4KB
         [PacketField, Offset(doubleWords: 1, bits:  8), Width(bits: 8)]
         public uint EraseType2Cmd; // industry standard: 5Ch - 32KB
         [PacketField, Offset(doubleWords: 1, bits:  16), Width(bits: 8)]
