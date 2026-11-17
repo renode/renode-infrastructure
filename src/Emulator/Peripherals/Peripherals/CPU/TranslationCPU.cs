@@ -1131,7 +1131,6 @@ namespace Antmicro.Renode.Peripherals.CPU
             TlibDispose();
             RenodeFreeHostBlocks();
             binder.Dispose();
-            File.Delete(libraryFile);
             if(dirtyAddressesPtr != IntPtr.Zero)
             {
                 memoryManager.Free(dirtyAddressesPtr);
@@ -1957,7 +1956,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             // PowerPC always uses the big-endian translation library
             var endianSuffix = (Endianness == Endianess.BigEndian || Architecture.StartsWith("ppc")) ? "be" : "le";
 
-            libraryFile = PlatformFileLoader.CopyPlatformFile($"translate-{Architecture}-{endianSuffix}.so");
+            libraryFile = PlatformFileLoader.FindPlatformFile($"translate-{Architecture}-{endianSuffix}.so");
 
             binder = new NativeBinder(this, libraryFile);
             MaximumBlockSize = DefaultMaximumBlockSize;

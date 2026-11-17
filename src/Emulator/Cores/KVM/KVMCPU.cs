@@ -6,7 +6,6 @@
 //
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading;
 
@@ -292,7 +291,6 @@ namespace Antmicro.Renode.Peripherals.CPU
             KvmDispose();
             TimeHandle.Dispose();
             binder.Dispose();
-            File.Delete(libraryFile);
         }
 
         protected override void RequestPause()
@@ -490,7 +488,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private void InitBinding()
         {
-            libraryFile = PlatformFileLoader.CopyPlatformFile($"kvm-{Architecture}.so");
+            libraryFile = PlatformFileLoader.FindPlatformFile($"kvm-{Architecture}.so");
 
             binder = new NativeBinder(this, libraryFile);
         }

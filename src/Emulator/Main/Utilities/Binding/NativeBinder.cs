@@ -7,6 +7,7 @@
 //
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -61,8 +62,8 @@ namespace Antmicro.Renode.Utilities.Binding
         {
             delegateStore = new object[0];
             this.classToBind = classToBind;
-            libraryAddress = SharedLibraries.LoadLibrary(libraryFile);
-            libraryFileName = libraryFile;
+            copiedLibraryPath = CopyLibraryFile(libraryFile);
+            libraryAddress = SharedLibraries.LoadLibrary(copiedLibraryPath);
             var classType = classToBind.GetType().IsSubclassOf(typeof(Type)) ? (Type)classToBind : classToBind.GetType();
             var importFields = classType.GetAllFields().Where(x => x.IsDefined(typeof(ImportAttribute), false)).ToList();
             EnsureWrappersType(importFields);
@@ -83,6 +84,14 @@ namespace Antmicro.Renode.Utilities.Binding
         public void Dispose()
         {
             exceptionKeeper.Dispose();
+            try
+            {
+                File.Delete(copiedLibraryPath);
+            }
+            catch(Exception e)
+            {
+                Logger.LogAs(this, LogLevel.Error, "Failed to delete copied library file '{0}': {1}", copiedLibraryPath, e.Message);
+            }
             DisposeInner();
             GC.SuppressFinalize(this);
         }
@@ -416,7 +425,7 @@ namespace Antmicro.Renode.Utilities.Binding
         private void ResolveCallsToManaged()
         {
             Logger.LogAs(classToBind, LogLevel.Noisy, "Binding native -> managed calls.");
-            var symbols = SharedLibraries.GetAllSymbols(libraryFileName);
+            var symbols = SharedLibraries.GetAllSymbols(copiedLibraryPath);
             var classMethods = classToBind.GetType().GetAllMethods().ToArray();
             var exportedMethods = new List<MethodInfo>();
             // When tlib is built with gcov coverage reporting it creates functions prefixed with __gcov for each function in the binary
@@ -478,6 +487,14 @@ namespace Antmicro.Renode.Utilities.Binding
             }
         }
 
+        private string CopyLibraryFile(string libraryFile)
+        {
+            var copiedLibraryFile = TemporaryFilesManager.Instance.GetTemporaryFile();
+            File.Copy(libraryFile, copiedLibraryFile, true);
+            Logger.Log(LogLevel.Noisy, $"Copying library {libraryFile} to {copiedLibraryFile}");
+            return copiedLibraryFile;
+        }
+
         private static readonly ModuleBuilder moduleBuilder;
         private Type wrappersType;
         private FieldInfo instanceField;
@@ -489,7 +506,7 @@ namespace Antmicro.Renode.Utilities.Binding
         private object[] delegateStore;
 
         private IntPtr libraryAddress;
-        private readonly string libraryFileName;
+        private readonly string copiedLibraryPath;
         private readonly object classToBind;
         private readonly object wrappersObj;
         private readonly ExceptionKeeper exceptionKeeper;
