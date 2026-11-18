@@ -109,65 +109,79 @@ public partial class ARM_EthosU55
             return;
         }
 
-        var lastCommandLength = 0u;
-        var bytes = sysbus.ReadBytes(QueueBaseAddress, (int)queueSize.Value);
-        while(queueReadOffset.Value < (ulong)bytes.Length)
+        lastCommandLength = 0u;
+        commandStreamBytes = sysbus.ReadBytes(QueueBaseAddress, (int)queueSize.Value);
+        RunCommandStream();
+    }
+
+    private bool TryDecodeNextCommand(out Command command)
+    {
+        command = default;
+
+        queueReadOffset.Value += lastCommandLength;
+        if(queueReadOffset.Value == (ulong)commandStreamBytes!.Length)
         {
-            queueReadOffset.Value += lastCommandLength;
-            if(queueReadOffset.Value == (ulong)bytes.Length)
-            {
-                break;
-            }
+            return false;
+        }
 
-            var commandBits = BitConverter.ToUInt32(bytes.AsSpan((int)queueReadOffset.Value, 4));
-            var commandEncoding = BitHelper.GetValue(commandBits, 10, 6);
-            if(commandEncoding != Cmd0Encoding && commandEncoding != Cmd1Encoding)
-            {
-                ParseError($"Invalid command encoding: 0x{commandEncoding:X}");
-                return;
-            }
-            var isCmd0 = commandEncoding == Cmd0Encoding;
-            var length = isCmd0 ? 4u : 8u;
-            if(queueReadOffset.Value + length > (ulong)bytes.Length)
-            {
-                ParseError("Truncated CMD1 payload");
-                return;
-            }
-            lastCommandLength = length;
+        var commandBits = BitConverter.ToUInt32(commandStreamBytes!.AsSpan((int)queueReadOffset.Value, 4));
+        var commandEncoding = BitHelper.GetValue(commandBits, 10, 6);
+        if(commandEncoding != Cmd0Encoding && commandEncoding != Cmd1Encoding)
+        {
+            ParseError($"Invalid command encoding: 0x{commandEncoding:X}");
+            return false;
+        }
+        var isCmd0 = commandEncoding == Cmd0Encoding;
+        var length = isCmd0 ? 4u : 8u;
+        if(queueReadOffset.Value + length > (ulong)commandStreamBytes!.Length)
+        {
+            ParseError("Truncated CMD1 payload");
+            return false;
+        }
+        lastCommandLength = length;
 
-            var opcode = BitHelper.GetValue(commandBits, 0, 10);
-            var parameter = (ushort)BitHelper.GetValue(commandBits, 16, 16);
+        var opcode = BitHelper.GetValue(commandBits, 0, 10);
+        var parameter = (ushort)BitHelper.GetValue(commandBits, 16, 16);
 
-            if(isCmd0)
+        uint? payload = isCmd0 ? null : BitConverter.ToUInt32(commandStreamBytes!.AsSpan((int)queueReadOffset.Value + 4, 4));
+        command = new Command(isCmd0, (CommandOpcode)opcode, parameter, payload);
+
+        return true;
+    }
+
+    private void RunCommandStream()
+    {
+        while(TryDecodeNextCommand(out var command))
+        {
+            if(command.IsCmd0)
             {
-                this.Log(LogLevel.Noisy, "U55 CMD0 at +0x{0:X}: opcode=0x{1:X}, parameter=0x{2:X}", queueReadOffset.Value, opcode, parameter);
+                this.Log(LogLevel.Noisy, "U55 CMD0 at +0x{0:X}: opcode=0x{1:X}, parameter=0x{2:X}", queueReadOffset.Value, command.Opcode, command.Parameter);
 
                 // Opcode space is split into operations, starting from 0x0 and set commands, from 0x100
-                if(opcode >= (uint)CommandOpcode.SetIfmPadTop)
+                if(command.Opcode >= CommandOpcode.SetIfmPadTop)
                 {
-                    if(!SetRegister((CommandOpcode)opcode, parameter))
+                    if(!SetRegister(command.Opcode, command.Parameter))
                     {
-                        ParseError($"Unknown CMD0 SET opcode +0x{opcode:X}");
+                        ParseError($"Unknown CMD0 SET opcode +0x{command.Opcode:X}");
                         return;
                     }
                     continue;
                 }
 
                 // Handle actual operation commands
-                var command = (CommandOpcode)opcode;
-                switch(command)
+                switch(command.Opcode)
                 {
                 case CommandOpcode.OpStop:
                     isRunning.Value = false;
                     commandEndReached.Value = true;
 
                     irqRaised.Value = true;
-                    irqHistoryMask.Value |= parameter;
+                    irqHistoryMask.Value |= command.Parameter;
                     UpdateInterrupts();
                     return;
                 case CommandOpcode.OpIrq:
                     irqRaised.Value = true;
-                    irqHistoryMask.Value |= parameter;
+                    irqHistoryMask.Value |= command.Parameter;
                     UpdateInterrupts();
                     continue;
                 case CommandOpcode.OpDmaStart:
@@ -186,14 +200,14 @@ public partial class ARM_EthosU55
                     // PMU is not implemented
                     continue;
                 case CommandOpcode.OpPool:
-                    if(!ExecutePool(parameter))
+                    if(!ExecutePool(command.Parameter))
                     {
                         ParseError("POOL operation failed");
                         return;
                     }
                     continue;
                 case CommandOpcode.OpElementwise:
-                    if(!ExecuteElementwise(parameter))
+                    if(!ExecuteElementwise(command.Parameter))
                     {
                         ParseError("Elementwise operation failed");
                         return;
@@ -214,24 +228,31 @@ public partial class ARM_EthosU55
                     }
                     continue;
                 default:
-                    ParseError($"Unknown CMD0 opcode +0x{opcode:X}");
+                    ParseError($"Unknown CMD0 opcode +0x{command.Opcode:X}");
                     return;
                 }
             }
             else
             {
                 // cmd1 only contains set register commands
-                var payload = BitConverter.ToUInt32(bytes.AsSpan((int)queueReadOffset.Value + 4, 4));
                 this.Log(LogLevel.Noisy, "U55 CMD1 at 0x{0:X}: opcode=0x{1:X}, parameter=0x{2:X}, payload=0x{3:X8}",
-                    queueReadOffset.Value, opcode, parameter, payload);
-                if(!SetPayloadRegister((PayloadCommandOpcode)opcode, payload, parameter))
+                    queueReadOffset.Value, command.Opcode, command.Payload, command.Parameter);
+                if(!SetPayloadRegister((PayloadCommandOpcode)command.Opcode, command.Payload!.Value, command.Parameter))
                 {
-                    ParseError($"Unknown CMD1 opcode +0x{opcode:X}");
+                    ParseError($"Unknown CMD1 opcode +0x{command.Opcode:X}");
                     return;
                 }
             }
         }
 
-        ParseError("Command stream has no NPU_OP_STOP");
+        if(!commandParseError.Value)
+        {
+            ParseError("Command stream has no NPU_OP_STOP");
+        }
     }
+
+    private readonly record struct Command(bool IsCmd0, CommandOpcode Opcode, ushort Parameter, uint? Payload);
+
+    private uint lastCommandLength;
+    private byte[]? commandStreamBytes;
 }
