@@ -582,8 +582,10 @@ public partial class ARM_EthosU55
         return true;
     }
 
-    private bool ExecuteElementwise(ushort parameter)
+    private bool ExecuteElementwise(ushort parameter, out FeatureMapTiles output)
     {
+        output = default;
+
         // U85 TRM NPU_OP_ELEMENTWISE
         if(parameter > (ushort)ElementwiseMode.Shl)
         {
@@ -682,7 +684,7 @@ public partial class ARM_EthosU55
         }
 
         // Preserve memory between strided output elements and in channel padding.
-        if(!TryReadFeatureMap(FeatureMap.Ofm, outputWidth, outputHeight, outputDepth, out var output))
+        if(!TryReadFeatureMap(FeatureMap.Ofm, outputWidth, outputHeight, outputDepth, out output))
         {
             return false;
         }
@@ -780,7 +782,7 @@ public partial class ARM_EthosU55
             }
         }
 
-        return WriteFeatureMap(output);
+        return true;
     }
 
     // Decode and validate the NPU_SET_ACTIVATION register (TRM 4.4, 0x125) for the
@@ -1008,8 +1010,10 @@ public partial class ARM_EthosU55
         return (kernelStrideX, kernelStrideY);
     }
 
-    private bool ExecutePool(ushort parameter)
+    private bool ExecutePool(ushort parameter, out FeatureMapTiles output)
     {
+        output = default;
+
         PoolMode? mode = parameter switch
         {
             0 => PoolMode.Max,
@@ -1190,11 +1194,14 @@ public partial class ARM_EthosU55
             }
         }
 
-        return WriteFeatureMap(outputBuffer);
+        output = outputBuffer;
+        return true;
     }
 
-    private bool ExecuteConv(bool isDepthwise)
+    private bool ExecuteConv(bool isDepthwise, out FeatureMapTiles output)
     {
+        output = default;
+
         var kernelHeight = commandRegisters.KernelHeightM1 + 1;
         var kernelWidth = commandRegisters.KernelWidthM1 + 1;
 
@@ -1398,7 +1405,8 @@ public partial class ARM_EthosU55
             }
         }
 
-        return WriteFeatureMap(outputBuffer);
+        output = outputBuffer;
+        return true;
     }
 
     private bool ValidateParameter(bool result, string errorMessage)

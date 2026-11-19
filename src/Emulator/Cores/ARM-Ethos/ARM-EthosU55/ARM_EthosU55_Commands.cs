@@ -6,9 +6,11 @@
 //
 
 using System;
+using System.Threading.Tasks;
 
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.DMA;
+using Antmicro.Renode.Time;
 using Antmicro.Renode.Utilities;
 
 #nullable enable
@@ -111,6 +113,7 @@ public partial class ARM_EthosU55
 
         lastCommandLength = 0u;
         commandStreamBytes = sysbus.ReadBytes(QueueBaseAddress, (int)queueSize.Value);
+        totalStreamExecutionTime = TimeInterval.Empty;
         RunCommandStream();
     }
 
@@ -172,6 +175,8 @@ public partial class ARM_EthosU55
                 switch(command.Opcode)
                 {
                 case CommandOpcode.OpStop:
+                    this.DebugLog("U55 Finished command stream with total estimated runtime: {0:F3} us", totalStreamExecutionTime.TotalMicroseconds);
+
                     isRunning.Value = false;
                     commandEndReached.Value = true;
 
@@ -194,39 +199,17 @@ public partial class ARM_EthosU55
                     // DMA transfers are instant, don't wait
                     continue;
                 case CommandOpcode.OpKernelWait:
-                    // Command execution is instant, don't wait
+                    // The parser resumes only after the previous kernel completes.
                     continue;
                 case CommandOpcode.OpPmuMask:
                     // PMU is not implemented
                     continue;
                 case CommandOpcode.OpPool:
-                    if(!ExecutePool(command.Parameter))
-                    {
-                        ParseError("POOL operation failed");
-                        return;
-                    }
-                    continue;
                 case CommandOpcode.OpElementwise:
-                    if(!ExecuteElementwise(command.Parameter))
-                    {
-                        ParseError("Elementwise operation failed");
-                        return;
-                    }
-                    continue;
                 case CommandOpcode.OpConv:
-                    if(!ExecuteConv(isDepthwise: false))
-                    {
-                        ParseError("CONV operation failed");
-                        return;
-                    }
-                    continue;
                 case CommandOpcode.OpDepthwise:
-                    if(!ExecuteConv(isDepthwise: true))
-                    {
-                        ParseError("DEPTHWISE operation failed");
-                        return;
-                    }
-                    continue;
+                    totalStreamExecutionTime += ScheduleOperation(command);
+                    return;
                 default:
                     ParseError($"Unknown CMD0 opcode +0x{command.Opcode:X}");
                     return;
@@ -251,7 +234,56 @@ public partial class ARM_EthosU55
         }
     }
 
+    private TimeInterval ScheduleOperation(Command command)
+    {
+        var isDepthwise = command.Opcode == CommandOpcode.OpDepthwise;
+        var executionTime = command.Opcode switch
+        {
+            CommandOpcode.OpPool => EstimatePoolDuration(command.Parameter),
+            CommandOpcode.OpElementwise => EstimateElementwiseDuration(),
+            _ => EstimateConvDuration(isDepthwise),
+        };
+        var job = Task.Run(() =>
+        {
+            FeatureMapTiles output;
+            var result = command.Opcode switch
+            {
+                CommandOpcode.OpPool => ExecutePool(command.Parameter, out output),
+                CommandOpcode.OpElementwise => ExecuteElementwise(command.Parameter, out output),
+                _ => ExecuteConv(isDepthwise, out output),
+            };
+            return (result, output);
+        });
+        machine.ScheduleAction(executionTime, _ =>
+        {
+            bool operationSucceeded;
+            try
+            {
+                var (result, output) = job.GetAwaiter().GetResult();
+                operationSucceeded = result && WriteFeatureMap(output);
+            }
+            catch(Exception e)
+            {
+                ParseError($"{command.Opcode} operation failed: {e}");
+                return;
+            }
+
+            if(!operationSucceeded)
+            {
+                ParseError($"{command.Opcode} operation failed");
+                return;
+            }
+
+            // Resume command stream.
+            RunCommandStream();
+        });
+
+        return executionTime;
+    }
+
     private readonly record struct Command(bool IsCmd0, CommandOpcode Opcode, ushort Parameter, uint? Payload);
+
+    private TimeInterval totalStreamExecutionTime;
 
     private uint lastCommandLength;
     private byte[]? commandStreamBytes;

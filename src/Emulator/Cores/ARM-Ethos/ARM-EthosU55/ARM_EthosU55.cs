@@ -17,8 +17,13 @@ namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 // The M55 executes firmware; this device consumes the NPU queue submitted through MMIO.
 public partial class ARM_EthosU55 : ARM_EthosBase
 {
-    public ARM_EthosU55(IMachine machine, int macsPerCycle = 256) : base(machine, macsPerCycle)
+    public ARM_EthosU55(IMachine machine, int macsPerCycle = 256, int clockMhz = 500) : base(machine, macsPerCycle)
     {
+        if(clockMhz <= 0)
+        {
+            throw new ConstructionException($"The {nameof(clockMhz)} argument has to be positive.");
+        }
+        this.clockMhz = clockMhz;
     }
 
     public override void Reset()
@@ -51,4 +56,5 @@ public partial class ARM_EthosU55 : ARM_EthosBase
     protected override bool Supports64BitActivations => false;
 
     private byte[] sharedBuffer = null!;
+    private readonly int clockMhz;
 }
