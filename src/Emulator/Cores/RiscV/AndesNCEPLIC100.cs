@@ -1,13 +1,15 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
-using System;
-
 using Antmicro.Renode.Core.Structure.Registers;
+using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Utilities;
+
+#nullable enable
 
 namespace Antmicro.Renode.Peripherals.IRQControllers
 {
@@ -17,21 +19,35 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
         public AndesNCEPLIC100(int numberOfSources, int numberOfContexts, bool prioritiesEnabled = true)
             : base(numberOfSources, numberOfContexts, prioritiesEnabled)
         {
-            DefineRegisters(numberOfSources);
+            // Each bit indicates the trigger type of the corresponding interrupt source.
+            Registers.StartOfTriggerTypeArray.Define32Many(this, (uint)GetSourceRegisterCount(numberOfSources), (register, index) =>
+            {
+                register.WithFlags(0, 32, mode: FieldMode.Read, valueProviderCallback: (_, __) => IsEdgeTriggered);
+            }, name: "Trigger type array");
         }
 
         public DoubleWordRegisterCollection RegistersCollection => base.registers;
 
-        private void DefineRegisters(int numberOfSources)
+        protected override DoubleWordRegister CreatePendingRegister(int firstSource)
         {
-            // Each 32-bit register contains 32 individual 1-bit flags,
-            // indicating the trigger type of that source.
-            var numberOfTriggerTypeRegisters = (uint)Math.Ceiling( numberOfSources / 32f );
-            Registers.StartOfTriggerTypeArray.Define32Many(this, numberOfTriggerTypeRegisters, (register, index) =>
+            // The NCEPLIC100 also accepts write-one-to-set software requests.
+            return base.CreatePendingRegister(firstSource).WithWriteCallback((_, value) =>
             {
-                // Every interrupt source occupies 1 bit.
-                register.WithFlags(0, 32, mode: FieldMode.Read, valueProviderCallback: (_, __) => IsEdgeTriggered);
-            }, name: "Trigger type array");
+                lock(irqSources)
+                {
+                    foreach(var bit in BitHelper.GetSetBits(value))
+                    {
+                        var sourceNumber = firstSource + bit;
+                        if(!IsIrqSourceAvailable(sourceNumber))
+                        {
+                            this.WarningLog("Trying to set pending non-existing source: {0}", sourceNumber);
+                            continue;
+                        }
+                        irqSources[sourceNumber].IsPending = true;
+                    }
+                    RefreshInterrupts();
+                }
+            });
         }
 
         private const bool IsEdgeTriggered = false;
