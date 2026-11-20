@@ -252,6 +252,14 @@ public partial class ARM_EthosU85
         return true;
     }
 
+    // NPU_SET_IFM/IFM2/OFM_PRECISION: activation_storage [15:14].
+    private TileStorage GetActivationStorage(FeatureMap map) => GetActivationStorage(GetPrecision(map));
+
+    private TileStorage GetActivationStorage(ushort precision)
+    {
+        return (TileStorage)((precision >> 14) & 0b11);
+    }
+
     // U85 TRM 3.6.4 microblock_depth()
     private uint GetMicroblockDepth()
     {
@@ -350,7 +358,7 @@ public partial class ARM_EthosU85
     private bool ValidateOutputChannelReverse()
     {
         var precision = commandRegisters.OfmPrecision;
-        var storage = (TileStorage)((precision >> 14) & 0b11);
+        var storage = GetActivationStorage(precision);
         var reverse = (ActivationReverse)((precision >> 9) & 0b11);
         if(storage == TileStorage.None || reverse != ActivationReverse.C)
         {
@@ -376,20 +384,20 @@ public partial class ARM_EthosU85
     private bool TryGetElementAddress(FeatureMap map, long row, long column, long channel, out ulong address)
     {
         address = 0;
-        var precision = GetPrecision(map);
-        var storage = (precision >> 14) & 0b11;
+        var storage = GetActivationStorage(map);
         var (width0, height0, _) = GetTensorDimensions(map);
         var height1 = GetTileHeight1(map);
 
         long tile = 0;
         long tileRow = row;
         long tileColumn = column;
-        if(storage == (int)TileStorage.Tile2x2)
+
+        switch(storage)
         {
+        case TileStorage.Tile2x2:
             (tile, tileRow, tileColumn) = SelectTile2x2(row, column, width0, height0, height1);
-        }
-        else if(storage == (int)TileStorage.Tile3x1)
-        {
+            break;
+        case TileStorage.Tile3x1:
             if(tileRow >= height1)
             {
                 tileRow -= height1;
@@ -400,9 +408,10 @@ public partial class ARM_EthosU85
                 tileRow -= height0;
                 tile = 1;
             }
-        }
-        else if(storage != (int)TileStorage.None)
-        {
+            break;
+        case TileStorage.None:
+            break;
+        default:
             this.ErrorLog("Unsupported {0} storage mode: {1}", map, storage);
             return false;
         }

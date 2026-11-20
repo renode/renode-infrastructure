@@ -220,15 +220,15 @@ public partial class ARM_EthosU85
             return false;
         }
 
-        var ifmStorage = (ifmPrecision >> 14) & 0b11;
-        if(!Check(ifmStorage != (int)TileStorage.Chained, "chained IFM storage is not supported")
-            || !Check(ifmStorage != (int)TileStorage.None, "IFM activation storage is required"))
+        var ifmStorage = GetActivationStorage(ifmPrecision);
+        if(!Check(ifmStorage != TileStorage.Chained, "chained IFM storage is not supported")
+            || !Check(ifmStorage != TileStorage.None, "IFM activation storage is required"))
         {
             return false;
         }
 
-        var ofmStorage = (ofmPrecision >> 14) & 0b11;
-        if(!Check(ofmStorage != (int)TileStorage.Chained, "chained OFM storage is not supported")
+        var ofmStorage = GetActivationStorage(ofmPrecision);
+        if(!Check(ofmStorage != TileStorage.Chained, "chained OFM storage is not supported")
             || !Check(((ofmPrecision >> 11) & 0b111) == 0, "OFM transposition is not supported"))
         {
             return false;
@@ -244,7 +244,7 @@ public partial class ARM_EthosU85
         var (_, ofmByteLength) = DecodeActivationType(ofmPrecision, isOfm: true);
         var reverse = (ActivationReverse)((ofmPrecision >> 9) & 0b11);
         // write_ofm returns before applying reverse when storage is disabled.
-        if(!Check(ofmStorage == (int)TileStorage.None || reverse == ActivationReverse.None || ofmByteLength != 8,
+        if(!Check(ofmStorage == TileStorage.None || reverse == ActivationReverse.None || ofmByteLength != 8,
                 "OFM reverse with 64-bit output is not supported"))
         {
             return false;
