@@ -389,5 +389,59 @@ public partial class ARM_EthosU85
 
         return true;
     }
+
     // Section for bias, scale and shift parsing
+    protected override bool TryParseBiasScaleShiftStream(BitStreamReader encodedStream)
+    {
+        int channelSize = commandRegisters.OfmDepthM1 + 1;
+        var activationReverse = BitHelper.GetValue(commandRegisters.OfmPrecision, 9, 2);
+        int channelsInSet = (int)(((GetMicroblockDepth() + 15) / 16) * 16);
+        channelSize = ((channelSize + channelsInSet - 1) / channelsInSet) * channelsInSet;
+
+        biasStream = new long[channelSize];
+        scaleStream = new long[channelSize];
+        shiftStream = new int[channelSize];
+
+        if(!TryGetAccumulatorBits(out var accumulatorBits))
+        {
+            return false;
+        }
+
+        try
+        {
+            if(activationReverse == (int)ActivationReverse.C)
+            {
+                for(int channel = channelSize - channelsInSet; channel >= 0; channel -= channelsInSet)
+                {
+                    for(var i = 0u; i < channelsInSet; i++)
+                    {
+                        ParseBiasScaleShiftChannel(encodedStream, (uint)accumulatorBits, (int)(channel + i));
+                    }
+                }
+            }
+            else
+            {
+                for(int channel = 0; channel < channelSize; channel++)
+                {
+                    ParseBiasScaleShiftChannel(encodedStream, (uint)accumulatorBits, channel);
+                }
+            }
+        }
+        catch(ArgumentOutOfRangeException e)
+        {
+            this.ErrorLog("Run out of buffer while reading stream: {0}", e.Message);
+            return false;
+        }
+
+        return true;
+    }
+
+    protected void ParseBiasScaleShiftChannel(BitStreamReader encodedStream, uint accumulatorBits, int channel)
+    {
+        biasStream[channel] = (long)BitHelper.SignExtend(encodedStream.ReadAsUInt64(accumulatorBits), (int)accumulatorBits);
+        scaleStream[channel] = encodedStream.ReadAsUInt32(63 - accumulatorBits);
+        ValidateReserved(encodedStream.ReadAsByte(1));
+        shiftStream[channel] = encodedStream.ReadAsByte(6);
+        ValidateReserved(encodedStream.ReadAsUInt32(10));
+    }
 }

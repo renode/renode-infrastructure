@@ -286,10 +286,6 @@ public partial class ARM_EthosBase
     // Section for bias, scale and shift parsing
     protected virtual bool TryUpdateBiasScaleShiftStream()
     {
-        biasStream = new List<long>();
-        scaleStream = new List<long>();
-        shiftStream = new List<int>();
-
         if(!TryGetBufferAddress(CommonRegisters.ScaleRegion, CommonRegisters.ScaleBase, out var address, "bias, scale, shift", CommonRegisters.ScaleLength))
         {
             return false;
@@ -318,8 +314,8 @@ public partial class ARM_EthosBase
         }
     }
 
-    protected List<long> biasStream;
-    protected List<long> scaleStream;
-    protected List<int> shiftStream;
+    protected long[] biasStream = [];
+    protected long[] scaleStream = [];
+    protected int[] shiftStream = [];
     protected int[] weights = [];
 }

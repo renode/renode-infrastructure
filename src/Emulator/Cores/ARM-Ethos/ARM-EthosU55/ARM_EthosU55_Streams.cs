@@ -186,16 +186,21 @@ public partial class ARM_EthosU55
     // Section for bias, scale and shift parsing
     protected override bool TryParseBiasScaleShiftStream(BitStreamReader encodedStream)
     {
-        // This method referenced encoding from Vela compiler as implementation for U85 is slightly different
-        // U85 TODO: Implement decoding for U85
+        // Mainly adapted from Vela source code
+        // https://github.com/nxp-imx/ethos-u-vela/blob/lf-6.18.20_2.0.0/ethosu/regor/architecture/ethosu55/ethos_u55_weight_encoder.cpp#L89
         var ocSize = commandRegisters.OfmDepthM1 + 1;
+
+        biasStream = new long[ocSize];
+        scaleStream = new long[ocSize];
+        shiftStream = new int[ocSize];
+
         try
         {
             for(var i = 0; i < ocSize; i++)
             {
-                biasStream.Add((long)BitHelper.SignExtend(encodedStream.ReadAsUInt64(40), 40));
-                scaleStream.Add((long)encodedStream.ReadAsUInt32(32));
-                shiftStream.Add(encodedStream.ReadAsByte(6));
+                biasStream[i] = (long)BitHelper.SignExtend(encodedStream.ReadAsUInt64(40), 40);
+                scaleStream[i] = (long)encodedStream.ReadAsUInt32(32);
+                shiftStream[i] = encodedStream.ReadAsByte(6);
                 ValidateReserved(encodedStream.ReadAsUInt64(2));
             }
         }
