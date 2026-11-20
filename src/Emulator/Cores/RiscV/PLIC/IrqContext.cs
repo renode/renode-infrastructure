@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -9,6 +9,8 @@ using System.Collections.Generic;
 using System.Linq;
 
 using Antmicro.Renode.Logging;
+
+#nullable enable
 
 namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
 {
@@ -20,8 +22,6 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
             this.id = id;
 
             enabledSources = new HashSet<IrqSource>();
-            pendingSources = new HashSet<IrqSource>();
-            activeInterrupts = new Stack<IrqSource>();
         }
 
         public override string ToString()
@@ -31,7 +31,6 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
 
         public void Reset()
         {
-            activeInterrupts.Clear();
             enabledSources.Clear();
 
             RefreshInterrupt();
@@ -39,6 +38,13 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
 
         public void RefreshInterrupt()
         {
+            var isPending = false;
+            foreach(var source in enabledSources)
+            {
+                source.LatchAssertedLevel();
+                isPending |= source.CanBeClaimed;
+            }
+
             var forcedContext = irqController.ForcedContext;
             if(forcedContext != -1 && this.id != forcedContext)
             {
@@ -46,36 +52,13 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
                 return;
             }
 
-            var currentPriority = activeInterrupts.Count > 0 ? activeInterrupts.Peek().Priority : 0;
-            var isPending = pendingSources.Any(x => x.Priority > currentPriority);
             irqController.Connections[(int)this.id].Set(isPending);
         }
 
         public void CompleteHandlingInterrupt(IrqSource irq)
         {
             irqController.Log(LogLevel.Noisy, "Completing irq {0} at {1}", irq.Id, this);
-
-            if(activeInterrupts.Count == 0)
-            {
-                irqController.Log(LogLevel.Error, "Trying to complete irq {0} @ {1}, there are no active interrupts left", irq.Id, this);
-                return;
-            }
-            var topActiveInterrupt = activeInterrupts.Pop();
-            if(topActiveInterrupt != irq)
-            {
-                irqController.Log(LogLevel.Error, "Trying to complete irq {0} @ {1}, but {2} is the active one", irq.Id, this, topActiveInterrupt.Id);
-                return;
-            }
-
-            if(irq.State)
-            {
-                MarkSourceAsPending(irq);
-            }
-            else
-            {
-                RemovePendingStatusFromSource(irq);
-            }
-            RefreshInterrupt();
+            irq.Complete();
         }
 
         public void EnableSource(IrqSource s, bool enabled)
@@ -83,34 +66,22 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
             if(enabled)
             {
                 enabledSources.Add(s);
-                if(s.State)
-                {
-                    MarkSourceAsPending(s);
-                }
             }
             else
             {
                 enabledSources.Remove(s);
-                RemovePendingStatusFromSource(s);
             }
             irqController.Log(LogLevel.Noisy, "{0} source #{1} @ {2}", enabled ? "Enabling" : "Disabling", s.Id, this);
-            RefreshInterrupt();
         }
 
-        public void MarkSourceAsPending(IrqSource s)
+        public bool IsSourceEnabled(IrqSource s)
         {
-            if(enabledSources.Contains(s))
-            {
-                if(pendingSources.Add(s))
-                {
-                    irqController.Log(LogLevel.Noisy, "Setting pending status to True for source #{0}", s.Id);
-                }
-            }
+            return enabledSources.Contains(s);
         }
 
         public uint AcknowledgePendingInterrupt()
         {
-            IrqSource pendingIrq;
+            IrqSource? pendingIrq;
 
             var forcedContext = irqController.ForcedContext;
             if(forcedContext != -1 && this.id != forcedContext)
@@ -119,7 +90,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
             }
             else
             {
-                pendingIrq = pendingSources
+                pendingIrq = enabledSources.Where(x => x.CanBeClaimed)
                     .OrderByDescending(x => x.Priority)
                     .ThenBy(x => x.Id).FirstOrDefault();
             }
@@ -129,27 +100,15 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
                 irqController.Log(LogLevel.Noisy, "There is no pending interrupt to acknowledge at the moment for {0}. Currently enabled sources: {1}", this, string.Join(", ", enabledSources.Select(x => x.ToString())));
                 return 0;
             }
-            RemovePendingStatusFromSource(pendingIrq);
-            activeInterrupts.Push(pendingIrq);
+            pendingIrq.Claim();
 
             irqController.Log(LogLevel.Noisy, "Acknowledging pending interrupt #{0} @ {1}", pendingIrq.Id, this);
 
-            RefreshInterrupt();
             return pendingIrq.Id;
-        }
-
-        private void RemovePendingStatusFromSource(IrqSource s)
-        {
-            if(pendingSources.Remove(s))
-            {
-                irqController.Log(LogLevel.Noisy, "Setting pending status to False for source #{0}", s.Id);
-            }
         }
 
         private readonly uint id;
         private readonly IPlatformLevelInterruptController irqController;
         private readonly HashSet<IrqSource> enabledSources;
-        private readonly HashSet<IrqSource> pendingSources;
-        private readonly Stack<IrqSource> activeInterrupts;
     }
 }

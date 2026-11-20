@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -11,6 +11,8 @@ using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.IRQControllers.PLIC;
+
+#nullable enable
 
 namespace Antmicro.Renode.Peripherals.IRQControllers
 {
@@ -50,6 +52,11 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                                             RefreshInterrupts();
                                         }
                                     });
+            }
+
+            for(var word = 0; word < GetSourceRegisterCount(numberOfSources); word++)
+            {
+                registersMap.Add((long)Registers.StartOfPendingArray + word * 4, CreatePendingRegister(word * 32));
             }
 
             for(var i = 0u; i < numberOfContexts; i++)

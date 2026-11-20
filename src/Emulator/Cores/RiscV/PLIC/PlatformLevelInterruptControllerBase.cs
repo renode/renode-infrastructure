@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -50,16 +50,19 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
         {
             this.Log(LogLevel.Noisy, "Resetting peripheral state");
 
-            registers.Reset();
-            foreach(var irqSource in irqSources)
+            lock(irqSources)
             {
-                irqSource.Reset();
+                registers.Reset();
+                foreach(var irqSource in irqSources)
+                {
+                    irqSource.Reset();
+                }
+                foreach(var irqContext in irqContexts)
+                {
+                    irqContext.Reset();
+                }
+                RefreshInterrupts();
             }
-            foreach(var irqContext in irqContexts)
-            {
-                irqContext.Reset();
-            }
-            RefreshInterrupts();
         }
 
         public void WriteDoubleWord(long offset, uint value)
@@ -77,17 +80,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
             lock(irqSources)
             {
                 this.Log(LogLevel.Noisy, "Setting GPIO number #{0} to value {1}", number, value);
-                var irq = irqSources[number];
-                irq.State = value;
-
-                if(value)
-                {
-                    foreach(var irqContext in irqContexts)
-                    {
-                        irqContext.MarkSourceAsPending(irq);
-                    }
-                }
-
+                irqSources[number].State = value;
                 RefreshInterrupts();
             }
         }
@@ -102,6 +95,12 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
         /// </summary>
         public int ForcedContext { get; set; } = -1;
 
+        protected static int GetSourceRegisterCount(int numberOfSources)
+        {
+            // Source 0 occupies bit 0, so source N is in word N / 32.
+            return numberOfSources / 32 + 1;
+        }
+
         protected void RefreshInterrupts()
         {
             lock(irqSources)
@@ -113,49 +112,52 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
             }
         }
 
+        protected virtual DoubleWordRegister CreatePendingRegister(int firstSource)
+        {
+            return new DoubleWordRegister(this).WithValueField(0, 32, FieldMode.Read,
+                valueProviderCallback: _ => GetSourceBits(firstSource, source => source.IsPending));
+        }
+
         protected void AddContextClaimCompleteRegister(Dictionary<long, DoubleWordRegister> registersMap, long offset, uint contextId)
         {
             registersMap.Add(offset, new DoubleWordRegister(this).WithValueField(0, 32, valueProviderCallback: _ =>
             {
                 lock(irqSources)
                 {
-                    return irqContexts[contextId].AcknowledgePendingInterrupt();
+                    var claimed = irqContexts[contextId].AcknowledgePendingInterrupt();
+                    RefreshInterrupts();
+                    return claimed;
                 }
             },
             writeCallback: (_, value) =>
             {
                 if(!IsIrqSourceAvailable((int)value))
                 {
-                    this.Log(LogLevel.Error, "Trying to complete handling of non-existing interrupt source {0}", value);
                     return;
                 }
                 lock(irqSources)
                 {
                     irqContexts[contextId].CompleteHandlingInterrupt(irqSources[value]);
+                    RefreshInterrupts();
                 }
             }));
         }
 
         protected void AddContextEnablesRegister(Dictionary<long, DoubleWordRegister> registersMap, long address, uint contextId, int numberOfSources)
         {
-            var maximumSourceDoubleWords = (int)Math.Ceiling((numberOfSources + 1) / 32.0) * 4;
-
-            for(var offset = 0u; offset < maximumSourceDoubleWords; offset += 4)
+            for(var word = 0; word < GetSourceRegisterCount(numberOfSources); word++)
             {
-                var lOffset = offset;
-                registersMap.Add(address + offset, new DoubleWordRegister(this).WithValueField(0, 32, writeCallback: (_, value) =>
+                var firstSource = word * 32;
+                registersMap.Add(address + word * 4, new DoubleWordRegister(this).WithValueField(0, 32, writeCallback: (_, value) =>
                 {
                     lock(irqSources)
                     {
-                        // Each source is represented by one bit. offset and lOffset indicate the offset in double words from ContextXEnables,
-                        // `bit` is the bit number in the given double word,
-                        // and `sourceIdBase + bit` indicate the source number.
-                        var sourceIdBase = lOffset * 8;
+                        // Each source is represented by one bit.
                         var bits = BitHelper.GetBits((uint)value);
-                        for(var bit = 0u; bit < bits.Length; bit++)
+                        for(var bit = 0; bit < bits.Length; bit++)
                         {
-                            var sourceNumber = sourceIdBase + bit;
-                            if(!IsIrqSourceAvailable((int)sourceNumber))
+                            var sourceNumber = firstSource + bit;
+                            if(!IsIrqSourceAvailable(sourceNumber))
                             {
                                 if(bits[bit])
                                 {
@@ -168,7 +170,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
                         }
                         RefreshInterrupts();
                     }
-                }));
+                }, valueProviderCallback: _ => GetSourceBits(firstSource, irqContexts[contextId].IsSourceEnabled)));
             }
         }
 
@@ -201,5 +203,22 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
 
         protected readonly IrqSource[] irqSources;
         protected readonly IrqContext[] irqContexts;
+
+        private uint GetSourceBits(int firstSource, Func<IrqSource, bool> isSet)
+        {
+            lock(irqSources)
+            {
+                var result = 0u;
+                for(var bit = 0; bit < 32; bit++)
+                {
+                    var sourceNumber = firstSource + bit;
+                    if(IsIrqSourceAvailable(sourceNumber) && isSet(irqSources[sourceNumber]))
+                    {
+                        result |= 1u << bit;
+                    }
+                }
+                return result;
+            }
+        }
     }
 }

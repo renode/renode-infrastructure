@@ -1,11 +1,10 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2021 Google LLC
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
-using System;
 using System.Collections.Generic;
 
 using Antmicro.Renode.Core;
@@ -14,6 +13,8 @@ using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.IRQControllers.PLIC;
+
+#nullable enable
 
 namespace Antmicro.Renode.Peripherals.IRQControllers
 {
@@ -46,17 +47,11 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
             var registersMap = new Dictionary<long, DoubleWordRegister>();
 
-            var interruptPendingRegisterCount = (int)Math.Ceiling((numberOfSources + 1) / 32.0);
-            for(var i = 0; i < interruptPendingRegisterCount; i++)
+            for(var i = 0; i < GetSourceRegisterCount(numberOfSources); i++)
             {
                 var interruptPendingOffset = (long)Registers.InterruptPending0 + i * 4;
                 this.Log(LogLevel.Noisy, "Creating InterruptPending{0}[0x{1:X}]", i, interruptPendingOffset);
-                registersMap.Add(interruptPendingOffset, new DoubleWordRegister(this)
-                    .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ =>
-                        {
-                            // TODO: Build register value from pending sources IRQs
-                            return 0;
-                        }));
+                registersMap.Add(interruptPendingOffset, CreatePendingRegister(i * 32));
             }
 
             for(uint i = 0; i <= numberOfSources; i++)

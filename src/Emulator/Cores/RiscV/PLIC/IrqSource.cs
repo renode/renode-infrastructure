@@ -1,11 +1,13 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
 
 using Antmicro.Renode.Logging;
+
+#nullable enable
 
 namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
 {
@@ -28,7 +30,31 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
         {
             Priority = DefaultPriority;
             State = false;
+            IsPending = false;
+            inService = false;
         }
+
+        public void Claim()
+        {
+            IsPending = false;
+            inService = true;
+        }
+
+        public void Complete()
+        {
+            inService = false;
+            // A software request may have set the pending bit since the claim.
+            IsPending |= State;
+        }
+
+        public void LatchAssertedLevel()
+        {
+            IsPending |= State && !inService;
+        }
+
+        public bool IsPending { get; set; }
+
+        public bool CanBeClaimed => IsPending && !inService && Priority != 0;
 
         public uint Id { get; private set; }
 
@@ -66,6 +92,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers.PLIC
 
         private uint priority;
         private bool state;
+        private bool inService;
 
         private readonly IPlatformLevelInterruptController parent;
 
