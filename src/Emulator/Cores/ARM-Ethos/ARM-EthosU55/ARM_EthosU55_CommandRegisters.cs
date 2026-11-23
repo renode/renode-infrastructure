@@ -167,7 +167,7 @@ public partial class ARM_EthosU55
             return false;
         }
 
-        this.Log(LogLevel.Debug, "{0} at +0x{1:X}: parameter 0x{2:X4}", opcode, queueReadOffset.Value, parameter);
+        this.Log(LogLevel.Noisy, "{0} at +0x{1:X}: parameter 0x{2:X4}", opcode, queueReadOffset.Value, parameter);
         return true;
     }
 
@@ -292,7 +292,7 @@ public partial class ARM_EthosU55
             return false;
         }
 
-        this.Log(LogLevel.Debug, "{0} at +0x{1:X}: parameter 0x{2:X4}, payload 0x{3:X8}", opcode, queueReadOffset.Value, parameter, payload);
+        this.Log(LogLevel.Noisy, "{0} at +0x{1:X}: parameter 0x{2:X4}, payload 0x{3:X8}", opcode, queueReadOffset.Value, parameter, payload);
         return true;
     }
 

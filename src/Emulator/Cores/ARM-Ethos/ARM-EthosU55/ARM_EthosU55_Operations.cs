@@ -686,7 +686,7 @@ public partial class ARM_EthosU55
         {
             return false;
         }
-        this.DebugLog(
+        this.NoisyLog(
             "Elementwise {0}: input={1}x{2}x{3}, output={4}x{5}x{6}, precision={7}/{8}, broadcast=0x{9:X2}, scalar={10}, activation=0x{11:X}",
             mode, outputWidth, outputHeight, outputDepth,
             outputWidth, outputHeight, outputDepth,
@@ -1116,7 +1116,7 @@ public partial class ARM_EthosU55
             }
         }
 
-        this.Log(LogLevel.Debug,
+        this.Log(LogLevel.Noisy,
             "POOL configuration: kernel={0}x{1}, stride={2}x{3}, dilation={4}x{5}, output={6}x{7}x{8}, pad={9},{10},{11},{12}, mode={13}",
             kernelWidth, kernelHeight, kernelStrideX, kernelStrideY, kernelXDilation, kernelYDilation,
             outputWidth, outputHeight, outputDepth, topPad, leftPad, bottomPad, rightPad, mode);
@@ -1296,7 +1296,7 @@ public partial class ARM_EthosU55
             }
         }
 
-        this.Log(LogLevel.Debug,
+        this.Log(LogLevel.Noisy,
             "Conv2D configuration: kernel={0}x{1}, stride={2}x{3}, dilation={4}x{5}, output={6}x{7}x{8}",
             kernelWidth, kernelHeight,
             kernelStrideX, kernelStrideY,
