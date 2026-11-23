@@ -239,7 +239,7 @@ public partial class ARM_EthosU55
         var isDepthwise = command.Opcode == CommandOpcode.OpDepthwise;
         var executionTime = command.Opcode switch
         {
-            CommandOpcode.OpPool => EstimatePoolDuration(command.Parameter),
+            CommandOpcode.OpPool => EstimatePoolDuration((PoolMode)command.Parameter),
             CommandOpcode.OpElementwise => EstimateElementwiseDuration(),
             _ => EstimateConvDuration(isDepthwise),
         };
