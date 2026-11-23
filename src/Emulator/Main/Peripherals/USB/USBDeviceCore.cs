@@ -235,7 +235,6 @@ namespace Antmicro.Renode.Core.USB
                 switch((StandardRequest)packet.Request)
                 {
                 case StandardRequest.SetAddress:
-                    Address = checked((byte)packet.Value);
                     break;
                 case StandardRequest.GetDescriptor:
                     if(packet.Direction != Direction.DeviceToHost)
@@ -245,11 +244,6 @@ namespace Antmicro.Renode.Core.USB
                     }
                     return HandleGetDescriptor(packet.Value);
                 case StandardRequest.SetConfiguration:
-                    SelectedConfiguration = Configurations.SingleOrDefault(x => x.Identifier == packet.Value);
-                    if(SelectedConfiguration == null)
-                    {
-                        device.Log(LogLevel.Warning, "Tried to select a non-existing configuration #{0}", packet.Value);
-                    }
                     break;
                 default:
                     device.Log(LogLevel.Warning, "Unsupported standard request: 0x{0:X}", packet.Request);
@@ -258,6 +252,23 @@ namespace Antmicro.Renode.Core.USB
             }
 
             return BitStream.Empty;
+        }
+
+        private void HandleSetupStatusStage(SetupPacket packet)
+        {
+            switch((StandardRequest)packet.Request)
+            {
+            case StandardRequest.SetAddress:
+                Address = checked((byte)packet.Value);
+                break;
+            case StandardRequest.SetConfiguration:
+                SelectedConfiguration = Configurations.SingleOrDefault(x => x.Identifier == packet.Value);
+                if(SelectedConfiguration == null)
+                {
+                    device.Log(LogLevel.Warning, "Tried to select a non-existing configuration #{0}", packet.Value);
+                }
+                break;
+            }
         }
 
         private BitStream HandleGetDescriptor(ushort value)
@@ -317,6 +328,14 @@ namespace Antmicro.Renode.Core.USB
 
             public RequestResult TryReadPacketRaw(out byte[] data)
             {
+                if(pendingReadStatusStage)
+                {
+                    core.HandleSetupStatusStage(pendingPacket.Value);
+                    pendingReadStatusStage = false;
+                    pendingPacket = null;
+                    data = Array.Empty<byte>();
+                    return RequestResult.Ack;
+                }
                 return readBuffer.TryDequeue(out data) ? RequestResult.Ack : RequestResult.Nak;
             }
 
@@ -326,10 +345,12 @@ namespace Antmicro.Renode.Core.USB
                 {
                     core.device.WarningLog("Received setup packet twice in a row");
                 }
+                pendingPacket = packet;
                 if(packet.Direction == Direction.DeviceToHost)
                 {
                     core.HandleEp0SetupPacket(packet, null, res =>
                     {
+                        pendingWriteStatusStage = true;
                         readBuffer.Enqueue(res);
                         NewPacket?.Invoke();
                     });
@@ -337,18 +358,17 @@ namespace Antmicro.Renode.Core.USB
                 else if(packet.Count == 0)
                 {
                     core.HandleEp0SetupPacket(packet, null);
-                }
-                else
-                {
-                    pendingPacket = packet;
+                    pendingReadStatusStage = true;
                 }
             }
 
             public RequestResult TryWritePacketRaw(byte[] data)
             {
-                // Always allow zero writes for the setup status stage to pass
-                if(data.Length == 0)
+                if(pendingWriteStatusStage)
                 {
+                    core.HandleSetupStatusStage(pendingPacket.Value);
+                    pendingWriteStatusStage = false;
+                    pendingPacket = null;
                     return RequestResult.Ack;
                 }
                 if(pendingPacket == null)
@@ -357,7 +377,7 @@ namespace Antmicro.Renode.Core.USB
                     return RequestResult.Stall;
                 }
                 core.HandleEp0SetupPacket(pendingPacket.Value, data);
-                pendingPacket = null;
+                pendingReadStatusStage = true;
                 return RequestResult.Ack;
             }
 
@@ -369,6 +389,9 @@ namespace Antmicro.Renode.Core.USB
                 add {}
                 remove {}
             }
+
+            private bool pendingWriteStatusStage;
+            private bool pendingReadStatusStage;
 
             private SetupPacket? pendingPacket;
 

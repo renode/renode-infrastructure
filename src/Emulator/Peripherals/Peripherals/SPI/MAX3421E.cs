@@ -412,14 +412,6 @@ namespace Antmicro.Renode.Peripherals.SPI
                 return;
             }
 
-            if(hs)
-            {
-                this.Log(LogLevel.Noisy, "Handshake {0}", outnin ? "out" : "in");
-
-                hostTransferDoneInterruptRequest.Value = true;
-                UpdateInterrupts();
-                return;
-            }
             var warnNonexistingEndpoint = () =>
             {
                 this.Log(LogLevel.Error, "Tried to access a non-existing EP #{0}", ep);
