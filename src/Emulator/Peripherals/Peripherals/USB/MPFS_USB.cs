@@ -368,51 +368,63 @@ namespace Antmicro.Renode.Peripherals.USB
                 .WithFlag(6, out var statusPacket, name: "StatusPkt")
                 .WithWriteCallback((_, __) =>
                 {
+                    if(!TryGetDeviceForEndpoint(0, Direction.HostToDevice, out var peripheral))
+                    {
+                        this.Log(LogLevel.Warning, "There is no peripheral configured for endpoint 0 in host to device direction");
+                        return;
+                    }
+                    var ep0 = peripheral.ConnectEndpointSetup(0);
+
                     if(transmitPacketReady.Value)
                     {
-                        transmitPacketReady.Value = false;
-                        if(!TryGetDeviceForEndpoint(0, Direction.HostToDevice, out var peripheral))
+                        Chain chain;
+                        var data = fifoFromHostToDevice[0].DequeueAll();
+                        var doSetup = setupPacket.Value;
+                        setupPacket.Value = false;
+                        if(doSetup)
                         {
-                            this.Log(LogLevel.Warning, "There is no peripheral configured for endpoint 0 in host to device direction");
-                            return;
-                        }
-
-                        if(setupPacket.Value)
-                        {
-                            setupPacket.Value = false;
-                            var data = fifoFromHostToDevice[0].DequeueAll();
                             if(data.Length != 8)
                             {
                                 this.Log(LogLevel.Warning, "Setup packet must be composed of 8 bytes, but there are currently {0} in the buffer. Refusing to send packet and dropping buffered data.", data.Length);
                                 return;
                             }
-
-                            var packet = Packet.Decode<SetupPacket>(data);
-                            var ep0 = peripheral.ConnectEndpointSetup(0);
-                            cancelSet.Add(DoSetupRead(ep0, packet)).Invoke(cancelled =>
-                            {
-                                if(!cancelled)
-                                {
-                                    txInterruptsManager.SetInterrupt(TxInterrupt.Endpoint0);
-                                }
-                            });
+                            chain = ep0.SetupPacketWrite(Packet.Decode<SetupPacket>(data));
                         }
-
-                        if(statusPacket.Value)
+                        else
                         {
-                            statusPacket.Value = false;
-                            // nothing happens here - just setting the interrupt
-                            txInterruptsManager.SetInterrupt(TxInterrupt.Endpoint0);
+                            chain = ep0.WritePacket(data).Select(_ => { });
                         }
+                        cancelSet.Add(chain).Invoke(cancelled =>
+                        {
+                            if(cancelled)
+                            {
+                                return;
+                            }
+                            transmitPacketReady.Value = false;
+                            txInterruptsManager.SetInterrupt(TxInterrupt.Endpoint0);
+                        });
                     }
-
                     if(requestPacket.Value)
                     {
-                        requestPacket.Value = false;
-
-                        // since the communication with the device is instantenous the data should already wait in the buffer
-                        receivedPacketReady.Value = true;
-                        txInterruptsManager.SetInterrupt(TxInterrupt.Endpoint0);
+                        cancelSet.Add(ep0.ReadPacket()).Invoke((response, cancelled) =>
+                        {
+                            if(cancelled)
+                            {
+                                return;
+                            }
+                            var (result, data) = response;
+                            if(result is RequestResult.Ack)
+                            {
+                                fifoFromDeviceToHost[0].EnqueueRange(data);
+                            }
+                            else
+                            {
+                                this.WarningLog("Got unhandled request result {0} on setup", result);
+                            }
+                            requestPacket.Value = false;
+                            receivedPacketReady.Value = true;
+                            txInterruptsManager.SetInterrupt(TxInterrupt.Endpoint0);
+                        });
                     }
                 })
             ;
@@ -444,9 +456,8 @@ namespace Antmicro.Renode.Peripherals.USB
                                 return;
                             }
 
-                            var endpoint = peripheral.ConnectEndpointRead(
-                                (byte)receiveTargetEndpointNumber[endpointId].Value
-                            );
+                            var endpointNumber = (byte)receiveTargetEndpointNumber[endpointId].Value;
+                            var endpoint = peripheral.ConnectEndpointRead(endpointNumber);
                             if(endpoint == null)
                             {
                                 this.Log(LogLevel.Warning, "Trying to read from a non-existing endpoint #{0}", receiveTargetEndpointNumber[endpointId].Value);
@@ -458,9 +469,14 @@ namespace Antmicro.Renode.Peripherals.USB
                                 {
                                     return;
                                 }
-                                if(response.Item2 != null)
+                                var (result, data) = response;
+                                if(result is RequestResult.Ack)
                                 {
-                                    fifoFromDeviceToHost[endpointId].EnqueueRange(response.Item2);
+                                    fifoFromDeviceToHost[endpointId].EnqueueRange(data!);
+                                }
+                                else
+                                {
+                                    this.WarningLog("Got unhandled request result {0} on endpoint #{1}", result, endpointNumber);
                                 }
                                 requestInTransaction[endpointId].Value = false;
                                 localReceivedPacketReady.Value = true;
@@ -521,15 +537,26 @@ namespace Antmicro.Renode.Peripherals.USB
                             if(endpoint == null)
                             {
                                 this.Log(LogLevel.Warning, "Trying to write to a non-existing endpoint #{0}", mappedEndpointId);
+                                txPktRdy.Value = false;
+                                txInterruptsManager.SetInterrupt((TxInterrupt)endpointId);
                             }
                             else
                             {
                                 var data = fifoFromHostToDevice[endpointId].DequeueAll();
-                                cancelSet.Add(endpoint.WritePacket(data)).Invoke((_, __) => { });
+                                cancelSet.Add(endpoint.WritePacket(data)).Invoke((result, cancelled) =>
+                                {
+                                    if(cancelled)
+                                    {
+                                        return;
+                                    }
+                                    if(result is not RequestResult.Ack)
+                                    {
+                                        this.WarningLog("Got unhandled request result {0}", result);
+                                    }
+                                    txPktRdy.Value = false;
+                                    txInterruptsManager.SetInterrupt((TxInterrupt)endpointId);
+                                });
                             }
-
-                            txPktRdy.Value = false;
-                            txInterruptsManager.SetInterrupt((TxInterrupt)endpointId);
                         }
                     })
                 ;
@@ -640,20 +667,6 @@ namespace Antmicro.Renode.Peripherals.USB
 
                 usbInterruptsManager.SetInterrupt(UsbInterrupt.DeviceConnected);
                 return true;
-            }
-        }
-
-        private async Chain DoSetupRead(IUSBPipeSetup ep0, SetupPacket packet)
-        {
-            var maxPacketSize = await ep0.ReadMaxPacketSize();
-            if(maxPacketSize == 0)
-            {
-                return;
-            }
-            var (response, data) = await ep0.SetupRead(packet, maxPacketSize);
-            if(data != null)
-            {
-                fifoFromDeviceToHost[0].EnqueueRange(data);
             }
         }
 
