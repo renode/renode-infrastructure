@@ -175,11 +175,11 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// Fluent API for creating a set of tagged flags - a tag of width equal to 1. For parameters see <see cref="PeripheralRegister.DefineValueField"/>.
         /// </summary>
         /// <returns>This register with a defined tag field set.</returns>
-        public static T WithTaggedFlags<T>(this T register, string name, int position, int count) where T : PeripheralRegister
+        public static T WithTaggedFlags<T>(this T register, string name, int position, int count, bool silent = false) where T : PeripheralRegister
         {
             for(var i = 0; i < count; i++)
             {
-                register.WithTaggedFlag(name == null ? null : $"{name}_{i}", position + i);
+                register.WithTaggedFlag(name == null ? null : $"{name}_{i}", position + i, silent);
             }
             return register;
         }
