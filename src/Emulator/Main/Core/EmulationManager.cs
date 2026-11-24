@@ -156,7 +156,7 @@ namespace Antmicro.Renode.Core
 
                 if(deserializationResult != DeserializationResult.OK)
                 {
-                    throw CreateLoadException(deserializationResult, metadataStringFromFile);
+                    throw CreateLoadException(deserializationResult, metadataStringFromFile, serializer.LastException);
                 }
 
                 (var emulation, var monitorContext) = deserializedData;
@@ -427,11 +427,16 @@ namespace Antmicro.Renode.Core
             machine.EnableProfiler(profilerPath);
         }
 
-        private RecoverableException CreateLoadException(DeserializationResult result, string metadata)
+        private RecoverableException CreateLoadException(DeserializationResult result, string metadata, Exception exception = null)
         {
             var errorMessage = result == DeserializationResult.MetadataCorrupted
                 ? $"The snapshot cannot be loaded as its metadata is corrupted."
                 : $"This snapshot is incompatible or the emulation's state is corrupted. Snapshot version: {metadata}. Your version: {MetadataString}";
+
+            if(exception is not null)
+            {
+                errorMessage += $"\n\nInner exception details:\n{exception}";
+            }
 
             return new RecoverableException(errorMessage);
         }
