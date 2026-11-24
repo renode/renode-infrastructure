@@ -11,6 +11,7 @@ using System.Linq;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Core.Structure.Registers;
+using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.Bus.Wrappers;
@@ -21,10 +22,12 @@ using Range = Antmicro.Renode.Core.Range;
 namespace Antmicro.Renode.Peripherals.PCI
 {
     [AllowedTranslations(AllowedTranslation.ByteToDoubleWord | AllowedTranslation.WordToDoubleWord)]
-    public class MPFS_PCIe : SimpleContainer<IPCIePeripheral>, IDoubleWordPeripheral, IKnownSize, IPCIeRouter, IAbsoluteAddressAware
+    public class MPFS_PCIe : PCIeBasePeripheral, IPCIeBridge, IPeripheralContainer<IPCIePeripheral, PCIAddress>, IDoubleWordPeripheral, IKnownSize, IPCIeRouter, IAbsoluteAddressAware
     {
-        public MPFS_PCIe(IMachine machine) : base(machine)
+        public MPFS_PCIe(IMachine machine, PCIeRootComplex rootComplex) : base(PCIeDeviceType.RootPortOfPCIExpressRootComplex)
         {
+            this.rootComplex = rootComplex;
+            this.machine = machine;
             var registersDictionary = new Dictionary<long, DoubleWordRegister>
             {
                 //this register is not documented. It seems it contains the enabled flag, it may contain the port type, number of lanes, lane rate etc
@@ -242,7 +245,36 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public override void Reset()
         {
+            base.Reset();
             registers.Reset();
+        }
+
+        public IEnumerable<PCIAddress> GetRegistrationPoints(IPCIePeripheral peripheral)
+        {
+            return registeredPCIePeripherals.Keys.ToList();
+        }
+
+        public void Register(IPCIePeripheral peripheral, PCIAddress registrationPoint)
+        {
+            if(!registeredPCIePeripherals.TryAdd(registrationPoint, peripheral))
+            {
+                throw new RegistrationException($"The specified registration point: {registrationPoint} is already in use.");
+            }
+            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+        }
+
+        public void Unregister(IPCIePeripheral peripheral)
+        {
+            var toRemove = registeredPCIePeripherals.Where(x => x.Value.Equals(peripheral)).Select(x => x.Key).ToList();
+            if(toRemove.Count == 0)
+            {
+                throw new RegistrationException($"The specified peripheral: {peripheral} was never registered.");
+            }
+            foreach(var key in toRemove)
+            {
+                registeredPCIePeripherals.Remove(key);
+            }
+            machine.UnregisterAsAChildOf(this, peripheral);
         }
 
         public void SetAbsoluteAddress(ulong address)
@@ -252,11 +284,16 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public long Size => 0x4000;
 
+        public IEnumerable<IRegistered<IPCIePeripheral, PCIAddress>> Children => registeredPCIePeripherals.Select(x => Registered.Create(x.Value, x.Key));
+
+        Dictionary<PCIAddress, IPCIePeripheral> IPCIeBridge.DownstreamPCIePeripherals => registeredPCIePeripherals;
+
         private bool TryDoEcamLookup(long offset, out EcamLookupResult result)
         {
             result = new EcamLookupResult();
             result.EcamAddress = new EcamAddress((uint)offset); // the case is safe as we are interested in lower 28 bits
-            return result.EcamAddress.Device == 0 && TryGetByAddress(result.EcamAddress.Bus, out result.Endpoint); // this works if we have a flat structure only!
+            var deviceAddress = new PCIAddress((byte)result.EcamAddress.Bus, (byte)result.EcamAddress.Device, (byte)result.EcamAddress.Function);
+            return rootComplex.TryGetPeripheral(deviceAddress, out result.Endpoint);
         }
 
         private void CreateAddressTranslationRegisters(Dictionary<long, DoubleWordRegister> registers, int tableNumber, bool isPcieTable)
@@ -308,11 +345,14 @@ namespace Antmicro.Renode.Peripherals.PCI
         }
 
         private ulong currentAccessAbsoluteAddress;
-        private readonly DoubleWordRegisterCollection registers;
+        private new readonly DoubleWordRegisterCollection registers;
 
         private readonly AddressTranslationTable[] pcieAddressTables = new AddressTranslationTable[NumberOfTranslationTables];
         private readonly AddressTranslationTable[] axiAddressTables = new AddressTranslationTable[NumberOfTranslationTables];
         private readonly BarContainer barContainer = new();
+        private readonly PCIeRootComplex rootComplex;
+        private readonly IMachine machine;
+        private readonly Dictionary<PCIAddress, IPCIePeripheral> registeredPCIePeripherals = new();
 
         private const int NumberOfTranslationTables = 6;
 
