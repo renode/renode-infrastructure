@@ -212,6 +212,39 @@ public partial class ARM_EthosU85
         return true;
     }
 
+    protected override bool ValidateConvolutionOperationRegisters(bool weightsIfm2)
+    {
+        if(weightsIfm2)
+        {
+            if(!(
+                CheckConvolution(BitHelper.GetValue(commandRegisters.IfmPrecision, 2, 2) == BitHelper.GetValue(commandRegisters.Ifm2Precision, 2, 2), "IFM2 weights requirement: Different activation precision than IFM") &&
+                CheckConvolution(BitHelper.GetValue(commandRegisters.AccFormat, 4, 2) != 2, "IFM2 weights requirement: Accumulator can't be in IFM2 mode") &&
+                CheckConvolution(BitHelper.GetValue(commandRegisters.WeightFormat, 4, 1) == 0, "IFM2 weights requirement: Weights can't be sparse") &&
+                CheckConvolution(BitHelper.GetValue(commandRegisters.KernelStride, 2, 1) == 0, "IFM2 weights requirement: Weight order should be weight first")
+            ))
+            {
+                return false;
+            }
+
+            if(!CheckConvolution(BitHelper.GetValue(GetPrecision(FeatureMap.Ifm2), 14, 2) != (int)TileStorage.Chained, "Chained IFM2 storage is not supported for OP_CONV"))
+            {
+                return false;
+            }
+        }
+
+        if(!CheckConvolution(BitHelper.GetValue(GetPrecision(FeatureMap.Ifm), 14, 2) != (int)TileStorage.Chained, "Chained IFM storage is not supported for OP_CONV"))
+        {
+            return false;
+        }
+
+        if(!CheckConvolution(BitHelper.GetValue(commandRegisters.AccFormat, 4, 2) == 0, "Accumulator inputs beside reset are not supported for OP_CONV"))
+        {
+            return false;
+        }
+        return true;
+    }
+
+    // U85 TRM 3.6.4 microblock_depth()
     private uint GetMicroblockDepth()
     {
         var microblock = BitHelper.GetValue(commandRegisters.AccFormat,8,3);

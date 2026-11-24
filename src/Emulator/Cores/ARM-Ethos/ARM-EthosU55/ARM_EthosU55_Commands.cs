@@ -278,14 +278,18 @@ public partial class ARM_EthosU55
         };
         var job = Task.Run(() =>
         {
-            FeatureMapTiles output;
+            FeatureMapTiles? output;
             var result = command.Opcode switch
             {
                 CommandOpcode.OpPool => ExecutePool(command.Parameter, out output),
                 CommandOpcode.OpElementwise => ExecuteElementwise(command.Parameter, out output),
                 _ => ExecuteConv(isDepthwise, out output),
             };
-            return (result, output);
+            if(result == false)
+            {
+                return null;
+            }
+            return output;
         });
 
         var scheduledStreamId = commandStreamId;
@@ -300,8 +304,8 @@ public partial class ARM_EthosU55
             bool operationSucceeded;
             try
             {
-                var (result, output) = job.GetAwaiter().GetResult();
-                operationSucceeded = result && WriteFeatureMap(output);
+                var output = job.GetAwaiter().GetResult();
+                operationSucceeded = output != null && WriteFeatureMap(output);
             }
             catch(Exception e)
             {

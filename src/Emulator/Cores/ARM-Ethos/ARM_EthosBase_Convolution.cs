@@ -6,17 +6,24 @@
 //
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Utilities;
+
+#nullable enable
 
 namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
 public partial class ARM_EthosBase
 {
-    private bool ExecuteConv(bool isDepthwise, out FeatureMapTiles output)
+    protected bool ExecuteConv(bool isDepthwise, [NotNullWhen(true)] out FeatureMapTiles? output, bool weightsIfm2 = false)
     {
-        output = default;
+        output = null;
+        if(isDepthwise == true && weightsIfm2 == true)
+        {
+            throw new ArgumentException("Depthwise convolution can't use IFM2 weights");
+        }
 
         var kernelHeight = CommonRegisters.KernelHeightM1 + 1;
         var kernelWidth = CommonRegisters.KernelWidthM1 + 1;
@@ -59,21 +66,33 @@ public partial class ARM_EthosBase
             return false;
         }
 
-        if(!HasValidLayout(FeatureMap.Ifm) ||
-           !HasValidLayout(FeatureMap.Ofm)
-        )
+        if(!(
+            // U55 only allows for kernel height to be above 64, but we take U85 constraint that allows either of the dimensions (but not both) to be above 64
+            CheckConvolution(kernelHeight <= 64 || kernelWidth <= 64, "Both kernel height and width higher than 64") &&
+            CheckConvolution(kernelHeight * kernelWidth <= 64 * 64, "Dilated kernel surface higher than 64*64") &&
+            CheckConvolution(inputHeight >= 1, "Input height lower than 1") &&
+            CheckConvolution(inputWidth >= 1, "Input width lower than 1")
+        ))
         {
-            this.ErrorLog("Invalid feature map layout");
             return false;
         }
 
-        if(!(
-            // U55 only allows for kernel height to be above 64, but we take U85 constraint that allows either of the dimensions (but not both) to be above 64
-            ValidateParameter(kernelHeight <= 64 || kernelWidth <= 64, "Both kernel height and width higher than 64") &&
-            ValidateParameter(kernelHeight * kernelWidth <= 64 * 64, "Dilated kernel surface higher than 64*64") &&
-            ValidateParameter(inputHeight >= 1, "Input height lower than 1") &&
-            ValidateParameter(inputWidth >= 1, "Input width lower than 1")
-        ))
+        if(weightsIfm2)
+        {
+            if(!(
+
+                CheckConvolution(kernelWidth == 1 && kernelHeight == 1, "IFM2 weights requirement: kernel size must to be equal 1") &&
+                CheckConvolution(outputHeight == 1, "IFM2 weights requirement: Output height needs to be equal 1") &&
+                CheckConvolution(padX == 0 && padY == 0, "IFM2 weights requirement: Padding needs to be equal 0") &&
+                CheckConvolution(kernelXDilation == 1 && kernelYDilation == 1, "IFM2 weights requirement: Kernel dilation must be equal 1") &&
+                CheckConvolution(kernelStrideX == 1 && kernelStrideY == 1, "IFM2 weights requirement: Kernel stride must be equal 1")
+            ))
+            {
+                return false;
+            }
+        }
+
+        if(!ValidateConvolutionOperationRegisters(weightsIfm2))
         {
             return false;
         }
@@ -96,17 +115,28 @@ public partial class ARM_EthosBase
         var upscaleFactor = upscale == IfmUpscaleMode.None ? 1 : 2;
 
         if(!TryReadFeatureMap(FeatureMap.Ifm, inputWidth / upscaleFactor, inputHeight / upscaleFactor, inputDepth, out var input) ||
-           !TryReadFeatureMap(FeatureMap.Ofm, outputWidth, outputHeight, outputDepth, out var outputBuffer))
+           !TryReadFeatureMap(FeatureMap.Ofm, outputWidth, outputHeight, outputDepth, out output))
         {
             return false;
         }
 
-        if(!ValidateOperationRegisters(elementwise: false) || !TryGetAccumulatorBits(out var accumulatorBits))
+        FeatureMapTiles? input2 = null;
+        if(weightsIfm2)
         {
-            return false;
+            if(!TryReadFeatureMap(FeatureMap.Ifm2, 0, inputDepth, outputDepth, out input2))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            if(!TryUpdateWeights(isDepthwise))
+            {
+                return false;
+            }
         }
 
-        if(!TryUpdateWeights(isDepthwise))
+        if(!TryGetAccumulatorBits(out var accumulatorBits))
         {
             return false;
         }
@@ -133,8 +163,8 @@ public partial class ARM_EthosBase
         var weightsPerOutputChannel = kernelRows * weightsPerRow;
 
         // OPTIMIZATION: Decode reused inputs once for non-upscaled convolution.
-        long[] inputValues = null;
-        if(upscale == IfmUpscaleMode.None)
+        long[]? inputValues = null;
+        if(upscale == IfmUpscaleMode.None && !weightsIfm2)
         {
             var inputChannelsPerKernelPosition = isDepthwise ? 1 : inputDepth;
             var outputElements = (double)outputHeight * outputWidth * outputDepth;
@@ -142,9 +172,14 @@ public partial class ARM_EthosBase
             inputValues = DecodeInputForReuseIfBeneficial(input, estimatedReads);
         }
 
+        Span<int> channelWeights = default;
+
         for(var oC = 0; oC < outputDepth; oC++)
         {
-            var channelWeights = weights.AsSpan(oC * weightsPerOutputChannel, weightsPerOutputChannel);
+            if(!weightsIfm2)
+            {
+                channelWeights = weights.AsSpan(oC * weightsPerOutputChannel, weightsPerOutputChannel);
+            }
             for(var oY = 0; oY < outputHeight; oY++)
             {
                 for(var oX = 0; oX < outputWidth; oX++)
@@ -163,45 +198,57 @@ public partial class ARM_EthosBase
                             }
                             var inputBase = inputValues != null ? (iY * inputWidth + iX) * inputDepth : 0;
                             var weightOffset = kY * weightsPerRow + kX * weightInputDepth;
-                            // U85 TODO: Implement support for IFM2 as input
+
                             if(isDepthwise)
                             {
-                                var inputValueV = inputValues != null ? inputValues[inputBase + oC] : GetUpscaledFeatureMapValue(input, iY, iX, oC, upscale);
+                                var inputValueV = inputValues != null ? inputValues[inputBase + oC] : GetUpscaledIfmValue(input, iY, iX, oC, upscale);
                                 var inputValueW = channelWeights[weightOffset];
                                 accumulator = unchecked(accumulator + inputValueV * inputValueW);
                             }
                             else
                             {
-                                // OPTIMIZATION: Use equal-length spans for linear channel access.
-                                var weightBlock = channelWeights.Slice(weightOffset, inputDepth);
-                                if(inputValues != null)
+                                if(input2 != null)
                                 {
-                                    var inputBlock = inputValues.AsSpan(inputBase, inputDepth);
-
-                                    // OPTIMIZATION: 4 independent sums reduce loop overhead and the dependency chain.
-                                    long sum0 = 0, sum1 = 0, sum2 = 0, sum3 = 0;
-                                    var iC = 0;
-                                    for(; iC <= inputBlock.Length - 4; iC += 4)
+                                    for(var iC = 0; iC < inputDepth; iC++)
                                     {
-                                        sum0 = unchecked(sum0 + inputBlock[iC] * weightBlock[iC]);
-                                        sum1 = unchecked(sum1 + inputBlock[iC + 1] * weightBlock[iC + 1]);
-                                        sum2 = unchecked(sum2 + inputBlock[iC + 2] * weightBlock[iC + 2]);
-                                        sum3 = unchecked(sum3 + inputBlock[iC + 3] * weightBlock[iC + 3]);
-                                    }
-                                    accumulator = unchecked(accumulator + sum0 + sum1 + sum2 + sum3);
-
-                                    // Accumulate remaining values.
-                                    for(; iC < inputBlock.Length; iC++)
-                                    {
-                                        accumulator = unchecked(accumulator + inputBlock[iC] * weightBlock[iC]);
+                                        var inputValue = GetUpscaledIfmValue(input, iY, iX, iC, upscale);
+                                        var inputValue2 = GetFeatureMapValue(input2, 0, iC, oC);
+                                        accumulator = unchecked(accumulator + inputValue * inputValue2);
                                     }
                                 }
                                 else
                                 {
-                                    for(var iC = 0; iC < weightBlock.Length; iC++)
+                                    // OPTIMIZATION: Use equal-length spans for linear channel access.
+                                    var weightBlock = channelWeights.Slice(weightOffset, inputDepth);
+                                    if(inputValues != null)
                                     {
-                                        var inputValue = GetUpscaledFeatureMapValue(input, iY, iX, iC, upscale);
-                                        accumulator = unchecked(accumulator + inputValue * weightBlock[iC]);
+                                        var inputBlock = inputValues.AsSpan(inputBase, inputDepth);
+
+                                        // OPTIMIZATION: 4 independent sums reduce loop overhead and the dependency chain.
+                                        long sum0 = 0, sum1 = 0, sum2 = 0, sum3 = 0;
+                                        var iC = 0;
+                                        for(; iC <= inputBlock.Length - 4; iC += 4)
+                                        {
+                                            sum0 = unchecked(sum0 + inputBlock[iC] * weightBlock[iC]);
+                                            sum1 = unchecked(sum1 + inputBlock[iC + 1] * weightBlock[iC + 1]);
+                                            sum2 = unchecked(sum2 + inputBlock[iC + 2] * weightBlock[iC + 2]);
+                                            sum3 = unchecked(sum3 + inputBlock[iC + 3] * weightBlock[iC + 3]);
+                                        }
+                                        accumulator = unchecked(accumulator + sum0 + sum1 + sum2 + sum3);
+
+                                        // Accumulate remaining values.
+                                        for(; iC < inputBlock.Length; iC++)
+                                        {
+                                            accumulator = unchecked(accumulator + inputBlock[iC] * weightBlock[iC]);
+                                        }
+                                    }
+                                    else
+                                    {
+                                        for(var iC = 0; iC < weightBlock.Length; iC++)
+                                        {
+                                            var inputValue = GetUpscaledIfmValue(input, iY, iX, iC, upscale);
+                                            accumulator = unchecked(accumulator + inputValue * weightBlock[iC]);
+                                        }
                                     }
                                 }
                             }
@@ -213,7 +260,7 @@ public partial class ARM_EthosBase
                     // Wrap before bias and scaling, which need the signed result.
                     accumulator = Accumulate(0, accumulator, accumulatorBits);
 
-                    if(!WriteAccumulator(outputBuffer, oY, oX, oC, accumulator, RescaleMode.Normal, activation))
+                    if(!WriteAccumulator(output, oY, oX, oC, accumulator, RescaleMode.Normal, activation))
                     {
                         return false;
                     }
@@ -221,16 +268,20 @@ public partial class ARM_EthosBase
             }
         }
 
-        output = outputBuffer;
         return true;
     }
 
-    private bool ValidateParameter(bool result, string errorMessage)
+    protected bool CheckConvolution(bool result, string errorMessage)
     {
         if(!result)
         {
             this.ErrorLog("Parameters set for CONV operation are invalid: {0}", errorMessage);
         }
         return result;
+    }
+
+    protected virtual bool ValidateConvolutionOperationRegisters(bool weightsIfm2)
+    {
+        return true;
     }
 }

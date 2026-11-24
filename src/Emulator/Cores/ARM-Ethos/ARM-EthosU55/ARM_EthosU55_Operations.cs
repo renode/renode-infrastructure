@@ -210,6 +210,13 @@ public partial class ARM_EthosU55
     {
         tiles = null;
         var (strideX, strideY, strideC) = GetTensorStrides(map);
+
+        if(!HasValidLayout(map))
+        {
+            this.ErrorLog("{0}: uses reserved layout", map);
+            return false;
+        }
+
         var alignment = IsNHCWB16Layout(map) ? 16 : GetElementByteLength(map);
         if((strideY % alignment) != 0 || ((IsNHCWB16Layout(map) ? strideC : strideX) % alignment) != 0)
         {
@@ -373,6 +380,11 @@ public partial class ARM_EthosU55
             }
         }
         return values;
+    }
+
+    protected override bool ValidateConvolutionOperationRegisters(bool weightsIfm2)
+    {
+        return ValidateOperationRegisters(elementwise: false);
     }
 
     // Adapted from:
@@ -565,12 +577,9 @@ public partial class ARM_EthosU55
             }
         }
 
-        if(!HasValidLayout(FeatureMap.Ifm)
-            || !HasValidLayout(FeatureMap.Ofm)
-            || (!isUnary && !HasValidLayout(FeatureMap.Ifm2))
-            || !DecodeRoundingMode(commandRegisters.OfmPrecision).HasValue)
+        if(!DecodeRoundingMode(commandRegisters.OfmPrecision).HasValue)
         {
-            this.ErrorLog("Reserved elementwise layout or rounding mode");
+            this.ErrorLog("Reserved elementwise rounding mode");
             return false;
         }
 
