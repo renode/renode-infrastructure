@@ -87,6 +87,10 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public uint ProgrammingInterface { get; set; }
 
+        public ushort SubsystemId { get; set; }
+
+        public ushort SubsystemVendorId { get; set; }
+
         public HeaderType HeaderType { get; }
 
         public const byte PCIeCapabilitiesOffset = 0x70;
@@ -159,6 +163,15 @@ namespace Antmicro.Renode.Peripherals.PCI
                     .WithValueField(0, 8, FieldMode.Read, valueProviderCallback: _ => capabilities.FirstOrDefault().Key)
                     .WithReservedBits(8, 24)
                 },
+                // This field has the same layout in both modes, but a different offset
+                {(HeaderType == HeaderType.Endpoint ? (long)RegistersEndpoint.ExpansionROMBaseAddress : (long)RegistersBridge.ExpansionROMBaseAddress), new DoubleWordRegister(this)
+                    // Expansion ROM is not supported
+                    .WithTaggedFlag("Expansion ROM Enabled", 0, silent: true)
+                    .WithTag("Expansion ROM Validation Status", 1, 3, silent: true)
+                    .WithTag("Expansion ROM Validation Details", 4, 4, silent: true)
+                    .WithReservedBits(8, 3)
+                    .WithTag("Expansion ROM Base Address", 11, 21, silent: true)
+                },
             };
 
             if(headerType == HeaderType.Bridge)
@@ -182,6 +195,29 @@ namespace Antmicro.Renode.Peripherals.PCI
 
                 registerMap.Add((long)RegistersBridge.PrefetchableMemoryLimitUpper, new DoubleWordRegister(this)
                     .WithValueField(0, 32, name: "Prefetchable Memory Limit Upper 32 bits")
+                );
+
+                registerMap.Add((long)RegistersBridge.IOBaseLimitUpper, new DoubleWordRegister(this)
+                    // I/O Space is currently unsupported in Renode. Any writes will be discarded
+                    .WithTag("I/O Base Upper 16 Bits", 0, 16, silent: true)
+                    .WithTag("I/O Base Limit 16 Bits", 16, 16, silent: true)
+                );
+            }
+            else if(HeaderType == HeaderType.Endpoint)
+            {
+                registerMap.Add((long)RegistersEndpoint.CardbusCISPointer, new DoubleWordRegister(this)
+                    // in PCI Express, hardwired to 0
+                    .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ => 0, name: "Cardbus CIS Pointer")
+                );
+
+                registerMap.Add((long)RegistersEndpoint.SubsystemIdAndSubsystemVendorId, new DoubleWordRegister(this)
+                    .WithValueField(0, 16, FieldMode.Read, valueProviderCallback: _ => SubsystemVendorId, name: "Subsystem Vendor ID")
+                    .WithValueField(16, 16, FieldMode.Read, valueProviderCallback: _ => SubsystemId, name: "Subsystem ID")
+                );
+
+                registerMap.Add((long)RegistersEndpoint.ReservedSpace, new DoubleWordRegister(this)
+                    // reserved, hardwired to 0
+                    .WithReservedBits(0, 32)
                 );
             }
 
@@ -287,6 +323,8 @@ namespace Antmicro.Renode.Peripherals.PCI
             Capabilities = 0x34,
         }
 
+        // Common registers, not defined in the specialized enums
+        // might be defined in RegistersCommon
         protected enum RegistersBridge
         {
             SecondaryStatus = 0x1C,
@@ -295,6 +333,8 @@ namespace Antmicro.Renode.Peripherals.PCI
             PrefetchableMemoryBaseUpper = 0x28,
             PrefetchableMemoryLimitUpper = 0x2C,
             IOBaseLimitUpper = 0x30,
+            // Capabilities = 0x34 (common for both EP and Bridge)
+            ExpansionROMBaseAddress = 0x38,
         }
 
         protected enum RegistersEndpoint
@@ -304,6 +344,11 @@ namespace Antmicro.Renode.Peripherals.PCI
             BaseAddressRegister3 = 0x1C,
             BaseAddressRegister4 = 0x20,
             BaseAddressRegister5 = 0x24,
+            CardbusCISPointer = 0x28,
+            SubsystemIdAndSubsystemVendorId = 0x2C,
+            ExpansionROMBaseAddress = 0x30,
+            // Capabilities = 0x34 (common for both EP and Bridge)
+            ReservedSpace = 0x38,
         }
     }
 }

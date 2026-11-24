@@ -30,21 +30,57 @@ namespace Antmicro.Renode.Peripherals.PCI.Capabilities
             );
 
             Registers.Add((long)PCIeCapabilityRegisters.LinkStatusAndControl, new DoubleWordRegister(parent)
-                // the rest not implemented for now
+                .WithTag("Active State Power Management Control", 0, 2)
+                .WithTaggedFlag("PTM Propagation Delay Adaptation Interpretation B", 2)
+                .WithTaggedFlag("Read Completion Boundary", 3)
+                .WithFlag(4, out linkDisabled, name: "Link Disable")
+                .WithTaggedFlag("Retrain Link", 5)
+                .WithTaggedFlag("Common Clock Configuration", 6)
+                .WithTaggedFlag("Extended Synch", 7)
+                .WithTaggedFlag("Enable Clock Power Management", 8)
+                .WithTaggedFlag("Hardware Autonomous Width Disable", 9)
+                .WithTaggedFlag("Link Bandwidth Management Interrupt Enable", 10)
+                .WithTaggedFlag("Link Autonomous Bandwidth Interrupt Enable", 11)
+                .WithTaggedFlag("SRIS Clocking", 12)
+                .WithTaggedFlag("Flit Mode Disable", 13)
+                .WithTag("DRS Signaling Control", 14, 2)
                 .WithValueField(16, 4, FieldMode.Read, valueProviderCallback: _ => currentLinkSpeed, name: "Current Link Speed")
                 .WithValueField(20, 6, FieldMode.Read, valueProviderCallback: _ => negotiatedLinkWidth, name: "Negotiated Link Width")
+                // Undefined value, any write is enabled
+                .WithIgnoredBits(26, 1)
+                .WithTaggedFlag("Link Training", 27)
+                .WithTaggedFlag("Slot Clock Configuration", 28)
+                .WithTaggedFlag("Data Link Layer Link Active", 29)
+                .WithTaggedFlag("Link Bandwidth Management Status", 30)
+                .WithTaggedFlag("Link Autonomous Bandwidth Status", 31)
             );
 
             Registers.Add((long)PCIeCapabilityRegisters.LinkCapabilities2, new DoubleWordRegister(parent)
                 .WithReservedBits(0, 1)
                 .WithValueField(1, 7, FieldMode.Read, valueProviderCallback: _ => supportedLinkSpeeds, name: "Supported Link Speeds")
-            // the rest not implemented for now
+                .WithTaggedFlag("Crosslink Supported", 8)
+                .WithTag("Lower SKP OS Generation Supported Speeds Vector", 9, 7)
+                .WithTag("Lower SKP OS Reception Supported Speeds Vector", 16, 7)
+                .WithTaggedFlag("Retimer Presence Detect Supported", 23)
+                .WithTaggedFlag("Two Retimers Presence Detect Supported", 24)
+                .WithReservedBits(25, 6)
+                .WithTaggedFlag("DRS Supported", 31)
             );
 
             Registers.Add((long)PCIeCapabilityRegisters.LinkCapabilities, new DoubleWordRegister(parent)
                 .WithValueField(0, 4, FieldMode.Read, valueProviderCallback: _ => maxLinkSpeed, name: "Max Link Speed")
                 .WithValueField(4, 6, FieldMode.Read, valueProviderCallback: _ => maxLinkWidth, name: "Max Link Width")
-            // the rest not implemented for now
+                // No support for Power State management in Renode
+                .WithValueField(10, 2, FieldMode.Read, valueProviderCallback: _ => 0x0, name: "Active State Power Management Support ")
+                .WithTag("L0s Exit Latency", 12, 3)
+                .WithTag("L1 Exit Latency", 15, 3)
+                .WithTaggedFlag("Clock Power Management", 18)
+                .WithTaggedFlag("Surprise Down Error Reporting Capable", 19)
+                .WithTaggedFlag("Data Link Layer Link Active Reporting Capable", 20)
+                .WithTaggedFlag("Link Bandwidth Notification Capability", 21)
+                .WithTaggedFlag("ASPM Optionality Compliance", 22)
+                .WithReservedBits(23, 1)
+                .WithTag("Port Number", 24, 8)
             );
         }
 
@@ -93,11 +129,13 @@ namespace Antmicro.Renode.Peripherals.PCI.Capabilities
             }
             if((ulong)width > maxLinkWidth)
             {
-                parent.ErrorLog("Width: {0} is greater than the maximum: {1} supported in this device", width, maxLinkSpeed);
+                parent.ErrorLog("Width: {0} is greater than the maximum: {1} supported in this device", width, maxLinkWidth);
                 return;
             }
             negotiatedLinkWidth = (ulong)width;
         }
+
+        public bool IsLinkDisabled => linkDisabled.Value;
 
         private bool EnsureSpeedIsValid(PCIeLinkSpeeds speed, out ulong currentSpeed)
         {
@@ -147,6 +185,8 @@ namespace Antmicro.Renode.Peripherals.PCI.Capabilities
         private ulong maxLinkSpeed;
         private ulong negotiatedLinkWidth;
         private ulong supportedLinkSpeeds;
+
+        private readonly IFlagRegisterField linkDisabled;
 
         private const uint PCIeCapabilitySize = 0x3C;
         private const byte PCIeCapabilityId = 0x10;
