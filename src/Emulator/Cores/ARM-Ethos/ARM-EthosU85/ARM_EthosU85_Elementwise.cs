@@ -79,6 +79,15 @@ public partial class ARM_EthosU85
             return false;
         }
 
+        // Mocked feature maps
+        // TODO: Update buffer and title handling for U85
+        var input = new FeatureMapTiles();
+        input.Map = FeatureMap.Ifm;
+        var input2 = new FeatureMapTiles();
+        input2.Map = FeatureMap.Ifm2;
+        var output = new FeatureMapTiles();
+        output.Map = FeatureMap.Ofm;
+
         var (outputWidth, outputHeight, outputDepth) = GetOfmStripeDimensions();
         var (ifmSigned, ifmByteLength) = DecodeActivationType(commandRegisters.IfmPrecision, isOfm: false);
         if((!ifmScalar && !ValidateZeroPoint(FeatureMap.Ifm, ifmByteLength, ifmSigned))
@@ -111,12 +120,12 @@ public partial class ARM_EthosU85
             {
                 for(var oD = 0; oD < outputDepth; oD++)
                 {
-                    if(!TryGetElementwiseOperand(FeatureMap.Ifm, ifmBroadcast, oY, oX, oD, scalar, out var operandA))
+                    if(!TryGetElementwiseOperand(input, ifmBroadcast, oY, oX, oD, scalar, out var operandA))
                     {
                         return false;
                     }
                     var operandBValue = 0L;
-                    if(!isUnary && !TryGetElementwiseOperand(FeatureMap.Ifm2, ifm2Broadcast, oY, oX, oD, scalar, out operandBValue))
+                    if(!isUnary && !TryGetElementwiseOperand(input2, ifm2Broadcast, oY, oX, oD, scalar, out operandBValue))
                     {
                         return false;
                     }
@@ -244,7 +253,7 @@ public partial class ARM_EthosU85
                         return false;
                     }
                     outputValue = ActivationStage(outputValue, activation);
-                    if(!WriteOfmValue(oY, oX, oD, outputValue))
+                    if(!WriteFeatureMapValue(output, oY, oX, oD, outputValue))
                     {
                         return false;
                     }
@@ -255,7 +264,7 @@ public partial class ARM_EthosU85
         return true;
     }
 
-    private bool TryGetElementwiseOperand(FeatureMap map, int broadcast, long row, long column, long channel, int scalar, out long value)
+    private bool TryGetElementwiseOperand(FeatureMapTiles tiles, int broadcast, long row, long column, long channel, int scalar, out long value)
     {
         if(broadcast == (int)BroadcastMode.Scalar)
         {
@@ -264,7 +273,8 @@ public partial class ARM_EthosU85
             value = scalar;
             return true;
         }
-        return TryGetFeatureMapValue(map, BroadcastIndex(broadcast, row, 0x1), BroadcastIndex(broadcast, column, 0x2), BroadcastIndex(broadcast, channel, 0x4), out value);
+        value = GetFeatureMapValue(tiles, BroadcastIndex(broadcast, row, 0x1), BroadcastIndex(broadcast, column, 0x2), BroadcastIndex(broadcast, channel, 0x4));
+        return true;
     }
 
     private bool TryDecodeElementwiseMode(ushort parameter, out ElementwiseMode mode)

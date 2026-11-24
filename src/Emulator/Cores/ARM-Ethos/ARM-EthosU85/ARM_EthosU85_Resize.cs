@@ -93,6 +93,12 @@ public partial class ARM_EthosU85
             }
         }
 
+        // Mocked Feature Maps
+        var input = new FeatureMapTiles();
+        input.Map = FeatureMap.Ifm;
+        var output = new FeatureMapTiles();
+        output.Map = FeatureMap.Ofm;
+
         this.DebugLog(
             "Resize {0}: output={1}x{2}x{3}, input={4}x{5}, scale={6}/{7}, offset={8}/{9}, step={10}+{11}/{12}+{13}, IFM precision=0x{14:X4}, OFM precision=0x{15:X4}",
             resizeMode, outputWidth, outputHeight, outputDepth, ifmWidthM1 + 1, ifmHeightM1 + 1,
@@ -129,31 +135,24 @@ public partial class ARM_EthosU85
 
                 for(var oc = 0; oc < outputDepth; oc++)
                 {
-                    if(!TryGetFeatureMapValue(FeatureMap.Ifm, iy0, ix0, oc, out var v0))
-                    {
-                        return false;
-                    }
+                    var v0 = GetFeatureMapValue(input, iy0, ix0, oc);
 
                     long acc;
                     switch(resizeMode)
                     {
                     case ResizeMode.Bilinear:
-                        if(!TryGetFeatureMapValue(FeatureMap.Ifm, iy0, ix1, oc, out var v1)
-                            || !TryGetFeatureMapValue(FeatureMap.Ifm, iy1, ix0, oc, out var v2)
-                            || !TryGetFeatureMapValue(FeatureMap.Ifm, iy1, ix1, oc, out var v3))
-                        {
-                            return false;
-                        }
+                        var v1 = GetFeatureMapValue(input, iy0, ix1, oc);
+                        var v2 = GetFeatureMapValue(input, iy1, ix0, oc);
+                        var v3 = GetFeatureMapValue(input, iy1, ix1, oc);
+
                         acc = (scaleY - yMod) * ((scaleX - xMod) * v0 + xMod * v1)
                             + yMod * ((scaleX - xMod) * v2 + xMod * v3);
                         break;
                     case ResizeMode.Nearest:
                         var ix = 2 * xMod < scaleX ? ix0 : ix1;
                         var iy = 2 * yMod < scaleY ? iy0 : iy1;
-                        if(!TryGetFeatureMapValue(FeatureMap.Ifm, iy, ix, oc, out acc))
-                        {
-                            return false;
-                        }
+                        acc = GetFeatureMapValue(input, iy, ix, oc);
+
                         break;
                     case ResizeMode.Replicate:
                         acc = v0;
@@ -173,7 +172,7 @@ public partial class ARM_EthosU85
                         outputValue = ActivationStage(outputValue, activation!);
                     }
 
-                    if(!WriteOfmValue(oy, ox, oc, outputValue))
+                    if(!WriteFeatureMapValue(output, oy, ox, oc, outputValue))
                     {
                         return false;
                     }
