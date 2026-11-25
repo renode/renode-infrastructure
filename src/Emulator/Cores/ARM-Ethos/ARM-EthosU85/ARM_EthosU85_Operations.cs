@@ -29,6 +29,75 @@ public partial class ARM_EthosU85
         return true;
     }
 
+    // U85 TRM 3.6.7 activation()
+    protected override bool TryPrepareActivation(out FusedActivation activation)
+    {
+        activation = default;
+        var register = commandRegisters.Activation;
+        var function = (register >> 0) & 0x1F;
+        var clipRange = ((register >> 12) & 1) == 0 ? ActivationClipRange.B16 : ActivationClipRange.None;
+        if((register & ~((0x1F << 0) | (0x7 << 5) | (1 << 12))) != 0)
+        {
+            this.ErrorLog("Invalid activation encoding: 0x{0:X}", register);
+            return false;
+        }
+
+        var kind = function switch
+        {
+            0 => ActivationKind.None,
+            10 => ActivationKind.Tanh,
+            11 => ActivationKind.Sigmoid,
+            1 => ActivationKind.LutU8U8,
+            4 => ActivationKind.LutS8S8,
+            5 => ActivationKind.LutS8S16,
+            7 => ActivationKind.LutS8S32,
+            8 => ActivationKind.LutS16S16,
+            9 => ActivationKind.LutS16S32,
+            _ => ActivationKind.Reserved,
+        };
+        if(kind == ActivationKind.Reserved)
+        {
+            this.ErrorLog("Reserved activation function: {0}", function);
+            return false;
+        }
+        if(kind != ActivationKind.None)
+        {
+            // Unlike U55, U85 also implements tanh and sigmoid through a
+            // programmable LUT. DMA loading of that table is not implemented.
+            this.ErrorLog("Lookup table activations are not implemented for U85 elementwise operations");
+            return false;
+        }
+
+        var outputSigned = IsSigned(FeatureMap.Ofm);
+        activation = new FusedActivation
+        {
+            ClipRange = clipRange,
+            OutputZeroPoint = GetZeroPoint(FeatureMap.Ofm, outputSigned),
+            ClipMinimum = outputSigned ? (short)commandRegisters.ActivationMin : commandRegisters.ActivationMin,
+            ClipMaximum = outputSigned ? (short)commandRegisters.ActivationMax : commandRegisters.ActivationMax,
+            OutputSigned = outputSigned,
+        };
+        if(clipRange == ActivationClipRange.B16 && activation.ClipMinimum > activation.ClipMaximum)
+        {
+            this.ErrorLog("Activation minimum exceeds maximum");
+            return false;
+        }
+        return true;
+    }
+
+    protected override long ActivationStage(long value, FusedActivation activation)
+    {
+        // The activation input is int32, including after a wider rescale.
+        value = unchecked((int)(value + activation.OutputZeroPoint));
+
+        if(activation.ClipRange == ActivationClipRange.B16)
+        {
+            value = Math.Clamp(value, activation.ClipMinimum, activation.ClipMaximum);
+        }
+
+        return value;
+    }
+
     private uint GetMicroblockDepth()
     {
         var microblock = BitHelper.GetValue(commandRegisters.AccFormat,8,3);
@@ -162,75 +231,6 @@ public partial class ARM_EthosU85
             this.ErrorLog("Scaling product exceeds the signed 64-bit range");
             return false;
         }
-    }
-
-    // U85 TRM 3.6.7 activation()
-    private bool TryPrepareActivation(out FusedActivation activation)
-    {
-        activation = default;
-        var register = commandRegisters.Activation;
-        var function = (register >> 0) & 0x1F;
-        var clipRange = ((register >> 12) & 1) == 0 ? ActivationClipRange.B16 : ActivationClipRange.None;
-        if((register & ~((0x1F << 0) | (0x7 << 5) | (1 << 12))) != 0)
-        {
-            this.ErrorLog("Invalid activation encoding: 0x{0:X}", register);
-            return false;
-        }
-
-        var kind = function switch
-        {
-            0 => ActivationKind.None,
-            10 => ActivationKind.Tanh,
-            11 => ActivationKind.Sigmoid,
-            1 => ActivationKind.LutU8U8,
-            4 => ActivationKind.LutS8S8,
-            5 => ActivationKind.LutS8S16,
-            7 => ActivationKind.LutS8S32,
-            8 => ActivationKind.LutS16S16,
-            9 => ActivationKind.LutS16S32,
-            _ => ActivationKind.Reserved,
-        };
-        if(kind == ActivationKind.Reserved)
-        {
-            this.ErrorLog("Reserved activation function: {0}", function);
-            return false;
-        }
-        if(kind != ActivationKind.None)
-        {
-            // Unlike U55, U85 also implements tanh and sigmoid through a
-            // programmable LUT. DMA loading of that table is not implemented.
-            this.ErrorLog("Lookup table activations are not implemented for U85 elementwise operations");
-            return false;
-        }
-
-        var outputSigned = IsSigned(FeatureMap.Ofm);
-        activation = new FusedActivation
-        {
-            ClipRange = clipRange,
-            OutputZeroPoint = GetZeroPoint(FeatureMap.Ofm, outputSigned),
-            ClipMinimum = outputSigned ? (short)commandRegisters.ActivationMin : commandRegisters.ActivationMin,
-            ClipMaximum = outputSigned ? (short)commandRegisters.ActivationMax : commandRegisters.ActivationMax,
-            OutputSigned = outputSigned,
-        };
-        if(clipRange == ActivationClipRange.B16 && activation.ClipMinimum > activation.ClipMaximum)
-        {
-            this.ErrorLog("Activation minimum exceeds maximum");
-            return false;
-        }
-        return true;
-    }
-
-    private long ActivationStage(long value, FusedActivation activation)
-    {
-        // The activation input is int32, including after a wider rescale.
-        value = unchecked((int)(value + activation.OutputZeroPoint));
-
-        if(activation.ClipRange == ActivationClipRange.B16)
-        {
-            value = Math.Clamp(value, activation.ClipMinimum, activation.ClipMaximum);
-        }
-
-        return value;
     }
 
     private bool TryGetFeatureMapValue(FeatureMap map, long row, long column, long channel, out long value)

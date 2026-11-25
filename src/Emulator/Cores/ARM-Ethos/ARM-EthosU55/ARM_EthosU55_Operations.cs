@@ -35,6 +35,160 @@ public partial class ARM_EthosU55
         }
     }
 
+    // Decode and validate the NPU_SET_ACTIVATION register (TRM 4.4, 0x125) for the
+    // output unit and resolve the lookup table location for LUT activations.
+    protected override bool TryPrepareActivation(out FusedActivation activation)
+    {
+        activation = default;
+        var register = commandRegisters.Activation;
+        var kind = register & 0xF;
+        var clipRange = (register >> 12) & 0xF;
+
+        if((register & 0xFE0) != 0)
+        {
+            this.ErrorLog("Invalid activation encoding: 0x{0:X}", register);
+            return false;
+        }
+
+        var function = ActivationKind.None;
+        var lutIndex = 0;
+        if((register & 0x10) != 0)
+        {
+            // 0x10+n selects a lookup table at address n*256 bytes in the last 2KB page
+            // of the shared buffer (n is stored in bits [3:0]).
+            if(kind > 7)
+            {
+                this.ErrorLog("Invalid lookup table index: {0}", kind);
+                return false;
+            }
+            function = ActivationKind.Lut;
+            lutIndex = kind;
+        }
+        else
+        {
+            function = kind switch
+            {
+                0 => ActivationKind.None,
+                3 => ActivationKind.Tanh,
+                4 => ActivationKind.Sigmoid,
+                _ => ActivationKind.Reserved,
+            };
+            if(function == ActivationKind.Reserved)
+            {
+                this.ErrorLog("Unsupported activation function: {0}", kind);
+                return false;
+            }
+        }
+
+        var outputByteLength = GetElementByteLength(FeatureMap.Ofm);
+        var outputSigned = IsSigned(FeatureMap.Ofm);
+
+        // The hardwired tanh/sigmoid table consumes 16-bit activations in the 1/(3*4096)
+        // format; Vela expresses 8-bit sigmoid/tanh through lookup tables instead.
+        if((function == ActivationKind.Tanh || function == ActivationKind.Sigmoid) && outputByteLength != 2)
+        {
+            this.ErrorLog("Tanh/sigmoid activation requires a 16-bit output precision");
+            return false;
+        }
+
+        // U55 Table 4-112: a forced activation range is only valid for LUTs.
+        if(function != ActivationKind.Lut && clipRange != 0)
+        {
+            this.ErrorLog("Activation clip range requires a lookup table");
+            return false;
+        }
+
+        if(clipRange != 0 && clipRange != 2 && clipRange != 3 && clipRange != 5)
+        {
+            this.ErrorLog("Invalid activation clip range: {0}", clipRange);
+            return false;
+        }
+        var (rangeSigned, rangeByteLength) = clipRange switch
+        {
+            0 => (outputSigned, outputByteLength),
+            2 => (false, 1),
+            3 => (true, 1),
+            _ => (true, 2),
+        };
+
+        activation = new FusedActivation
+        {
+            Function = function,
+            InputByteLength = rangeByteLength,
+            InputSigned = rangeSigned,
+            OutputZeroPoint = GetZeroPoint(FeatureMap.Ofm, rangeSigned),
+            ClipMinimum = rangeSigned ? (long)(short)commandRegisters.ActivationMin : commandRegisters.ActivationMin,
+            ClipMaximum = rangeSigned ? (long)(short)commandRegisters.ActivationMax : commandRegisters.ActivationMax,
+        };
+        (activation.OutputMinimum, activation.OutputMaximum) = GetActivationRange(outputByteLength, outputSigned);
+        if((function == ActivationKind.Lut || rangeByteLength < 4) && activation.ClipMinimum > activation.ClipMaximum)
+        {
+            this.ErrorLog("Invalid activation clip bounds: {0} > {1}", activation.ClipMinimum, activation.ClipMaximum);
+            return false;
+        }
+        if(function != ActivationKind.Lut)
+        {
+            return true;
+        }
+
+        // The lookup index is 8 or 16-bit wide, so a 32-bit activation range
+        // cannot address the table.
+        if(rangeByteLength == 4)
+        {
+            this.ErrorLog("Lookup table with a 32-bit output requires an 8 or 16-bit activation clip range");
+            return false;
+        }
+
+        var eightBitIndex = rangeByteLength == 1;
+        if(!eightBitIndex && outputByteLength == 1)
+        {
+            this.ErrorLog("Lookup table with a 16-bit index requires a 16 or 32-bit output");
+            return false;
+        }
+        activation.EntryByteLength = eightBitIndex ? outputByteLength : 4;
+        activation.EntryCount = eightBitIndex ? 256 : 512;
+        activation.SignedEntries = eightBitIndex ? outputSigned : true;
+        activation.PreserveInterpolation = !eightBitIndex && outputByteLength == 4;
+        if(!eightBitIndex && !activation.InputSigned)
+        {
+            this.ErrorLog("Lookup table requires a signed 16-bit index");
+            return false;
+        }
+
+        var tableSpan = activation.EntryCount * activation.EntryByteLength;
+        var tableOffset = (int)(SharedBufferSizeInKilobytes * 1024 - LutAreaBytes + lutIndex * LutSlotBytes);
+        if(tableOffset + tableSpan > sharedBuffer.Length)
+        {
+            this.ErrorLog("Lookup table {0} exceeds the shared buffer lookup area", lutIndex);
+            return false;
+        }
+        activation.TableOffset = tableOffset;
+
+        (activation.LookupMinimum, activation.LookupMaximum) = GetActivationRange(rangeByteLength, rangeSigned);
+        return true;
+    }
+
+    // U85 TRM activation()
+    protected override long ActivationStage(long value, FusedActivation activation)
+    {
+        value += activation.OutputZeroPoint;
+
+        if(activation.Function == ActivationKind.Lut)
+        {
+            // Bounds apply to lookup input.
+            value = Math.Clamp(value, activation.ClipMinimum, activation.ClipMaximum);
+        }
+
+        value = ApplyActivation(activation, value);
+
+        if(activation.Function != ActivationKind.Lut && activation.InputByteLength < 4)
+        {
+            value = Math.Clamp(value, activation.ClipMinimum, activation.ClipMaximum);
+        }
+
+        return Math.Clamp(value, activation.OutputMinimum, activation.OutputMaximum);
+    }
+
     // Adapted from:
     // https://github.com/tensorflow/tflite-micro/blob/7b49bf8dd673394808938aae9a255323d2573a02/tensorflow/lite/micro/kernels/internal/reference/integer_ops/tanh.h#L95
     private static long EvaluateTanh(long value)
@@ -785,139 +939,6 @@ public partial class ARM_EthosU55
         return true;
     }
 
-    // Decode and validate the NPU_SET_ACTIVATION register (TRM 4.4, 0x125) for the
-    // output unit and resolve the lookup table location for LUT activations.
-    private bool TryPrepareActivation(out FusedActivation activation)
-    {
-        activation = default;
-        var register = commandRegisters.Activation;
-        var kind = register & 0xF;
-        var clipRange = (register >> 12) & 0xF;
-
-        if((register & 0xFE0) != 0)
-        {
-            this.ErrorLog("Invalid activation encoding: 0x{0:X}", register);
-            return false;
-        }
-
-        var function = ActivationKind.None;
-        var lutIndex = 0;
-        if((register & 0x10) != 0)
-        {
-            // 0x10+n selects a lookup table at address n*256 bytes in the last 2KB page
-            // of the shared buffer (n is stored in bits [3:0]).
-            if(kind > 7)
-            {
-                this.ErrorLog("Invalid lookup table index: {0}", kind);
-                return false;
-            }
-            function = ActivationKind.Lut;
-            lutIndex = kind;
-        }
-        else
-        {
-            function = kind switch
-            {
-                0 => ActivationKind.None,
-                3 => ActivationKind.Tanh,
-                4 => ActivationKind.Sigmoid,
-                _ => ActivationKind.Reserved,
-            };
-            if(function == ActivationKind.Reserved)
-            {
-                this.ErrorLog("Unsupported activation function: {0}", kind);
-                return false;
-            }
-        }
-
-        var outputByteLength = GetElementByteLength(FeatureMap.Ofm);
-        var outputSigned = IsSigned(FeatureMap.Ofm);
-
-        // The hardwired tanh/sigmoid table consumes 16-bit activations in the 1/(3*4096)
-        // format; Vela expresses 8-bit sigmoid/tanh through lookup tables instead.
-        if((function == ActivationKind.Tanh || function == ActivationKind.Sigmoid) && outputByteLength != 2)
-        {
-            this.ErrorLog("Tanh/sigmoid activation requires a 16-bit output precision");
-            return false;
-        }
-
-        // U55 Table 4-112: a forced activation range is only valid for LUTs.
-        if(function != ActivationKind.Lut && clipRange != 0)
-        {
-            this.ErrorLog("Activation clip range requires a lookup table");
-            return false;
-        }
-
-        if(clipRange != 0 && clipRange != 2 && clipRange != 3 && clipRange != 5)
-        {
-            this.ErrorLog("Invalid activation clip range: {0}", clipRange);
-            return false;
-        }
-        var (rangeSigned, rangeByteLength) = clipRange switch
-        {
-            0 => (outputSigned, outputByteLength),
-            2 => (false, 1),
-            3 => (true, 1),
-            _ => (true, 2),
-        };
-
-        activation = new FusedActivation
-        {
-            Function = function,
-            InputByteLength = rangeByteLength,
-            InputSigned = rangeSigned,
-            OutputZeroPoint = GetZeroPoint(FeatureMap.Ofm, rangeSigned),
-            ClipMinimum = rangeSigned ? (long)(short)commandRegisters.ActivationMin : commandRegisters.ActivationMin,
-            ClipMaximum = rangeSigned ? (long)(short)commandRegisters.ActivationMax : commandRegisters.ActivationMax,
-        };
-        (activation.OutputMinimum, activation.OutputMaximum) = GetActivationRange(outputByteLength, outputSigned);
-        if((function == ActivationKind.Lut || rangeByteLength < 4) && activation.ClipMinimum > activation.ClipMaximum)
-        {
-            this.ErrorLog("Invalid activation clip bounds: {0} > {1}", activation.ClipMinimum, activation.ClipMaximum);
-            return false;
-        }
-        if(function != ActivationKind.Lut)
-        {
-            return true;
-        }
-
-        // The lookup index is 8 or 16-bit wide, so a 32-bit activation range
-        // cannot address the table.
-        if(rangeByteLength == 4)
-        {
-            this.ErrorLog("Lookup table with a 32-bit output requires an 8 or 16-bit activation clip range");
-            return false;
-        }
-
-        var eightBitIndex = rangeByteLength == 1;
-        if(!eightBitIndex && outputByteLength == 1)
-        {
-            this.ErrorLog("Lookup table with a 16-bit index requires a 16 or 32-bit output");
-            return false;
-        }
-        activation.EntryByteLength = eightBitIndex ? outputByteLength : 4;
-        activation.EntryCount = eightBitIndex ? 256 : 512;
-        activation.SignedEntries = eightBitIndex ? outputSigned : true;
-        activation.PreserveInterpolation = !eightBitIndex && outputByteLength == 4;
-        if(!eightBitIndex && !activation.InputSigned)
-        {
-            this.ErrorLog("Lookup table requires a signed 16-bit index");
-            return false;
-        }
-
-        var tableSpan = activation.EntryCount * activation.EntryByteLength;
-        var tableOffset = (int)(SharedBufferSizeInKilobytes * 1024 - LutAreaBytes + lutIndex * LutSlotBytes);
-        if(tableOffset + tableSpan > sharedBuffer.Length)
-        {
-            this.ErrorLog("Lookup table {0} exceeds the shared buffer lookup area", lutIndex);
-            return false;
-        }
-        activation.TableOffset = tableOffset;
-
-        (activation.LookupMinimum, activation.LookupMaximum) = GetActivationRange(rangeByteLength, rangeSigned);
-        return true;
-    }
-
     private long ApplyActivation(FusedActivation activation, long value)
     {
         switch(activation.Function)
@@ -931,27 +952,6 @@ public partial class ARM_EthosU55
         default:
             return value;
         }
-    }
-
-    // U85 TRM activation()
-    private long ActivationStage(long value, FusedActivation activation)
-    {
-        value += activation.OutputZeroPoint;
-
-        if(activation.Function == ActivationKind.Lut)
-        {
-            // Bounds apply to lookup input.
-            value = Math.Clamp(value, activation.ClipMinimum, activation.ClipMaximum);
-        }
-
-        value = ApplyActivation(activation, value);
-
-        if(activation.Function != ActivationKind.Lut && activation.InputByteLength < 4)
-        {
-            value = Math.Clamp(value, activation.ClipMinimum, activation.ClipMaximum);
-        }
-
-        return Math.Clamp(value, activation.OutputMinimum, activation.OutputMaximum);
     }
 
     private long LookupActivationTable(FusedActivation activation, long index)
