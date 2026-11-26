@@ -416,101 +416,6 @@ public partial class ARM_EthosU55
         };
     }
 
-    // U85 TRM rescale
-    private bool TryRescale(long accumulator, RescaleMode mode, out long result, int validCount = 0, int channel = -1, bool saturateToInt32 = false)
-    {
-        long scale;
-        int shift;
-        result = 0;
-
-        if(mode == RescaleMode.None)
-        {
-            result = accumulator;
-            return true;
-        }
-
-        if(mode == RescaleMode.AveragePool)
-        {
-            if(validCount < 1 || validCount > 64)
-            {
-                this.Log(LogLevel.Error, "Invalid average pool count: {0}", validCount);
-                return false;
-            }
-
-            // U55 uses 31 bits of reciprocal precision, based on Vela pooling scale calculation
-            const int reciprocalPrecision = 31;
-
-            var k = 32 - BitOperations.LeadingZeroCount((uint)(validCount - 1));
-            var numerator = ((1L << reciprocalPrecision) + 1) << k;
-            scale = numerator / validCount;
-            shift = reciprocalPrecision + k;
-        }
-        else if(((commandRegisters.OfmPrecision >> 8) & 1) == 0)
-        {
-            if(channel == -1)
-            {
-                this.Log(LogLevel.Error, "Invalid channel: {0}", channel);
-                return false;
-            }
-
-            if(scaleStream == null)
-            {
-                this.Log(LogLevel.Error, "Scale/shift stream not initialized");
-                return false;
-            }
-
-            if(!TryGetAccumulatorBits(out var accumulatorBits))
-            {
-                return false;
-            }
-            accumulator = Accumulate(accumulator, biasStream[channel], accumulatorBits);
-
-            scale = scaleStream[channel];
-            shift = shiftStream[channel];
-        }
-        else
-        {
-            scale = commandRegisters.OfmScale;
-            shift = commandRegisters.OfmScaleShift;
-        }
-
-        var roundingMode = DecodeRoundingMode(commandRegisters.OfmPrecision);
-        if(!roundingMode.HasValue)
-        {
-            this.ErrorLog("Reserved OFM rounding mode");
-            return false;
-        }
-
-        try
-        {
-            // The product must fit int64.
-            var product = mode == RescaleMode.ShiftOnly ? accumulator : checked(accumulator * scale);
-            result = RoundedShiftRight(product, shift, roundingMode.Value);
-            if(saturateToInt32)
-            {
-                result = Math.Clamp(result, int.MinValue, int.MaxValue);
-            }
-            return true;
-        }
-        catch(OverflowException)
-        {
-            this.ErrorLog("Scaling product exceeds the signed 64-bit range");
-            return false;
-        }
-    }
-
-    // U85 TRM write_accumulator: rescale, then activation stage.
-    private bool WriteAccumulator(FeatureMapTiles output, int row, int column, int channel, long accumulator, RescaleMode rescaleMode, FusedActivation activation, int validCount = 0)
-    {
-        if(!TryRescale(accumulator, rescaleMode, out var outputValue, validCount, channel))
-        {
-            return false;
-        }
-        outputValue = ActivationStage(outputValue, activation);
-        WriteFeatureMapValue(output, row, column, channel, outputValue);
-        return true;
-    }
-
     private bool HasValidLayout(FeatureMap map)
     {
         // Layout encodings 0 (NHWC) and 1 (NHCWB16) are valid, bit 7 selects a reserved encoding.
@@ -1516,13 +1421,5 @@ public partial class ARM_EthosU55
         Sigmoid,
         Lut,
         Reserved,
-    }
-
-    private enum RescaleMode
-    {
-        None,
-        Normal,
-        AveragePool,
-        ShiftOnly,
     }
 }

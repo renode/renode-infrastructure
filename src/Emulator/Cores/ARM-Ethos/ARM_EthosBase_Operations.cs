@@ -334,6 +334,104 @@ public abstract partial class ARM_EthosBase
         return (signed, byteLength);
     }
 
+    protected bool TryRescale(long accumulator, RescaleMode mode, out long result, int validCount = 0, int channel = -1, bool saturateToInt32 = false)
+    {
+        long scale;
+        int shift;
+        result = 0;
+
+        if(mode == RescaleMode.None)
+        {
+            result = accumulator;
+            return true;
+        }
+
+        if(mode == RescaleMode.AveragePool)
+        {
+            if(validCount < 1 || validCount > 64)
+            {
+                this.Log(LogLevel.Error, "Invalid average pool count: {0}", validCount);
+                return false;
+            }
+
+            // U55 uses 31 bits of reciprocal precision, based on Vela pooling scale calculation
+            const int reciprocalPrecision = 31;
+
+            var k = 32 - BitOperations.LeadingZeroCount((uint)(validCount - 1));
+            var numerator = ((1L << reciprocalPrecision) + 1) << k;
+            scale = numerator / validCount;
+            shift = reciprocalPrecision + k;
+        }
+        else if(((CommonRegisters.OfmPrecision >> 8) & 1) == 0)
+        {
+            if(mode == RescaleMode.Global)
+            {
+                this.Log(LogLevel.Error, "Global rescale mode set while per channel scaling is chosen");
+                return false;
+            }
+
+            if(channel == -1)
+            {
+                this.Log(LogLevel.Error, "Invalid channel: {0}", channel);
+                return false;
+            }
+
+            if(scaleStream == null)
+            {
+                this.Log(LogLevel.Error, "Scale/shift stream not initialized");
+                return false;
+            }
+
+            if(!TryGetAccumulatorBits(out var accumulatorBits))
+            {
+                return false;
+            }
+            accumulator = Accumulate(accumulator, biasStream[channel], accumulatorBits);
+
+            scale = scaleStream[channel];
+            shift = shiftStream[channel];
+        }
+        else
+        {
+            scale = CommonRegisters.OfmScale;
+            shift = CommonRegisters.OfmScaleShift;
+        }
+
+        if(!TryGetRoundingMode(FeatureMap.Ofm, out var roundingMode, out var doubleRounding))
+        {
+            this.ErrorLog("Reserved OFM rounding mode");
+            return false;
+        }
+
+        try
+        {
+            // The product must fit int64.
+            var product = mode == RescaleMode.ShiftOnly ? accumulator : checked(accumulator * scale);
+            result = RoundedShiftRight(product, shift, roundingMode.Value, doubleRounding);
+            if(saturateToInt32)
+            {
+                result = Math.Clamp(result, int.MinValue, int.MaxValue);
+            }
+            return true;
+        }
+        catch(OverflowException)
+        {
+            this.ErrorLog("Scaling product exceeds the signed 64-bit range");
+            return false;
+        }
+    }
+
+    // U85 TRM write_accumulator: rescale, then activation stage.
+    protected bool WriteAccumulator(FeatureMapTiles tiles, int row, int column, int channel, long accumulator, RescaleMode rescaleMode, FusedActivation activation, int validCount = 0)
+    {
+        if(!TryRescale(accumulator, rescaleMode, out var outputValue, validCount, channel))
+        {
+            return false;
+        }
+        outputValue = ActivationStage(outputValue, activation);
+        return WriteFeatureMapValue(tiles, row, column, channel, outputValue);
+    }
+
     // Read an element of a 2x2-upscaled IFM. U85 TRM read_ifm: upscaled coordinates are
     // divided by two and inserted zero pixels read as zero.
     protected long GetUpscaledIfmValue(FeatureMapTiles tiles, long row, long column, long channel, IfmUpscaleMode upscale)
@@ -432,5 +530,14 @@ public abstract partial class ARM_EthosBase
         b16,
         b32,
         b64,
+    }
+
+    protected enum RescaleMode
+    {
+        None,
+        Normal,
+        Global,
+        AveragePool,
+        ShiftOnly,
     }
 }

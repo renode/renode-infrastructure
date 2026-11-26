@@ -292,47 +292,6 @@ public partial class ARM_EthosU85
         return unchecked((int)RoundedShiftRight(checked(value * scale), shift, mode, doubleRoundShift));
     }
 
-    private bool TryRescale(long accumulator, RescaleMode mode, out long result)
-    {
-        result = 0;
-        if(mode == RescaleMode.None)
-        {
-            result = accumulator;
-            return true;
-        }
-
-        if((commandRegisters.OfmPrecision & (1 << 8)) == 0)
-        {
-            this.ErrorLog("Elementwise operations require global output scaling");
-            return false;
-        }
-
-        RoundingMode rounding;
-        try
-        {
-            rounding = GetOfmRoundingMode();
-        }
-        catch(InvalidOperationException)
-        {
-            this.ErrorLog("Reserved OFM rounding mode");
-            return false;
-        }
-
-        try
-        {
-            var product = mode == RescaleMode.ShiftOnly
-                ? accumulator
-                : checked(accumulator * commandRegisters.OfmScale);
-            result = RoundedShiftRight(product, commandRegisters.OfmScaleShift, rounding, commandRegisters.OfmScaleDoubleRound);
-            return true;
-        }
-        catch(OverflowException)
-        {
-            this.ErrorLog("Scaling product exceeds the signed 64-bit range");
-            return false;
-        }
-    }
-
     private bool TryGetFeatureMapValue(FeatureMap map, long row, long column, long channel, out long value)
     {
         value = 0;
@@ -469,13 +428,6 @@ public partial class ARM_EthosU85
         Tile3x1 = 1,
         Chained = 2,
         None = 3,
-    }
-
-    private enum RescaleMode
-    {
-        None,
-        Global,
-        ShiftOnly,
     }
 
     private enum ActivationKind
