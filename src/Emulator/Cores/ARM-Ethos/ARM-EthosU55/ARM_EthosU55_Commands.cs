@@ -107,6 +107,7 @@ public partial class ARM_EthosU55
             return;
         }
 
+        commandStreamId++;
         queueReadOffset.Value = 0;
         isRunning.Value = true;
 
@@ -247,8 +248,15 @@ public partial class ARM_EthosU55
     {
         var executionTime = EstimateDmaDuration(length);
 
+        var scheduledStreamId = commandStreamId;
         machine.ScheduleAction(executionTime, _ =>
         {
+            if(scheduledStreamId != commandStreamId || !isRunning.Value)
+            {
+                this.DebugLog("DMA operation cancelled");
+                return;
+            }
+
             // Run DMA.
             issueTransfer();
 
@@ -279,8 +287,16 @@ public partial class ARM_EthosU55
             };
             return (result, output);
         });
+
+        var scheduledStreamId = commandStreamId;
         machine.ScheduleAction(executionTime, _ =>
         {
+            if(scheduledStreamId != commandStreamId || !isRunning.Value)
+            {
+                this.DebugLog("NPU operation cancelled");
+                return;
+            }
+
             bool operationSucceeded;
             try
             {
@@ -312,4 +328,6 @@ public partial class ARM_EthosU55
 
     private uint lastCommandLength;
     private byte[]? commandStreamBytes;
+
+    private ulong commandStreamId;
 }
