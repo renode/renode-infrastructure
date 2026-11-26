@@ -658,7 +658,30 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
 
         public ulong TargetAddress => lowerTarget.Value | (upperTarget.Value << 32);
 
-        public ulong LimitAddress => (limit.Value | alignmentMask) | (!enableUpperLimit.Value ? 0 : ((upperLimit.Value & highLimitMask) << 32));
+        // https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=777e7c3ab73036105e6fc4a67ed950179dbffbab
+        // "[..] in addition, the PCIE_ATU_INCREASE_REGION_SIZE bit must be set if the
+        // upper 32 bits of the limit address differ from the upper 32 bits of the base address"
+        // This implies, that `upperBase` is loaded into high bits of Limit Address by default
+        public ulong LimitAddress
+        {
+            get
+            {
+                // alignmentMask is ORed, because it represents low bits that are permanently
+                // set to ones to enforce access alignment
+                ulong lowBits = limit.Value | alignmentMask;
+                ulong highBits = 0;
+                if(enableUpperLimit.Value)
+                {
+                    highBits = upperLimit.Value & highLimitMask;
+                    highBits |= upperBase.Value & ~highLimitMask;
+                }
+                else
+                {
+                    highBits = upperBase.Value;
+                }
+                return (highBits << 32) | lowBits;
+            }
+        }
 
         // Aliases for accessing the Configuration Space
         public byte Bus => (byte)GetConfigurationField(lowerTarget.Value, 24, 8);
