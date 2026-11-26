@@ -13,6 +13,11 @@ namespace Antmicro.Renode.Peripherals.PCI.BAR
             RequestedSize = requestedSize;
         }
 
+        public virtual void Reset()
+        {
+            Value = 0;
+        }
+
         public uint BaseAddress
         {
             get { return RequestedSize != 0 ? baseAddress : 0; }

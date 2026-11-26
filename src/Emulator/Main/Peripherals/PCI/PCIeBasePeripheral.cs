@@ -36,6 +36,10 @@ namespace Antmicro.Renode.Peripherals.PCI
         public virtual void Reset()
         {
             registers.Reset();
+            foreach(var bar in baseAddressRegisters)
+            {
+                bar?.Reset();
+            }
         }
 
         public uint MemoryReadDoubleWord(uint bar, long offset)

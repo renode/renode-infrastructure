@@ -105,6 +105,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
     public override void Reset()
     {
         base.Reset();
+        barContainer.Reset();
         vendorRegisters.Clear();
         currentAccessAbsoluteAddress = 0;
         iatuRegistersCollection.Reset();

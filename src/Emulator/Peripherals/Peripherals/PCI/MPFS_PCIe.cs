@@ -246,6 +246,7 @@ namespace Antmicro.Renode.Peripherals.PCI
         public override void Reset()
         {
             base.Reset();
+            barContainer.Reset();
             registers.Reset();
         }
 

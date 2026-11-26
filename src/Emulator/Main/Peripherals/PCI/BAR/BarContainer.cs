@@ -21,6 +21,11 @@ public class BarContainer : IEnumerable<BarContainer.TargetBar>
         memoryMap = new SortedList<Range, TargetBar>(comparer);
     }
 
+    public void Reset()
+    {
+        memoryMap.Clear();
+    }
+
     public IEnumerator<TargetBar> GetEnumerator()
     {
         return memoryMap.Values.GetEnumerator();
