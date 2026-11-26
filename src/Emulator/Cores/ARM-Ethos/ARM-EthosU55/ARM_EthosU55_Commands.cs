@@ -19,7 +19,7 @@ namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
 public partial class ARM_EthosU55
 {
-    private bool IssueDmaTransfer()
+    private void IssueDmaTransfer()
     {
         // Bit[8] selects the internal shared buffer over the AXI ports
         var sourceInternal = ((commandRegisters.Dma0SrcRegion >> 8) & 0b1) != 0;
@@ -28,33 +28,45 @@ public partial class ARM_EthosU55
         {
             // U55 only permits external DMA sources (TRM 4.4, 0x130).
             ParseError("Internal DMA source is not supported on U55");
-            return false;
+            return;
         }
         if(destinationInternal)
         {
-            return IssueInternalDmaTransfer();
+            IssueInternalDmaTransfer();
+            return;
+        }
+
+        var length = commandRegisters.Dma0Len;
+        if(length > int.MaxValue)
+        {
+            ParseError("External DMA length is too large");
+            return;
+        }
+        if(length % (ulong)TransferType.DoubleWord != 0)
+        {
+            ParseError("External DMA length is not aligned to a double word");
+            return;
         }
 
         // Ignore stride mode, U55 only implements 1D
         if(!TryGetBufferAddress(commandRegisters.Dma0SrcRegion & 0xFF, commandRegisters.Dma0Src, out var sourceAddress, "DMA0 source")
             || !TryGetBufferAddress(commandRegisters.Dma0DstRegion & 0xFF, commandRegisters.Dma0Dst, out var destinationAddress, "DMA0 destination"))
         {
-            return false;
+            return;
         }
 
         var source = new Place(sourceAddress);
         var destination = new Place(destinationAddress);
 
         var request = new Request(
-            source, destination, (int)commandRegisters.Dma0Len, TransferType.DoubleWord, TransferType.DoubleWord
+            source, destination, (int)length, TransferType.DoubleWord, TransferType.DoubleWord
         );
 
         this.Log(LogLevel.Debug, "Issuing DMA transfer: {0}", request);
-        dmaEngine.IssueCopy(request);
-        return true;
+        totalStreamExecutionTime += ScheduleDmaTransfer(length, () => dmaEngine.IssueCopy(request));
     }
 
-    private bool IssueInternalDmaTransfer()
+    private void IssueInternalDmaTransfer()
     {
         // Validate the full length before narrowing it, as truncating a transfer
         // can leave a partially loaded LUT while reporting successful completion.
@@ -62,24 +74,24 @@ public partial class ARM_EthosU55
         if(length > (ulong)sharedBuffer.Length || commandRegisters.Dma0Dst > (ulong)sharedBuffer.Length - length)
         {
             ParseError($"Internal DMA destination out of shared buffer bounds: 0x{commandRegisters.Dma0Dst:X}, length 0x{length:X}");
-            return false;
+            return;
         }
         // U55 requires both addresses and the length to be 16-byte aligned
         // (Vela register_command_stream_util.check_dma_op).
         if(((commandRegisters.Dma0Src | commandRegisters.Dma0Dst | length) & 0xF) != 0)
         {
             ParseError($"Internal DMA transfer is not 16-byte aligned: src 0x{commandRegisters.Dma0Src:X}, dst 0x{commandRegisters.Dma0Dst:X}, length 0x{length:X}");
-            return false;
+            return;
         }
 
         if(!TryGetBufferAddress(commandRegisters.Dma0SrcRegion & 0xFF, commandRegisters.Dma0Src, out var sourceAddress, "Internal DMA source", length))
         {
-            return false;
+            return;
         }
-        sysbus.ReadBytes(sourceAddress, (int)length, sharedBuffer, (int)commandRegisters.Dma0Dst);
+        var destination = (int)commandRegisters.Dma0Dst;
+        totalStreamExecutionTime += ScheduleDmaTransfer(length, () => sysbus.ReadBytes(sourceAddress, (int)length, sharedBuffer, destination));
 
-        this.DebugLog("Issued internal DMA transfer to 0x{0:X}, length 0x{1:X}", commandRegisters.Dma0Dst, length);
-        return true;
+        this.DebugLog("Issued internal DMA transfer to 0x{0:X}, length 0x{1:X}", destination, length);
     }
 
     private void ExecuteCommandStream()
@@ -190,13 +202,10 @@ public partial class ARM_EthosU55
                     UpdateInterrupts();
                     continue;
                 case CommandOpcode.OpDmaStart:
-                    if(!IssueDmaTransfer())
-                    {
-                        return;
-                    }
-                    continue;
+                    IssueDmaTransfer();
+                    return;
                 case CommandOpcode.OpDmaWait:
-                    // DMA transfers are instant, don't wait
+                    // The parser resumes only after the previous DMA transfer completes.
                     continue;
                 case CommandOpcode.OpKernelWait:
                     // The parser resumes only after the previous kernel completes.
@@ -232,6 +241,22 @@ public partial class ARM_EthosU55
         {
             ParseError("Command stream has no NPU_OP_STOP");
         }
+    }
+
+    private TimeInterval ScheduleDmaTransfer(ulong length, Action issueTransfer)
+    {
+        var executionTime = EstimateDmaDuration(length);
+
+        machine.ScheduleAction(executionTime, _ =>
+        {
+            // Run DMA.
+            issueTransfer();
+
+            // Resume command stream.
+            RunCommandStream();
+        });
+
+        return executionTime;
     }
 
     private TimeInterval ScheduleOperation(Command command)

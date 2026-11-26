@@ -68,6 +68,11 @@ public partial class ARM_EthosU55
         return DurationFromCycles(isDepthwise ? "DEPTHWISE" : "CONV", EstimateMacOpCycles(macOp));
     }
 
+    private TimeInterval EstimateDmaDuration(ulong length)
+    {
+        return DurationFromCycles("DMA", Math.Ceiling(length / ReferenceSramBandwidthBytesPerCycle));
+    }
+
     private TimeInterval DurationFromCycles(string operation, double cycles)
     {
         var ticks = Math.Ceiling(cycles * TimeInterval.TicksPerSecond / (clockMhz * 1_000_000.0));
