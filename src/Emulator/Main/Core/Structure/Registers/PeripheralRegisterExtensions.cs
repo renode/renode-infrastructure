@@ -9,6 +9,8 @@ using System;
 
 using Antmicro.Renode.Utilities;
 
+#nullable enable
+
 namespace Antmicro.Renode.Core.Structure.Registers
 {
     public static class PeripheralRegisterExtensions
@@ -56,9 +58,9 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// Fluent API for flag field creation. For parameters see <see cref="PeripheralRegister.DefineFlagField"/>.
         /// </summary>
         /// <returns>This register with a defined flag.</returns>
-        public static T WithFlag<T>(this T register, int position, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<bool, bool> readCallback = null,
-            Action<bool, bool> writeCallback = null, Action<bool, bool> changeCallback = null, Func<bool, bool> valueProviderCallback = null, Action<bool, bool> shadowReloadCallback = null, bool softResettable = true,
-            string name = null) where T : PeripheralRegister
+        public static T WithFlag<T>(this T register, int position, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<bool, bool>? readCallback = null,
+            Action<bool, bool>? writeCallback = null, Action<bool, bool>? changeCallback = null, Func<bool, bool>? valueProviderCallback = null, Action<bool, bool>? shadowReloadCallback = null, bool softResettable = true,
+            string? name = null) where T : PeripheralRegister
         {
             register.DefineFlagField(position, mode, readCallback, writeCallback, changeCallback, valueProviderCallback, shadowReloadCallback, softResettable, name);
             return register;
@@ -81,9 +83,9 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// <param name="softResettable">Indicates whether the field should be cleared by soft reset.</param>
         /// <param name="name">Ignored parameter, for convenience. Treat it as a comment.</param>
         /// <returns>This register with defined flags.</returns>
-        public static T WithFlags<T>(this T register, int position, int count, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, bool, bool> readCallback = null,
-            Action<int, bool, bool> writeCallback = null, Action<int, bool, bool> changeCallback = null, Func<int, bool, bool> valueProviderCallback = null, Action<int, bool, bool> shadowReloadCallback = null, bool softResettable = true,
-            string name = null) where T : PeripheralRegister
+        public static T WithFlags<T>(this T register, int position, int count, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, bool, bool>? readCallback = null,
+            Action<int, bool, bool>? writeCallback = null, Action<int, bool, bool>? changeCallback = null, Func<int, bool, bool>? valueProviderCallback = null, Action<int, bool, bool>? shadowReloadCallback = null, bool softResettable = true,
+            string? name = null) where T : PeripheralRegister
         {
             return WithFlags(register, position, count, out var _, mode, readCallback, writeCallback, changeCallback, valueProviderCallback, shadowReloadCallback, softResettable, name);
         }
@@ -92,9 +94,9 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// Fluent API for value field creation. For parameters see <see cref="PeripheralRegister.DefineValueField"/>.
         /// </summary>
         /// <returns>This register with a defined value field.</returns>
-        public static T WithValueField<T>(this T register, int position, int width, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<ulong, ulong> readCallback = null,
-            Action<ulong, ulong> writeCallback = null, Action<ulong, ulong> changeCallback = null, Func<ulong, ulong> valueProviderCallback = null, Action<ulong, ulong> shadowReloadCallback = null, bool softResettable = true,
-            string name = null) where T : PeripheralRegister
+        public static T WithValueField<T>(this T register, int position, int width, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<ulong, ulong>? readCallback = null,
+            Action<ulong, ulong>? writeCallback = null, Action<ulong, ulong>? changeCallback = null, Func<ulong, ulong>? valueProviderCallback = null, Action<ulong, ulong>? shadowReloadCallback = null, bool softResettable = true,
+            string? name = null) where T : PeripheralRegister
         {
             register.DefineValueField(position, width, mode, readCallback, writeCallback, changeCallback, valueProviderCallback, shadowReloadCallback, softResettable, name);
             return register;
@@ -118,9 +120,9 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// <param name="softResettable">Indicates whether the field should be cleared by soft reset.</param>
         /// <param name="name">Ignored parameter, for convenience. Treat it as a comment.</param>
         /// <returns>This register with defined value fields.</returns>
-        public static T WithValueFields<T>(this T register, int position, int width, int count, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, ulong, ulong> readCallback = null,
-            Action<int, ulong, ulong> writeCallback = null, Action<int, ulong, ulong> changeCallback = null, Func<int, ulong, ulong> valueProviderCallback = null, Action<int, ulong, ulong> shadowReloadCallback = null, bool softResettable = true,
-            string name = null) where T : PeripheralRegister
+        public static T WithValueFields<T>(this T register, int position, int width, int count, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, ulong, ulong>? readCallback = null,
+            Action<int, ulong, ulong>? writeCallback = null, Action<int, ulong, ulong>? changeCallback = null, Func<int, ulong, ulong>? valueProviderCallback = null, Action<int, ulong, ulong>? shadowReloadCallback = null, bool softResettable = true,
+            string? name = null) where T : PeripheralRegister
         {
             return WithValueFields(register, position, width, count, out var _, mode, readCallback, writeCallback, changeCallback, valueProviderCallback, shadowReloadCallback, softResettable, name);
         }
@@ -129,8 +131,8 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// Fluent API for enum field creation. For parameters see <see cref="PeripheralRegister.DefineEnumField"/>.
         /// </summary>
         /// <returns>This register with a defined enum field.</returns>
-        public static R WithEnumField<R, T>(this R register, int position, int width, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<T, T> readCallback = null,
-            Action<T, T> writeCallback = null, Action<T, T> changeCallback = null, Func<T, T> valueProviderCallback = null, Action<T, T> shadowReloadCallback = null, bool softResettable = true, string name = null)
+        public static R WithEnumField<R, T>(this R register, int position, int width, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<T, T>? readCallback = null,
+            Action<T, T>? writeCallback = null, Action<T, T>? changeCallback = null, Func<T, T>? valueProviderCallback = null, Action<T, T>? shadowReloadCallback = null, bool softResettable = true, string? name = null)
             where R : PeripheralRegister
             where T : struct, IConvertible
         {
@@ -165,7 +167,7 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// Fluent API for tagged flag creation - a tag of width equal to 1. For parameters see <see cref="PeripheralRegister.DefineValueField"/>.
         /// </summary>
         /// <returns>This register with a defined tag field.</returns>
-        public static T WithTaggedFlag<T>(this T register, string name, int position, bool silent = false) where T : PeripheralRegister
+        public static T WithTaggedFlag<T>(this T register, string? name, int position, bool silent = false) where T : PeripheralRegister
         {
             register.TaggedFlag(name, position, silent);
             return register;
@@ -189,23 +191,23 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// This overload allows you to retrieve the created field via <c>valueField</c> parameter.
         /// </summary>
         /// <returns>This register with a defined value field.</returns>
-        public static T WithValueField<T>(this T register, int position, int width, out IValueRegisterField valueField, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<ulong, ulong> readCallback = null,
-            Action<ulong, ulong> writeCallback = null, Action<ulong, ulong> changeCallback = null, Func<ulong, ulong> valueProviderCallback = null, Action<ulong, ulong> shadowReloadCallback = null, bool softResettable = true, string name = null) where T : PeripheralRegister
+        public static T WithValueField<T>(this T register, int position, int width, out IValueRegisterField valueField, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<ulong, ulong>? readCallback = null,
+            Action<ulong, ulong>? writeCallback = null, Action<ulong, ulong>? changeCallback = null, Func<ulong, ulong>? valueProviderCallback = null, Action<ulong, ulong>? shadowReloadCallback = null, bool softResettable = true, string? name = null) where T : PeripheralRegister
         {
             valueField = register.DefineValueField(position, width, mode, readCallback, writeCallback, changeCallback, valueProviderCallback, shadowReloadCallback, softResettable, name);
             return register;
         }
 
-        public static T WithConditionallyWritableValueField<T>(this T register, int position, int width, out IValueRegisterField valueField, Func<bool> writabilityCondition, Action<ulong, ulong> readCallback = null,
-            Action<ulong, ulong> writeCallback = null, Action<ulong, ulong> changeCallback = null, Func<ulong, ulong> valueProviderCallback = null, bool softResettable = true, string name = null)
+        public static T WithConditionallyWritableValueField<T>(this T register, int position, int width, out IValueRegisterField valueField, Func<bool> writabilityCondition, Action<ulong, ulong>? readCallback = null,
+            Action<ulong, ulong>? writeCallback = null, Action<ulong, ulong>? changeCallback = null, Func<ulong, ulong>? valueProviderCallback = null, bool softResettable = true, string? name = null)
             where T : PeripheralRegister
         {
-            IValueRegisterField vf = null;
+            IValueRegisterField? vf = null;
             vf = register.DefineValueField(position, width, FieldMode.Read | FieldMode.Write, readCallback, writeCallback, changeCallback: (oldValue, value) =>
             {
                 if(!writabilityCondition())
                 {
-                    vf.Value = oldValue;
+                    vf!.Value = oldValue;
                 }
                 else
                 {
@@ -221,9 +223,9 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// This overload allows you to retrieve the created array of fields via <c>valueFields</c> parameter.
         /// </summary>
         /// <returns>This register with defined value fields.</returns>
-        public static T WithValueFields<T>(this T register, int position, int width, int count, out IValueRegisterField[] valueFields, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, ulong, ulong> readCallback = null,
-            Action<int, ulong, ulong> writeCallback = null, Action<int, ulong, ulong> changeCallback = null, Func<int, ulong, ulong> valueProviderCallback = null, Action<int, ulong, ulong> shadowReloadCallback = null, bool softResettable = true,
-            string name = null) where T : PeripheralRegister
+        public static T WithValueFields<T>(this T register, int position, int width, int count, out IValueRegisterField[] valueFields, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, ulong, ulong>? readCallback = null,
+            Action<int, ulong, ulong>? writeCallback = null, Action<int, ulong, ulong>? changeCallback = null, Func<int, ulong, ulong>? valueProviderCallback = null, Action<int, ulong, ulong>? shadowReloadCallback = null, bool softResettable = true,
+            string? name = null) where T : PeripheralRegister
         {
             valueFields = new IValueRegisterField[count];
             for(var i = 0; i < count; i++)
@@ -247,25 +249,25 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// This overload allows you to retrieve the created field via <c>enumField</c> parameter.
         /// </summary>
         /// <returns>This register with a defined enum field.</returns>
-        public static R WithEnumField<R, T>(this R register, int position, int width, out IEnumRegisterField<T> enumField, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<T, T> readCallback = null,
-            Action<T, T> writeCallback = null, Action<T, T> changeCallback = null, Func<T, T> valueProviderCallback = null, Action<T, T> shadowReloadCallback = null, bool softResettable = true, string name = null) where R : PeripheralRegister
+        public static R WithEnumField<R, T>(this R register, int position, int width, out IEnumRegisterField<T> enumField, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<T, T>? readCallback = null,
+            Action<T, T>? writeCallback = null, Action<T, T>? changeCallback = null, Func<T, T>? valueProviderCallback = null, Action<T, T>? shadowReloadCallback = null, bool softResettable = true, string? name = null) where R : PeripheralRegister
             where T : struct, IConvertible
         {
             enumField = register.DefineEnumField<T>(position, width, mode, readCallback, writeCallback, changeCallback, valueProviderCallback, shadowReloadCallback, softResettable, name);
             return register;
         }
 
-        public static R WithConditionallyWritableEnumField<R, T>(this R register, int position, int width, out IEnumRegisterField<T> enumField, Func<bool> writabilityCondition, Action<T, T> readCallback = null,
-            Action<T, T> writeCallback = null, Action<T, T> changeCallback = null, Func<T, T> valueProviderCallback = null, bool softResettable = true, string name = null)
+        public static R WithConditionallyWritableEnumField<R, T>(this R register, int position, int width, out IEnumRegisterField<T> enumField, Func<bool> writabilityCondition, Action<T, T>? readCallback = null,
+            Action<T, T>? writeCallback = null, Action<T, T>? changeCallback = null, Func<T, T>? valueProviderCallback = null, bool softResettable = true, string? name = null)
             where R : PeripheralRegister
             where T : struct, IConvertible
         {
-            IEnumRegisterField<T> ef = null;
+            IEnumRegisterField<T>? ef = null;
             ef = register.DefineEnumField<T>(position, width, FieldMode.Read | FieldMode.Write, readCallback, writeCallback, changeCallback: (oldValue, value) =>
             {
                 if(!writabilityCondition())
                 {
-                    ef.Value = oldValue;
+                    ef!.Value = oldValue;
                 }
                 else
                 {
@@ -280,8 +282,8 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// Fluent API for creation of set of enum fields. For parameters see the other overload of <see cref="PeripheralRegisterExtensions.WithEnumFields"/>.
         /// </summary>
         /// <returns>This register with defined enum fields.</returns>
-        public static R WithEnumFields<R, T>(this R register, int position, int width, int count, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, T, T> readCallback = null,
-            Action<int, T, T> writeCallback = null, Action<int, T, T> changeCallback = null, Func<int, T, T> valueProviderCallback = null, Action<int, T, T> shadowReloadCallback = null, bool softResettable = true, string name = null)
+        public static R WithEnumFields<R, T>(this R register, int position, int width, int count, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, T, T>? readCallback = null,
+            Action<int, T, T>? writeCallback = null, Action<int, T, T>? changeCallback = null, Func<int, T, T>? valueProviderCallback = null, Action<int, T, T>? shadowReloadCallback = null, bool softResettable = true, string? name = null)
             where R : PeripheralRegister
             where T : struct, IConvertible
         {
@@ -293,8 +295,8 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// This overload allows you to retrieve the created array of fields via <c>enumFields</c> parameter.
         /// </summary>
         /// <returns>This register with defined enum fields.</returns>
-        public static R WithEnumFields<R, T>(this R register, int position, int width, int count, out IEnumRegisterField<T>[] enumFields, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, T, T> readCallback = null,
-            Action<int, T, T> writeCallback = null, Action<int, T, T> changeCallback = null, Func<int, T, T> valueProviderCallback = null, Action<int, T, T> shadowReloadCallback = null, bool softResettable = true, string name = null)
+        public static R WithEnumFields<R, T>(this R register, int position, int width, int count, out IEnumRegisterField<T>[] enumFields, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, T, T>? readCallback = null,
+            Action<int, T, T>? writeCallback = null, Action<int, T, T>? changeCallback = null, Func<int, T, T>? valueProviderCallback = null, Action<int, T, T>? shadowReloadCallback = null, bool softResettable = true, string? name = null)
             where R : PeripheralRegister
             where T : struct, IConvertible
         {
@@ -319,8 +321,8 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// Fluent API for packet field creation. For parameters see <see cref="PeripheralRegister.DefinePacketField"/>.
         /// </summary>
         /// <returns>This register with a defined packet field.</returns>
-        public static R WithPacketField<R, T>(this R register, int position, int width, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<T, T> readCallback = null,
-            Action<T, T> writeCallback = null, Action<T, T> changeCallback = null, Func<T, T> valueProviderCallback = null, Action<T, T> shadowReloadCallback = null, bool softResettable = true, string name = null) where R : PeripheralRegister
+        public static R WithPacketField<R, T>(this R register, int position, int width, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<T, T>? readCallback = null,
+            Action<T, T>? writeCallback = null, Action<T, T>? changeCallback = null, Func<T, T>? valueProviderCallback = null, Action<T, T>? shadowReloadCallback = null, bool softResettable = true, string? name = null) where R : PeripheralRegister
             where T : struct
         {
             register.DefinePacketField<T>(position, width, mode, readCallback, writeCallback, changeCallback, valueProviderCallback, shadowReloadCallback, softResettable, name);
@@ -332,8 +334,8 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// This overload allows you to retrieve the created field via <c>packetField</c> parameter.
         /// </summary>
         /// <returns>This register with a defined packet field.</returns>
-        public static R WithPacketField<R, T>(this R register, int position, int width, out IPacketRegisterField<T> packetField, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<T, T> readCallback = null,
-            Action<T, T> writeCallback = null, Action<T, T> changeCallback = null, Func<T, T> valueProviderCallback = null, Action<T, T> shadowReloadCallback = null, bool softResettable = true, string name = null) where R : PeripheralRegister
+        public static R WithPacketField<R, T>(this R register, int position, int width, out IPacketRegisterField<T> packetField, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<T, T>? readCallback = null,
+            Action<T, T>? writeCallback = null, Action<T, T>? changeCallback = null, Func<T, T>? valueProviderCallback = null, Action<T, T>? shadowReloadCallback = null, bool softResettable = true, string? name = null) where R : PeripheralRegister
             where T : struct
         {
             packetField = register.DefinePacketField<T>(position, width, mode, readCallback, writeCallback, changeCallback, valueProviderCallback, shadowReloadCallback, softResettable, name);
@@ -344,8 +346,8 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// Fluent API for creation of set of packet fields. For parameters see the other overload of <see cref="PeripheralRegisterExtensions.WithPacketFields"/>.
         /// </summary>
         /// <returns>This register with defined packet fields.</returns>
-        public static R WithPacketFields<R, T>(this R register, int position, int width, int count, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, T, T> readCallback = null,
-            Action<int, T, T> writeCallback = null, Action<int, T, T> changeCallback = null, Func<int, T, T> valueProviderCallback = null, Action<int, T, T> shadowReloadCallback = null, bool softResettable = true, string name = null)
+        public static R WithPacketFields<R, T>(this R register, int position, int width, int count, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, T, T>? readCallback = null,
+            Action<int, T, T>? writeCallback = null, Action<int, T, T>? changeCallback = null, Func<int, T, T>? valueProviderCallback = null, Action<int, T, T>? shadowReloadCallback = null, bool softResettable = true, string? name = null)
             where R : PeripheralRegister
             where T : struct
         {
@@ -357,8 +359,8 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// This overload allows you to retrieve the created array of fields via <c>packetFields</c> parameter.
         /// </summary>
         /// <returns>This register with defined packet fields.</returns>
-        public static R WithPacketFields<R, T>(this R register, int position, int width, int count, out IPacketRegisterField<T>[] packetFields, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, T, T> readCallback = null,
-            Action<int, T, T> writeCallback = null, Action<int, T, T> changeCallback = null, Func<int, T, T> valueProviderCallback = null, Action<int, T, T> shadowReloadCallback = null, bool softResettable = true, string name = null)
+        public static R WithPacketFields<R, T>(this R register, int position, int width, int count, out IPacketRegisterField<T>[] packetFields, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, T, T>? readCallback = null,
+            Action<int, T, T>? writeCallback = null, Action<int, T, T>? changeCallback = null, Func<int, T, T>? valueProviderCallback = null, Action<int, T, T>? shadowReloadCallback = null, bool softResettable = true, string? name = null)
             where R : PeripheralRegister
             where T : struct
         {
@@ -384,24 +386,24 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// This overload allows you to retrieve the created field via <c>flagField</c> parameter.
         /// </summary>
         /// <returns>This register with a defined flag.</returns>
-        public static T WithFlag<T>(this T register, int position, out IFlagRegisterField flagField, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<bool, bool> readCallback = null,
-            Action<bool, bool> writeCallback = null, Action<bool, bool> changeCallback = null, Func<bool, bool> valueProviderCallback = null, Action<bool, bool> shadowReloadCallback = null, bool softResettable = true, string name = null)
+        public static T WithFlag<T>(this T register, int position, out IFlagRegisterField flagField, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<bool, bool>? readCallback = null,
+            Action<bool, bool>? writeCallback = null, Action<bool, bool>? changeCallback = null, Func<bool, bool>? valueProviderCallback = null, Action<bool, bool>? shadowReloadCallback = null, bool softResettable = true, string? name = null)
             where T : PeripheralRegister
         {
             flagField = register.DefineFlagField(position, mode, readCallback, writeCallback, changeCallback, valueProviderCallback, shadowReloadCallback, softResettable, name);
             return register;
         }
 
-        public static T WithConditionallyWritableFlag<T>(this T register, int position, out IFlagRegisterField flagField, Func<bool> writabilityCondition, Action<bool, bool> readCallback = null,
-            Action<bool, bool> writeCallback = null, Action<bool, bool> changeCallback = null, Func<bool, bool> valueProviderCallback = null, bool softResettable = true, string name = null)
+        public static T WithConditionallyWritableFlag<T>(this T register, int position, out IFlagRegisterField flagField, Func<bool> writabilityCondition, Action<bool, bool>? readCallback = null,
+            Action<bool, bool>? writeCallback = null, Action<bool, bool>? changeCallback = null, Func<bool, bool>? valueProviderCallback = null, bool softResettable = true, string? name = null)
             where T : PeripheralRegister
         {
-            IFlagRegisterField ff = null;
+            IFlagRegisterField? ff = null;
             ff = register.DefineFlagField(position, FieldMode.Read | FieldMode.Write, readCallback, writeCallback, changeCallback: (oldValue, value) =>
             {
                 if(!writabilityCondition())
                 {
-                    ff.Value = oldValue;
+                    ff!.Value = oldValue;
                 }
                 else
                 {
@@ -417,9 +419,9 @@ namespace Antmicro.Renode.Core.Structure.Registers
         /// This overload allows you to retrieve the created array of fields via <c>flagFields</c> parameter.
         /// </summary>
         /// <returns>This register with defined flags.</returns>
-        public static T WithFlags<T>(this T register, int position, int count, out IFlagRegisterField[] flagFields, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, bool, bool> readCallback = null,
-            Action<int, bool, bool> writeCallback = null, Action<int, bool, bool> changeCallback = null, Func<int, bool, bool> valueProviderCallback = null, Action<int, bool, bool> shadowReloadCallback = null, bool softResettable = true,
-            string name = null) where T : PeripheralRegister
+        public static T WithFlags<T>(this T register, int position, int count, out IFlagRegisterField[] flagFields, FieldMode mode = FieldMode.Read | FieldMode.Write, Action<int, bool, bool>? readCallback = null,
+            Action<int, bool, bool>? writeCallback = null, Action<int, bool, bool>? changeCallback = null, Func<int, bool, bool>? valueProviderCallback = null, Action<int, bool, bool>? shadowReloadCallback = null, bool softResettable = true,
+            string? name = null) where T : PeripheralRegister
         {
             flagFields = new IFlagRegisterField[count];
             for(var i = 0; i < count; i++)
