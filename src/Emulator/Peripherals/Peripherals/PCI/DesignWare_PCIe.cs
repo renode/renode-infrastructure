@@ -99,7 +99,10 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
 
     public void SetAbsoluteAddress(ulong address)
     {
-        currentAccessAbsoluteAddress = address;
+        // Since DW PCIe model supports only 32-bit accesses, and relies on
+        // automatic translations in other cases, it's necessary to mask low bits
+        // of the absolute address.
+        currentAccessAbsoluteAddress = address & ~3ul;
     }
 
     public override void Reset()
@@ -257,7 +260,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
                     region.TargetSpace, currentAccessAbsoluteAddress, region.Bus, region.Device);
                 return;
             }
-            peripheral.ConfigurationWriteDoubleWord(offset, value);
+            peripheral.ConfigurationWriteDoubleWord((long)(currentAccessAbsoluteAddress - region.BaseAddress), value);
         }
         else if(region.TargetSpace == PCIeSpace.Memory)
         {
@@ -299,7 +302,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
                 );
                 return uint.MaxValue;
             }
-            return peripheral.ConfigurationReadDoubleWord(offset);
+            return peripheral.ConfigurationReadDoubleWord((long)(currentAccessAbsoluteAddress - region.BaseAddress));
         }
         else if(region.TargetSpace == PCIeSpace.Memory)
         {
