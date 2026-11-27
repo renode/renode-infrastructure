@@ -16,7 +16,7 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.Timers
 {
-    public class STM32F4_RTC : IDoubleWordPeripheral, IKnownSize
+    public class STM32F4_RTC : IDoubleWordPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IKnownSize
     {
         public STM32F4_RTC(IMachine machine, ulong wakeupTimerFrequency = DefaultWakeupTimerFrequency)
         {
@@ -504,22 +504,22 @@ namespace Antmicro.Renode.Peripherals.Timers
             {
                 registerMap.Add(reg, new DoubleWordRegister(this, softResettable: false).WithValueField(0, 32));
             }
-            registers = new DoubleWordRegisterCollection(this, registerMap);
+            RegistersCollection = new DoubleWordRegisterCollection(this, registerMap);
         }
 
         public uint ReadDoubleWord(long offset)
         {
-            return registers.Read(offset);
+            return RegistersCollection.Read(offset);
         }
 
         public void WriteDoubleWord(long offset, uint value)
         {
-            registers.Write(offset, value);
+            RegistersCollection.Write(offset, value);
         }
 
         public void Reset()
         {
-            registers.Reset();
+            RegistersCollection.Reset();
             AlarmIRQ.Unset();
             WakeupIRQ.Unset();
             ResetInnerTimers();
@@ -533,6 +533,8 @@ namespace Antmicro.Renode.Peripherals.Timers
         public GPIO AlarmIRQ { get; }
 
         public GPIO WakeupIRQ { get; }
+
+        public DoubleWordRegisterCollection RegistersCollection { get; }
 
         private void ResetInnerTimers()
         {
@@ -718,7 +720,6 @@ namespace Antmicro.Renode.Peripherals.Timers
         private readonly IValueRegisterField yearUnits;
         private readonly IValueRegisterField yearTens;
 
-        private readonly DoubleWordRegisterCollection registers;
         private readonly IValueRegisterField wakeupClockSelection;
         private readonly IValueRegisterField predivS;
         private readonly IValueRegisterField predivA;
@@ -733,6 +734,32 @@ namespace Antmicro.Renode.Peripherals.Timers
         private const long DefaultWakeupTimerFrequency = 32768;
         private const int DefaultSynchronuousPrescaler = 0xFF;
         private const int DefaultAsynchronuousPrescaler = 0x7F;
+
+        public enum Registers
+        {
+            TimeRegister = 0x0,
+            DateRegister = 0x4,
+            ControlRegister = 0x8,
+            ISR = 0xc,
+            PrescalerRegister = 0x10,
+            WakeupTimerRegister = 0x14,
+            CalibrationRegister = 0x18,
+            AlarmARegister = 0x1c,
+            AlarmBRegister = 0x20,
+            WriteProtectionRegister = 0x24,
+            SubSecondRegister = 0x28,
+            ShiftControlRegister = 0x2c,
+            TimestampTimeRegister = 0x30,
+            TimestampDateRegister = 0x34,
+            TimestampSubSecondRegister = 0x38,
+            ClockCalibrationRegister = 0x3c,
+            TamperAndAlternateFunctionConfigurationRegister = 0x40,
+            AlarmASubSecondRegister = 0x44,
+            AlarmBSubSecondRegister = 0x48,
+            OptionRegister = 0x4c,
+            BackupStart = 0x50,
+            BackupEnd = 0x9c
+        }
 
         private class TimerConfig
         {
@@ -1179,32 +1206,6 @@ namespace Antmicro.Renode.Peripherals.Timers
             Day,
             Month,
             Year
-        }
-
-        private enum Registers
-        {
-            TimeRegister = 0x0,
-            DateRegister = 0x4,
-            ControlRegister = 0x8,
-            ISR = 0xc,
-            PrescalerRegister = 0x10,
-            WakeupTimerRegister = 0x14,
-            CalibrationRegister = 0x18,
-            AlarmARegister = 0x1c,
-            AlarmBRegister = 0x20,
-            WriteProtectionRegister = 0x24,
-            SubSecondRegister = 0x28,
-            ShiftControlRegister = 0x2c,
-            TimestampTimeRegister = 0x30,
-            TimestampDateRegister = 0x34,
-            TimestampSubSecondRegister = 0x38,
-            ClockCalibrationRegister = 0x3c,
-            TamperAndAlternateFunctionConfigurationRegister = 0x40,
-            AlarmASubSecondRegister = 0x44,
-            AlarmBSubSecondRegister = 0x48,
-            OptionRegister = 0x4c,
-            BackupStart = 0x50,
-            BackupEnd = 0x9c
         }
     }
 }
