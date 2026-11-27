@@ -103,6 +103,20 @@ public partial class ARM_EthosU55
         Registers.ComponentId2.Define(this, 0x05);
         Registers.ComponentId3.Define(this, 0xB1);
 
+        // AXI_LIMIT registers affect AXI bus transactions which we don't simulate
+        Registers.AxiLimit0.Define(this)
+            .WithIgnoredBits(0, 32);
+        Registers.AxiLimit1.Define(this)
+            .WithIgnoredBits(0, 32);
+        Registers.AxiLimit2.Define(this)
+            .WithIgnoredBits(0, 32);
+        Registers.AxiLimit3.Define(this)
+            .WithIgnoredBits(0, 32);
+
+        // REGIONCFG affects AXI transaction budgets which we don't simulate
+        Registers.RegionConfig.Define(this)
+            .WithIgnoredBits(0, 32);
+
         Registers.BasePointer0.DefineMany(this, BasePointerCount,
             (register, index) =>
             {
