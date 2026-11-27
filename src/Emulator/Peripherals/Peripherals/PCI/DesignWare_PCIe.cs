@@ -379,9 +379,6 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
     // This value can be arbitrary, and is presumably set by the SoC designer/integrator
     public uint Type { get; set; }
 
-    // Exposed, so the user can override e.g. supported link speed
-    public PCIeCapability PCIeCapabilityStructure { get; private set; }
-
     public const VersionID SupportedVersion = VersionID.DW_PCIE_VER_562A;
 
     Dictionary<PCIAddress, IPCIePeripheral> IPCIeBridge.DownstreamPCIePeripherals => registeredPCIePeripherals;
@@ -412,8 +409,6 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
 
     private void SetupPCIeSpace()
     {
-        PCIeCapabilityStructure = GetPCIeCapability();
-
         PCIeCapabilityStructure.SetSupportedLinkSpeeds(
             PCIeCapability.PCIeLinkSpeeds.GTs_2_5 |
             PCIeCapability.PCIeLinkSpeeds.GTs_5_0 |

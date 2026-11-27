@@ -84,12 +84,9 @@ namespace Antmicro.Renode.Peripherals.PCI
             WriteDoubleWordToBar(bar, offset, value);
         }
 
-        public PCIeCapability GetPCIeCapability(int nth = 0)
-        {
-            return capabilities.Values.OfType<PCIeCapability>().Skip(nth).First();
-        }
-
         public virtual string OffsetToString(long offset) => configurationMapper.ToString(offset) ?? "<undefined>";
+
+        public PCIeCapability PCIeCapabilityStructure { get; private set; }
 
         public ushort DeviceId { get; set; }
 
@@ -113,7 +110,7 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public virtual byte SubordinateBus => (byte)(subordinateBus?.Value ?? 0);
 
-        public virtual bool IsLinkDisabled => GetPCIeCapability().IsLinkDisabled;
+        public virtual bool IsLinkDisabled => PCIeCapabilityStructure?.IsLinkDisabled ?? false;
 
         public const byte PCIeCapabilitiesOffset = 0x70;
 
@@ -279,7 +276,8 @@ namespace Antmicro.Renode.Peripherals.PCI
 
             registers = new DoubleWordRegisterCollection(this, registerMap);
 
-            AddCapability(PCIeCapabilitiesOffset, new PCIeCapability(this, deviceType));
+            PCIeCapabilityStructure = new PCIeCapability(this, deviceType);
+            AddCapability(PCIeCapabilitiesOffset, PCIeCapabilityStructure);
         }
 
         protected virtual void WriteDoubleWordToBar(uint bar, long offset, uint value)
