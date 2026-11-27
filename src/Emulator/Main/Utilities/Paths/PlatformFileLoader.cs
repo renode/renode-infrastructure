@@ -24,17 +24,6 @@ namespace Antmicro.Renode.Utilities
             return fullPath;
         }
 
-        public static string CopyPlatformFile(string filename)
-        {
-            var baseFile = FindPlatformFile(filename);
-            var file = TemporaryFilesManager.Instance.GetTemporaryFile();
-
-            File.Copy(baseFile, file, true);
-            Logger.Log(LogLevel.Noisy, $"Copying platform file {filename} to {file}");
-
-            return file;
-        }
-
         public static bool TryFindPlatformFile(string filename, out string path)
         {
             var filePath = Path.Combine("platform-lib", RuntimeInfo.RID, filename);
