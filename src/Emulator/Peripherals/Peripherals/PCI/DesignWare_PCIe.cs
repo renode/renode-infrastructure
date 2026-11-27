@@ -22,11 +22,11 @@ namespace Antmicro.Renode.Peripherals.PCI;
 
 // Low part of DBI space can be accessed by byte or word length reads (containing PCIe header)
 [AllowedTranslations(AllowedTranslation.ByteToDoubleWord | AllowedTranslation.WordToDoubleWord)]
-// Ideally, we'd inherit from `PCIeRootComplex`, but this peripheral can also function in the endpoint mode
-public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPeripheral, IHasMappedRegisters, IAbsoluteAddressAware, IPeripheralContainer<PCIeBasePeripheral, NumberRegistrationPoint<int>>
+public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDoubleWordPeripheral, IHasMappedRegisters, IAbsoluteAddressAware, IPeripheralContainer<IPCIePeripheral, PCIAddress>
 {
-    public DesignWare_PCIe(IMachine machine, uint iATUInboundRegions = 8, uint iATUOutboundRegions = 8, uint iATUAlignmentBits = 12, uint iATUHighLimitBits = 8, bool isEndpoint = false, bool hasVendorStubs = false)
-        : base(isEndpoint ? HeaderType.Endpoint : HeaderType.Bridge)
+    public DesignWare_PCIe(IMachine machine, PCIeRootComplex rootComplex, uint iATUInboundRegions = 8, uint iATUOutboundRegions = 8, uint iATUAlignmentBits = 12, uint iATUHighLimitBits = 8,
+        bool isEndpoint = false, bool hasVendorStubs = false)
+        : base(isEndpoint ? PCIeDeviceType.PCIExpressEndpoint : PCIeDeviceType.RootPortOfPCIExpressRootComplex)
     {
         if(isEndpoint)
         {
@@ -52,6 +52,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
         this.machine = machine;
         // If unimplemented registers behave as Write-Readback
         this.hasVendorStubs = hasVendorStubs;
+        this.rootComplex = rootComplex;
 
         iatuRegistersCollection = new(this);
         dbiRegistersCollection = new(this);
@@ -117,21 +118,26 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
         LinkStatus = LinkStateL0;
     }
 
-    public IEnumerable<NumberRegistrationPoint<int>> GetRegistrationPoints(PCIeBasePeripheral peripheral)
+    public IEnumerable<PCIAddress> GetRegistrationPoints(IPCIePeripheral peripheral)
     {
-        return registeredPCIePeripherals.Keys.Select(e => new NumberRegistrationPoint<int>(e));
+        return registeredPCIePeripherals.Keys;
     }
 
-    public void Register(PCIeBasePeripheral peripheral, NumberRegistrationPoint<int> registrationPoint)
+    public void Register(IPCIePeripheral peripheral, PCIAddress registrationPoint)
     {
-        if(!registeredPCIePeripherals.TryAdd(registrationPoint.Address, peripheral))
+        if(registrationPoint.Device != 0)
+        {
+            // This assumption is based on the driver's behavior
+            throw new RegistrationException($"This controller can only have device 0 registered behind the bridge, tried to register at {registrationPoint}");
+        }
+        if(!registeredPCIePeripherals.TryAdd(registrationPoint, peripheral))
         {
             throw new RegistrationException($"The specified registration point: {registrationPoint} is already in use.");
         }
         machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
     }
 
-    public void Unregister(PCIeBasePeripheral peripheral)
+    public void Unregister(IPCIePeripheral peripheral)
     {
         var toRemove = registeredPCIePeripherals.Where(x => x.Value.Equals(peripheral)).Select(x => x.Key).ToList();
         if(toRemove.Count == 0)
@@ -243,8 +249,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
 
         if(region.TargetSpace == PCIeSpace.Configuration)
         {
-            // The cast is safe
-            if(!registeredPCIePeripherals.TryGetValue((int)region.Bus, out var peripheral))
+            if(!rootComplex.TryGetPeripheral(new PCIAddress(region.Bus, region.Device, region.Function), out var peripheral))
             {
                 // This path is used in the discovery process, so it's not visible by default
                 this.Log(LogLevel.Debug, "No peripheral registered for iATU target: {0}, configured for 0x{1:X}, bus 0x{2:X}, device 0x{3:X}, write failed",
@@ -283,13 +288,15 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
 
         if(region.TargetSpace == PCIeSpace.Configuration)
         {
-            // The cast is safe
-            if(!registeredPCIePeripherals.TryGetValue((int)region.Bus, out var peripheral))
+            if(!rootComplex.TryGetPeripheral(new PCIAddress(region.Bus, region.Device, region.Function), out var peripheral))
             {
                 // This path is used in the discovery process, so it's not visible by default
-                this.Log(LogLevel.Debug, "No peripheral registered for iATU target: {0}, configured for 0x{1:X}, bus 0x{2:X}, device 0x{3:X}, read failed",
-                    region.TargetSpace, currentAccessAbsoluteAddress, region.Bus, region.Device);
-                return 0x0;
+                this.Log(LogLevel.Debug,
+                    $"No peripheral registered for iATU target: {region.TargetSpace}, " +
+                    $"configured for 0x{currentAccessAbsoluteAddress:X}, " +
+                    $"bus 0x{region.Bus:X}, device 0x{region.Device:X}, read failed (returning 0x{uint.MaxValue:X})"
+                );
+                return uint.MaxValue;
             }
             return peripheral.ConfigurationReadDoubleWord(offset);
         }
@@ -326,6 +333,10 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
                 bar, peripheral.GetName(), range);
         }
     }
+
+    public override bool IsLinkDisabled => base.IsLinkDisabled || !LinkIsUp;
+
+    public IEnumerable<IRegistered<IPCIePeripheral, PCIAddress>> Children => registeredPCIePeripherals.Select(x => Registered.Create(x.Value, x.Key));
 
     // By default, Link is up and pretrained (see: `Reset()` method)
     // For debug purposes it's possible to override this behavior before starting the simulation
@@ -367,9 +378,9 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
     // Exposed, so the user can override e.g. supported link speed
     public PCIeCapability PCIeCapabilityStructure { get; private set; }
 
-    public IEnumerable<IRegistered<PCIeBasePeripheral, NumberRegistrationPoint<int>>> Children => registeredPCIePeripherals.Select(x => Registered.Create(x.Value, new NumberRegistrationPoint<int>(x.Key)));
-
     public const VersionID SupportedVersion = VersionID.DW_PCIE_VER_562A;
+
+    Dictionary<PCIAddress, IPCIePeripheral> IPCIeBridge.DownstreamPCIePeripherals => registeredPCIePeripherals;
 
     protected readonly Dictionary<long, uint> vendorRegisters = new();
 
@@ -378,8 +389,10 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
         var matchedRegion = outboundATUs.Where(e => e.DoesAddressHit(absoluteAddress));
         if(matchedRegion.Count() > 1)
         {
-            this.Log(LogLevel.Error, "Overlapping iATU regions found for 0x{0:X}, indices: {1}, when {2}",
-                absoluteAddress, Misc.PrettyPrintCollectionHex(matchedRegion.Select(e => e.Idx)), value is not null ? "writing: 0x{value:X}" : "reading");
+            this.Log(LogLevel.Error,
+                $"Tried to {(value is null ? "read from" : $"write 0x{value:X} to")} " +
+                $"0x{absoluteAddress:X} but iATU regions overlap for that address: {Misc.PrettyPrintCollectionHex(matchedRegion.Select(e => e.Idx))}"
+            );
             return null;
         }
 
@@ -432,7 +445,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
             .WithReservedBits(30, 2)
             .WithFlag(29, FieldMode.Read, valueProviderCallback: _ => LinkInTraining, name: "Link in training")
             .WithReservedBits(5, 24)
-            .WithFlag(4, FieldMode.Read, valueProviderCallback: _ => LinkIsUp, name: "Link up")
+            .WithFlag(4, FieldMode.Read, valueProviderCallback: _ => LinkIsUp && !IsLinkDisabled, name: "Link up")
             .WithReservedBits(0, 4);
 
         RegistersDBI.PCIE_PORT_DEBUG0.Define(dbiRegistersCollection)
@@ -539,7 +552,8 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
     private readonly DoubleWordRegisterCollection iatuRegistersCollection;
     private readonly DoubleWordRegisterCollection dbiRegistersCollection;
 
-    private readonly Dictionary<int, PCIeBasePeripheral> registeredPCIePeripherals;
+    private readonly PCIeRootComplex rootComplex;
+    private readonly Dictionary<PCIAddress, IPCIePeripheral> registeredPCIePeripherals;
     private readonly BarContainer barContainer;
     private readonly IMachine machine;
     private readonly bool hasVendorStubs;
@@ -643,11 +657,11 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IDoubleWordPerip
         public ulong LimitAddress => (limit.Value | alignmentMask) | (!enableUpperLimit.Value ? 0 : ((upperLimit.Value & highLimitMask) << 32));
 
         // Aliases for accessing the Configuration Space
-        public ulong Bus => GetConfigurationField(lowerTarget.Value, 24, 8);
+        public byte Bus => (byte)GetConfigurationField(lowerTarget.Value, 24, 8);
 
-        public ulong Device => GetConfigurationField(lowerTarget.Value, 19, 5);
+        public byte Device => (byte)GetConfigurationField(lowerTarget.Value, 19, 5);
 
-        public ulong Function => GetConfigurationField(lowerTarget.Value, 16, 3);
+        public byte Function => (byte)GetConfigurationField(lowerTarget.Value, 16, 3);
 
         public PCIeSpace TargetSpace { get; private set; }
 

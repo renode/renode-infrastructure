@@ -13,7 +13,7 @@ namespace Antmicro.Renode.Peripherals.PCI
     [AllowedTranslations(AllowedTranslation.WordToDoubleWord)]
     public class PIIX : PCIeEndpoint
     {
-        public PIIX(PCIHost_Bridge parent) : base()
+        public PIIX(PCIHost_Bridge parent) : base(isLegacy: true)
         {
             VendorId = 0x8086;
             DeviceId = 0x7010;

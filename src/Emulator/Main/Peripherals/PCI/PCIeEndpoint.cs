@@ -9,7 +9,8 @@ namespace Antmicro.Renode.Peripherals.PCI
     public abstract class PCIeEndpoint : PCIeBasePeripheral
     {
         //todo: add registers enum
-        public PCIeEndpoint() : base(HeaderType.Endpoint)
+        public PCIeEndpoint(bool isLegacy = false)
+            : base(isLegacy ? PCIeDeviceType.LegacyPCIExpressEndpoint : PCIeDeviceType.PCIExpressEndpoint)
         {
         }
     }

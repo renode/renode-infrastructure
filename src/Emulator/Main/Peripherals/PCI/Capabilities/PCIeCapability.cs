@@ -16,24 +16,28 @@ namespace Antmicro.Renode.Peripherals.PCI.Capabilities
     // Note: implementors of this class shall permit 16 bit access in addition to 32 bit access
     public class PCIeCapability : Capability
     {
-        public PCIeCapability(PCIeBasePeripheral parent) : base(parent, PCIeCapabilityId, PCIeCapabilitySize)
+        public PCIeCapability(PCIeBasePeripheral parent, PCIeDeviceType preciseDeviceType)
+            : base(parent, PCIeCapabilityId, PCIeCapabilitySize)
         {
             Registers.Add((long)PCIeCapabilityRegisters.PCIExpressCapabilitiesRegister, new DoubleWordRegister(parent)
                 .WithValueField(0, 8, FieldMode.Read, valueProviderCallback: _ => Id, name: "PCI Express Cap ID")
                 .WithValueField(8, 8, FieldMode.Read, valueProviderCallback: _ => NextCapability, name: "Next Cap Pointer")
                 .WithValueField(16, 4, FieldMode.Read, valueProviderCallback: _ => 0x2 /* current specification */, name: "Capability Version")
-                .WithEnumField(20, 4, FieldMode.Read, valueProviderCallback: (DeviceType _) => parent.HeaderType.HasFlag(HeaderType.Bridge) ? DeviceType.RootPortOfPCIExpressRootComplex : DeviceType.PCIExpressEndpoint, name: "Device/Port Type") // this is a guess and an approximation to the two types of devices we have
+                .WithEnumField(20, 4, FieldMode.Read, valueProviderCallback: (PCIeDeviceType _) => preciseDeviceType, name: "Device/Port Type")
                 .WithFlag(24, FieldMode.Read, valueProviderCallback: _ => false, name: "Slot Implemented")
                 .WithTag("Interrupt Message Number", 25, 5)
                 .WithReservedBits(30, 1)
                 .WithFlag(31, FieldMode.Read, valueProviderCallback: _ => false, name: "Flit Mode Supported ")
             );
 
+            // Per PCIe Base Spec (Link Control Register), Link Disable is only applicable to ports with a downstream PCIe link
+            var linkDisableMode = preciseDeviceType.HasDownstreamLink ? FieldMode.Read | FieldMode.Write : FieldMode.Read;
+
             Registers.Add((long)PCIeCapabilityRegisters.LinkStatusAndControl, new DoubleWordRegister(parent)
                 .WithTag("Active State Power Management Control", 0, 2)
                 .WithTaggedFlag("PTM Propagation Delay Adaptation Interpretation B", 2)
                 .WithTaggedFlag("Read Completion Boundary", 3)
-                .WithFlag(4, out linkDisabled, name: "Link Disable")
+                .WithFlag(4, out linkDisabled, linkDisableMode, name: "Link Disable")
                 .WithTaggedFlag("Retrain Link", 5)
                 .WithTaggedFlag("Common Clock Configuration", 6)
                 .WithTaggedFlag("Extended Synch", 7)
@@ -219,19 +223,6 @@ namespace Antmicro.Renode.Peripherals.PCI.Capabilities
             GTs_16_0 = (1 << 3),
             GTs_32_0 = (1 << 4),
             GTs_64_0 = (1 << 5),
-        }
-
-        private enum DeviceType
-        {
-            PCIExpressEndpoint = 0x0,
-            LegacyPCIExpressEndpoint = 0x1,
-            RootPortOfPCIExpressRootComplex = 0x4,
-            UpstreamPortOfPCIExpressSwitch = 0x5,
-            DownstreamPortOfPCIExpressSwitch = 0x6,
-            PCIExpressToPCIBridge = 0x7,
-            PCIToPCIExpressBridge = 0x8,
-            RootComplexIntegratedEndpoint = 0x9,
-            RootComplexEventCollector = 0xA,
         }
     }
 }

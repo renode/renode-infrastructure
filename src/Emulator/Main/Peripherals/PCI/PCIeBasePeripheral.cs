@@ -40,6 +40,11 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public uint MemoryReadDoubleWord(uint bar, long offset)
         {
+            if(!memorySpaceEnabled.Value)
+            {
+                this.Log(LogLevel.Warning, $"Trying to read from BAR {bar}, offset 0x{offset:X}, but Memory Space Enable bit is not set, returning 0");
+                return 0;
+            }
             if(bar >= baseAddressRegisters.Length || baseAddressRegisters[bar] == null)
             {
                 this.Log(LogLevel.Warning, "Trying to read from unimplemented BAR {0}, offset 0x{1:X}.", bar, offset);
@@ -55,6 +60,11 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public void MemoryWriteDoubleWord(uint bar, long offset, uint value)
         {
+            if(!memorySpaceEnabled.Value)
+            {
+                this.Log(LogLevel.Warning, $"Trying to write to BAR {bar}, offset 0x{offset:X}, value 0x{value:X}, but Memory Space Enable bit is not set.");
+                return;
+            }
             if(bar >= baseAddressRegisters.Length || baseAddressRegisters[bar] == null)
             {
                 this.Log(LogLevel.Warning, "Trying to write to unimplemented BAR {0}, offset 0x{1:X}, value 0x{2:X}.", bar, offset, value);
@@ -93,14 +103,17 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public HeaderType HeaderType { get; }
 
+        public virtual byte SecondaryBus => (byte)(secondaryBus?.Value ?? 0);
+
+        public virtual byte SubordinateBus => (byte)(subordinateBus?.Value ?? 0);
+
+        public virtual bool IsLinkDisabled => GetPCIeCapability().IsLinkDisabled;
+
         public const byte PCIeCapabilitiesOffset = 0x70;
 
-        protected PCIeBasePeripheral(HeaderType headerType)
+        protected PCIeBasePeripheral(PCIeDeviceType deviceType)
         {
-            if(!IsHeaderAcceptable(headerType))
-            {
-                throw new ConstructionException($"Currently only devices of type {HeaderType.Bridge} or {HeaderType.Endpoint} are supported.");
-            }
+            var headerType = deviceType.ToHeaderType();
             configurationMapper = new RegisterMapper(typeof(RegistersCommon));
             configurationMapper.RegisterEnumMapping(typeof(PCIeCapability.PCIeCapabilityRegisters), PCIeCapabilitiesOffset);
             if(headerType == HeaderType.Bridge)
@@ -112,7 +125,7 @@ namespace Antmicro.Renode.Peripherals.PCI
                 configurationMapper.RegisterEnumMapping(typeof(RegistersEndpoint));
             }
             this.HeaderType = headerType;
-            this.baseAddressRegisters = new BaseAddressRegister[headerType.MaxNumberOfBARs()];
+            this.baseAddressRegisters = new BaseAddressRegister[HeaderType.MaxNumberOfBARs()];
             var registerMap = new Dictionary<long, DoubleWordRegister>
             {
                 {(long)RegistersCommon.DeviceAndVendorId, new DoubleWordRegister(this)
@@ -120,9 +133,12 @@ namespace Antmicro.Renode.Peripherals.PCI
                     .WithValueField(16, 16, FieldMode.Read, valueProviderCallback: _ => DeviceId)
                 },
                 {(long)RegistersCommon.StatusAndConfiguration, new DoubleWordRegister(this) //unsupported fields do not have to be implemented. Maybe we should move it to inheriting classes?
-                    //First 16 bits: command register. RW. Writing 0 to these fields should effectively disable all accesses but the configuration accesses
+                    // First 16 bits: command register. RW. Writing 0 to these fields should effectively disable all accesses but the configuration accesses
+                    // I/O space is not implemented in Renode, so hardwired to 0
                     .WithTaggedFlag("I/O Space", 0)
-                    .WithTaggedFlag("Memory Space", 1)
+                    // Normally Memory Space should be set for all bridges upstream to properly propagate packets
+                    // Since Renode doesn't model the full TLP routing, it's only required to set it in the target device
+                    .WithFlag(1, out memorySpaceEnabled, name: "Memory Space")
                     .WithTaggedFlag("Bus Master", 2)
                     .WithTaggedFlag("Special Cycles", 3)
                     .WithTaggedFlag("Memory Write and Invalidate Enable", 4)
@@ -136,7 +152,7 @@ namespace Antmicro.Renode.Peripherals.PCI
                     //Second 16 bits: status register. W1C.
                     .WithTaggedFlag("Interrupt Status", 19)
                     .WithFlag(20, FieldMode.Read, valueProviderCallback: _ => capabilities.Any(), name: "Capabilities List")
-                    .WithTaggedFlag("66 MHz Capabale", 21)
+                    .WithTaggedFlag("66 MHz Capable", 21)
                     .WithReservedBits(22, 1)
                     .WithTaggedFlag("Fast Back-to-Back capable", 23)
                     .WithTaggedFlag("Master Data Parity Error", 24)
@@ -156,7 +172,7 @@ namespace Antmicro.Renode.Peripherals.PCI
                 {(long)RegistersCommon.Header, new DoubleWordRegister(this)
                     .WithTag("Cacheline Size", 0, 8)
                     .WithTag("Latency Timer", 8, 8)
-                    .WithEnumField(16, 8, FieldMode.Read, valueProviderCallback: (HeaderType _) => headerType)
+                    .WithEnumField(16, 8, FieldMode.Read, valueProviderCallback: (HeaderType _) => HeaderType)
                     .WithTag("BIST", 24, 8)
                 },
                 {(long)RegistersCommon.Capabilities, new DoubleWordRegister(this)
@@ -174,8 +190,42 @@ namespace Antmicro.Renode.Peripherals.PCI
                 },
             };
 
-            if(headerType == HeaderType.Bridge)
+            if(HeaderType == HeaderType.Bridge)
             {
+                registerMap.Add((long)RegistersBridge.SubordinateSecondaryPrimaryBuses, new DoubleWordRegister(this)
+                    // The bus above us, useful in Bus Mastering (EP->RC communication, where EP is an initiator)
+                    // Currently it's unused in Renode but Linux needs to write to it to finish the bus enumeration.
+                    .WithValueField(0, 8, name: "Primary Bus Number")
+                    // Secondary Bus, used to determine the number of the bus downstream in relation to this bridge (immediately behind the bridge)
+                    .WithValueField(8, 8, out secondaryBus, name: "Secondary Bus Number")
+                    // Subordinate Bus is the highest reachable bus number downstream
+                    .WithValueField(16, 8, out subordinateBus, name: "Subordinate Bus Number")
+                    // In PCIe, hardwired to zero
+                    .WithValueField(24, 8, FieldMode.Read, valueProviderCallback: _ => 0x0, name: "Secondary Latency Timer")
+                );
+
+                registerMap.Add((long)RegistersBridge.SecondaryStatusAndIOLimitBase, new DoubleWordRegister(this)
+                    // I/O Space is currently unsupported in Renode. Any writes will be discarded
+                    .WithTag("I/O Base", 0, 8, silent: true)
+                    .WithTag("I/O Limit", 8, 8, silent: true)
+                    .WithReservedBits(16, 5)
+                    // Some of these flags are meant to be hardwired to 0 in PCIe standard
+                    // Others are for errors that Renode doesn't simulate
+                    // 66 MHz is hardwired to zero in PCIe
+                    .WithFlag(21, FieldMode.Read, valueProviderCallback: _ => false, name: "66 MHz capable")
+                    .WithReservedBits(22, 1)
+                    // Hardwired to zero in PCIe
+                    .WithFlag(23, FieldMode.Read, valueProviderCallback: _ => false, name: "Fast Back-to-Back Transactions Capable")
+                    .WithTaggedFlag("Master Data Parity Error", 24)
+                    // Hardwired to zero in PCIe
+                    .WithValueField(25, 2, FieldMode.Read, valueProviderCallback: _ => 0, name: "DEVSEL Timing")
+                    .WithTaggedFlag("Signaled Target Abort", 27)
+                    .WithTaggedFlag("Received Target Abort", 28)
+                    .WithTaggedFlag("Received Master Abort", 29)
+                    .WithTaggedFlag("Received System Error", 30)
+                    .WithTaggedFlag("Detected Parity Error", 31)
+                );
+
                 // Since Renode does not simulate TLP packets, there is no general concept of routing
                 // and these registers are R/W only, with no effect on the packet flow
                 // The BARs are instead registered directly into the Host's address space.
@@ -222,7 +272,8 @@ namespace Antmicro.Renode.Peripherals.PCI
             }
 
             registers = new DoubleWordRegisterCollection(this, registerMap);
-            AddCapability(PCIeCapabilitiesOffset, new PCIeCapability(this));
+
+            AddCapability(PCIeCapabilitiesOffset, new PCIeCapability(this, deviceType));
         }
 
         protected virtual void WriteDoubleWordToBar(uint bar, long offset, uint value)
@@ -299,12 +350,35 @@ namespace Antmicro.Renode.Peripherals.PCI
         protected readonly DoubleWordRegisterCollection registers;
         protected readonly RegisterMapper configurationMapper;
 
-        private bool IsHeaderAcceptable(HeaderType header)
+        private void EnsureHeaderAcceptable(HeaderType header, PCIeDeviceType? deviceType)
         {
             var headerWithoutMultiFunctionFlag = header & ~HeaderType.MultiFunctionDevice;
             //we do not check "HasFlag, because a) Endpoint == 0, b) they are mutually exclusive
-            return headerWithoutMultiFunctionFlag == HeaderType.Bridge || headerWithoutMultiFunctionFlag == HeaderType.Endpoint;
+            if(!(headerWithoutMultiFunctionFlag == HeaderType.Bridge || headerWithoutMultiFunctionFlag == HeaderType.Endpoint))
+            {
+                throw new ConstructionException($"Currently only devices of type {HeaderType.Bridge} and {HeaderType.Endpoint} are supported.");
+            }
+
+            if(deviceType is null)
+            {
+                // The device type, if unspecified, is going to be inferred based on the header and then it's always valid.
+                return;
+            }
+
+            if(header == HeaderType.Bridge && !deviceType.Value.IsValidBridgeType)
+            {
+                throw new ConstructionException($"{deviceType} is not a valid Bridge Type device.");
+            }
+            if(header == HeaderType.Endpoint && !deviceType.Value.IsValidEndpointType)
+            {
+                throw new ConstructionException($"{deviceType} is not a valid Endpoint Type device.");
+            }
         }
+
+        private readonly IValueRegisterField secondaryBus;
+        private readonly IValueRegisterField subordinateBus;
+
+        private readonly IFlagRegisterField memorySpaceEnabled;
 
         private readonly BaseAddressRegister[] baseAddressRegisters;
         private readonly SortedDictionary<byte, Capability> capabilities = new ();
@@ -327,7 +401,8 @@ namespace Antmicro.Renode.Peripherals.PCI
         // might be defined in RegistersCommon
         protected enum RegistersBridge
         {
-            SecondaryStatus = 0x1C,
+            SubordinateSecondaryPrimaryBuses = 0x18,
+            SecondaryStatusAndIOLimitBase = 0x1C,
             MemoryLimitBase = 0x20,
             PrefetchableMemoryLimitBase = 0x24,
             PrefetchableMemoryBaseUpper = 0x28,
