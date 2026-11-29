@@ -277,7 +277,7 @@ namespace Antmicro.Renode.Peripherals.UART
 
         private bool TrySyncTime()
         {
-            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+            if(machine.SystemBus.TryGetCurrentCPU(out var cpu) && cpu.OnPossessedThread)
             {
                 cpu.SyncTime();
                 return true;

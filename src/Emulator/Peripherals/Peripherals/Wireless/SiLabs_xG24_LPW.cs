@@ -1443,7 +1443,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
 
         private bool TrySyncTime()
         {
-            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+            if(machine.SystemBus.TryGetCurrentCPU(out var cpu) && cpu.OnPossessedThread)
             {
                 cpu.SyncTime();
                 return true;

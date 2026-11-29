@@ -198,7 +198,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
 
         protected bool TrySyncTime()
         {
-            if(CurrentCpu != null)
+            if(CurrentCpu != null && CurrentCpu.OnPossessedThread)
             {
                 CurrentCpu.SyncTime();
                 return true;
