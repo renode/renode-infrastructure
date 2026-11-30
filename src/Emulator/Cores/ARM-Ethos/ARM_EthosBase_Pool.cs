@@ -17,11 +17,6 @@ namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
 public abstract partial class ARM_EthosBase
 {
-    protected virtual bool ValidatePoolingOperationRegisters()
-    {
-        return true;
-    }
-
     protected bool ExecutePool(ushort parameter, out FeatureMapTiles? output)
     {
         output = null;
@@ -43,7 +38,7 @@ public abstract partial class ARM_EthosBase
         {
             return false;
         }
-        if(!ValidatePoolingOperationRegisters() || !TryGetAccumulatorBits(out var accumulatorBits))
+        if(!TryGetAccumulatorBits(out var accumulatorBits))
         {
             return false;
         }
@@ -56,29 +51,10 @@ public abstract partial class ARM_EthosBase
 
         var geometry = DecodePoolGeometry(accumulatorBits);
 
-        if(mode == PoolMode.ReduceSum)
+        // Model-specific TRM rules
+        if(!ValidatePoolConfiguration(mode, geometry, upscale, accumulatorInput, activation))
         {
-            // Table 4-127: channel reduction supports 1x1 upscaling only.
-            if(upscale != IfmUpscaleMode.None)
-            {
-                this.ErrorLog("Channel reduction does not support IFM upscale");
-                return false;
-            }
-        }
-        else
-        {
-            // Table 4-124: max pooling only supports nearest-neighbor upscale.
-            if(upscale == IfmUpscaleMode.InsertZeros && mode == PoolMode.Max)
-            {
-                this.ErrorLog("Max pooling only supports nearest-neighbor IFM upscale");
-                return false;
-            }
-            // Padding is applied after upscale, so a 2x2 upscale must use a stride of 1x1.
-            if(upscale != IfmUpscaleMode.None && (geometry.StrideX != 1 || geometry.StrideY != 1))
-            {
-                this.ErrorLog("A 2x2 IFM upscale requires a stride of 1x1");
-                return false;
-            }
+            return false;
         }
 
         // An upscaled IFM is stored at half size, rounded up: (InputWidth + 1) / 2.
@@ -102,15 +78,6 @@ public abstract partial class ARM_EthosBase
         var writesOfm = GetActivationStorage(FeatureMap.Ofm) != TileStorage.None;
         if(writesOfm && !TryReadFeatureMap(FeatureMap.Ofm, geometry.OutputWidth, geometry.OutputHeight, geometry.OutputDepth, out output))
         {
-            return false;
-        }
-
-        // TODO: Validate all configuration options
-        // Table 4-124: a 40-bit accumulator is only available for average
-        // pooling without padding; Table 4-127 allows it for reduction.
-        if(accumulatorBits == 40 && (mode == PoolMode.Max || (mode == PoolMode.Average && geometry.HasPadding)))
-        {
-            this.ErrorLog("A 40-bit accumulator is not supported for {0} pooling", mode);
             return false;
         }
 
@@ -234,6 +201,8 @@ public abstract partial class ARM_EthosBase
     protected abstract bool TryGetPoolMode(ushort parameter, out PoolMode mode);
 
     protected abstract RescaleMode GetRescaleMode(PoolMode mode, bool hasPadding);
+
+    protected abstract bool ValidatePoolConfiguration(PoolMode mode, PoolGeometry geometry, IfmUpscaleMode upscale, AccumulatorInput accumulatorInput, FusedActivation activation);
 
     private PoolGeometry DecodePoolGeometry(int accumulatorBits)
     {

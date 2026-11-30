@@ -288,6 +288,50 @@ public partial class ARM_EthosU85
         return (TileStorage)((precision >> 14) & 0b11);
     }
 
+    // U85 TRM read_ifm asserts.
+    private bool ValidateIfm(IfmUpscaleMode upscale, int strideX, int strideY)
+    {
+        // check for 2x2 upscale of this IFM
+        if(upscale != IfmUpscaleMode.None && (strideX != 1 || strideY != 1 || IsChained(FeatureMap.Ifm)))
+        {
+            this.ErrorLog("IFM upscale requires a kernel stride of 1 and a non-chained IFM");
+            return false;
+        }
+        var (signed, byteLength) = DecodeActivationType(commandRegisters.IfmPrecision, isOfm: false);
+        return ValidateZeroPoint(FeatureMap.Ifm, byteLength, signed);
+    }
+
+    // U85 TRM read_ifm2 asserts.
+    private bool ValidateIfm2(bool readAccumulator, int accumulatorBits = 32)
+    {
+        var (signed, byteLength) = DecodeActivationType(commandRegisters.Ifm2Precision, isOfm: false);
+        var (expectedSigned, expectedByteLength) = readAccumulator
+            ? (true, accumulatorBits == 48 ? 8 : 4)
+            : DecodeActivationType(commandRegisters.IfmPrecision, isOfm: false);
+
+        if(signed != expectedSigned || byteLength != expectedByteLength)
+        {
+            if(readAccumulator)
+            {
+                this.ErrorLog("Accumulator input needs a signed {0}-bit IFM2", expectedByteLength * 8);
+            }
+            else
+            {
+                this.ErrorLog("IFM2 precision 0x{0:X4} must match IFM precision 0x{1:X4}",
+                    commandRegisters.Ifm2Precision, commandRegisters.IfmPrecision);
+            }
+            return false;
+        }
+        return ValidateZeroPoint(FeatureMap.Ifm2, byteLength, signed);
+    }
+
+    // U85 TRM write_ofm asserts.
+    private bool ValidateOfm()
+    {
+        // TODO: Add assertions
+        return true;
+    }
+
     // U85 TRM 3.6.4 microblock_depth()
     private uint GetMicroblockDepth()
     {
