@@ -177,7 +177,15 @@ public class Caliptra_KeyVault : BasicDoubleWordPeripheral, IKnownSize
                 parent.WarningLog("Key vault {0} has lock_write set; value not written", Idx);
                 return false;
             }
-            entry = newKey;
+            Array.Clear(entry);
+
+            if(newKey.Length > entry.Length)
+            {
+                parent.ErrorLog("Key vault {0}: trying to write {1} dwords, max entry size is {2}", Idx, newKey.Length, entry.Length);
+                return false;
+            }
+
+            Array.Copy(newKey, entry, newKey.Length);
             LastDword = newKey.Length - 1;
             Destination = destination;
             return true;
@@ -222,7 +230,7 @@ public class Caliptra_KeyVault : BasicDoubleWordPeripheral, IKnownSize
 
         public int Idx { get; }
 
-        private uint[] entry;
+        private readonly uint[] entry;
         private readonly IPeripheral parent;
     }
 
