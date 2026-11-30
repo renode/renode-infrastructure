@@ -347,7 +347,7 @@ namespace Antmicro.Renode.Peripherals.UART
             machine.ClockSource.ExecuteInLock(delegate
             {
                 var txIrq = ((txCompleteInterruptEnable.Value && txCompleteInterrupt.Value)
-                             || (txBufferLevelInterruptEnable.Value && txBufferLevelInterrupt.Value));
+                             || (txBufferLevelInterruptEnable.Value));
                 TransmitIRQ.Set(txIrq);
 
                 var rxIrq = ((rxDataValidInterruptEnable.Value && rxDataValidInterrupt.Value)
@@ -391,7 +391,6 @@ namespace Antmicro.Renode.Peripherals.UART
             else
             {
                 TransmitCharacter(data);
-                txBufferLevelInterrupt.Value = true;
                 txCompleteInterrupt.Value = true;
                 UpdateInterrupts();
             }
@@ -509,7 +508,9 @@ namespace Antmicro.Renode.Peripherals.UART
             {
                     {(long)Registers.InterruptFlag, new DoubleWordRegister(this)
                     .WithFlag(0, out txCompleteInterrupt, name: "TXCIF")
-                    .WithFlag(1, out txBufferLevelInterrupt, name: "TXFLIF")
+                    // TX is instantaneous, so the TX FIFO is always below the level threshold and TXFL cannot stay cleared
+                    // when we are transmitting data
+                    .WithFlag(1, valueProviderCallback: _ => transmitterEnableFlag.Value, name: "TXFLIF")
                     .WithFlag(2, out rxDataValidInterrupt, name: "RXFLIF")
                     .WithFlag(3, out rxBufferFullInterrupt, name: "RXFULLIF")
                     .WithFlag(4, out rxOverflowInterrupt, name: "RXOFIF")
@@ -531,7 +532,10 @@ namespace Antmicro.Renode.Peripherals.UART
                     .WithFlag(24, name: "AUTOBAUDDONEIF")
                     .WithFlag(25, name: "RXTOIF")
                     .WithReservedBits(26, 6)
-                    .WithWriteCallback((_, __) => UpdateInterrupts())
+                    .WithWriteCallback((_, __) =>
+                    {
+                        UpdateInterrupts();
+                    })
                 },
                 {(long)Registers.InterruptEnable, new DoubleWordRegister(this)
                     .WithFlag(0, out txCompleteInterruptEnable, name: "TXCIEN")
@@ -685,7 +689,6 @@ namespace Antmicro.Renode.Peripherals.UART
                         {
                             transmitterEnableFlag.Value = true;
                             txWakeupCleared = false;
-                            txBufferLevelInterrupt.Value = true;
                             UpdateInterrupts();
                             UpdateEm1pRequest();
                         }
@@ -811,7 +814,6 @@ namespace Antmicro.Renode.Peripherals.UART
         private uint deferredActionsMask = 0;
         private ISPIPeripheral spiSlaveDevice;
         private IFlagRegisterField txCompleteInterrupt;
-        private IFlagRegisterField txBufferLevelInterrupt;
         private IFlagRegisterField rxDataValidInterrupt;
         private IFlagRegisterField rxBufferFullInterrupt;
         private IFlagRegisterField rxOverflowInterrupt;
