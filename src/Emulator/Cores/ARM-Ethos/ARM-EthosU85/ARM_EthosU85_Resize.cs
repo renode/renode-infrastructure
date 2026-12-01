@@ -84,10 +84,10 @@ public partial class ARM_EthosU85
         // The resize accumulator is int31_t for 8-bit input and int39_t for signed 16-bit input (U85 TRM 3.10.11).
         var accumulatorBits = ifmByteLength == 1 ? 31 : 39;
 
-        var activation = default(FusedActivation);
+        FusedActivation? activation = null;
         if(ofmByteLength != 8)
         {
-            if(!TryPrepareActivation(out activation) || !ValidateOutputZeroPoint(FeatureMap.Ofm, activation))
+            if(!TryPrepareActivation(out activation) || !ValidateOutputZeroPoint(FeatureMap.Ofm, (FusedActivationU85)activation))
             {
                 return false;
             }
@@ -170,7 +170,7 @@ public partial class ARM_EthosU85
                     }
                     if(ofmByteLength != 8)
                     {
-                        outputValue = ActivationStage(outputValue, activation);
+                        outputValue = ActivationStage(outputValue, activation!);
                     }
 
                     if(!WriteOfmValue(oy, ox, oc, outputValue))

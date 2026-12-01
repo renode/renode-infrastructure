@@ -7,6 +7,7 @@
 
 using System;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Utilities;
@@ -129,6 +130,11 @@ public abstract partial class ARM_EthosBase
             throw new ArgumentOutOfRangeException(nameof(mode));
         }
         return (long)(((Int128)acc + rounding) >> shift);
+    }
+
+    protected static (long Minimum, long Maximum) GetActivationRange(int byteLength, bool signed)
+    {
+        return (signed ? -(1L << (8 * byteLength - 1)) : 0, (1L << (8 * byteLength - (signed ? 1 : 0))) - 1);
     }
 
     // Decode the activation type of an xFM precision register.
@@ -330,6 +336,12 @@ public abstract partial class ARM_EthosBase
     protected int GetElementByteLength(FeatureMap map) => GetElementType(map).ByteLength;
 
     protected abstract bool TryGetAccumulatorBits(out int accumulatorBits);
+
+    protected abstract bool TryPrepareActivation([NotNullWhen(true)] out FusedActivation? activation);
+
+    protected abstract long ActivationStage(long value, FusedActivation activation);
+
+    protected class FusedActivation;
 
     protected enum FeatureMap
     {

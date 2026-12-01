@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Utilities;
@@ -30,9 +31,9 @@ public partial class ARM_EthosU85
     }
 
     // U85 TRM 3.6.7 activation()
-    protected override bool TryPrepareActivation(out FusedActivation activation)
+    protected override bool TryPrepareActivation([NotNullWhen(true)] out FusedActivation? returnActivation)
     {
-        activation = default;
+        returnActivation = null;
         var register = commandRegisters.Activation;
         var function = (register >> 0) & 0x1F;
         var clipRange = ((register >> 12) & 1) == 0 ? ActivationClipRange.B16 : ActivationClipRange.None;
@@ -68,25 +69,36 @@ public partial class ARM_EthosU85
             return false;
         }
 
+        var outputByteLength = GetElementByteLength(FeatureMap.Ofm);
         var outputSigned = IsSigned(FeatureMap.Ofm);
-        activation = new FusedActivation
+        var activation = new FusedActivationU85
         {
             ClipRange = clipRange,
             OutputZeroPoint = GetZeroPoint(FeatureMap.Ofm, outputSigned),
             ClipMinimum = outputSigned ? (short)commandRegisters.ActivationMin : commandRegisters.ActivationMin,
             ClipMaximum = outputSigned ? (short)commandRegisters.ActivationMax : commandRegisters.ActivationMax,
             OutputSigned = outputSigned,
+            OutputByteLength = outputByteLength,
         };
         if(clipRange == ActivationClipRange.B16 && activation.ClipMinimum > activation.ClipMaximum)
         {
             this.ErrorLog("Activation minimum exceeds maximum");
             return false;
         }
+
+        returnActivation = activation;
         return true;
     }
 
-    protected override long ActivationStage(long value, FusedActivation activation)
+    protected override long ActivationStage(long value, FusedActivation baseActivation)
     {
+        var activation = (FusedActivationU85)baseActivation;
+
+        if(activation.OutputByteLength == 8)
+        {
+            return value;
+        }
+
         // The activation input is int32, including after a wider rescale.
         value = unchecked((int)(value + activation.OutputZeroPoint));
 
@@ -146,7 +158,7 @@ public partial class ARM_EthosU85
         return true;
     }
 
-    private bool ValidateOutputZeroPoint(FeatureMap map, FusedActivation activation)
+    private bool ValidateOutputZeroPoint(FeatureMap map, FusedActivationU85 activation)
     {
         var value = GetZeroPoint(map, activation.OutputSigned);
         // U85 TRM 3.10.57: these limits are independent of OFM precision.
@@ -387,13 +399,14 @@ public partial class ARM_EthosU85
         return true;
     }
 
-    private struct FusedActivation
+    private class FusedActivationU85 : FusedActivation
     {
         public ActivationClipRange ClipRange;
         public long OutputZeroPoint;
         public long ClipMinimum;
         public long ClipMaximum;
         public bool OutputSigned;
+        public int OutputByteLength;
     }
 
     private enum ActivationReverse

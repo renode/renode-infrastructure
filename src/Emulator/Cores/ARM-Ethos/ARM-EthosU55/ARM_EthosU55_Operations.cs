@@ -7,10 +7,13 @@
 
 using System;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Utilities;
+
+#nullable enable
 
 namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
@@ -37,9 +40,9 @@ public partial class ARM_EthosU55
 
     // Decode and validate the NPU_SET_ACTIVATION register (TRM 4.4, 0x125) for the
     // output unit and resolve the lookup table location for LUT activations.
-    protected override bool TryPrepareActivation(out FusedActivation activation)
+    protected override bool TryPrepareActivation([NotNullWhen(true)] out FusedActivation? returnActivation)
     {
-        activation = default;
+        returnActivation = null;
         var register = commandRegisters.Activation;
         var kind = register & 0xF;
         var clipRange = (register >> 12) & 0xF;
@@ -111,7 +114,7 @@ public partial class ARM_EthosU55
             _ => (true, 2),
         };
 
-        activation = new FusedActivation
+        var activation = new FusedActivationU55
         {
             Function = function,
             InputByteLength = rangeByteLength,
@@ -128,6 +131,7 @@ public partial class ARM_EthosU55
         }
         if(function != ActivationKind.Lut)
         {
+            returnActivation = activation;
             return true;
         }
 
@@ -165,12 +169,15 @@ public partial class ARM_EthosU55
         activation.TableOffset = tableOffset;
 
         (activation.LookupMinimum, activation.LookupMaximum) = GetActivationRange(rangeByteLength, rangeSigned);
+
+        returnActivation = activation;
         return true;
     }
 
     // U85 TRM activation()
-    protected override long ActivationStage(long value, FusedActivation activation)
+    protected override long ActivationStage(long value, FusedActivation baseActivation)
     {
+        var activation = (FusedActivationU55)baseActivation;
         value += activation.OutputZeroPoint;
 
         if(activation.Function == ActivationKind.Lut)
@@ -228,11 +235,6 @@ public partial class ARM_EthosU55
             2 => RoundingMode.Natural,
             _ => null,
         };
-    }
-
-    private static (long Minimum, long Maximum) GetActivationRange(int byteLength, bool signed)
-    {
-        return (signed ? -(1L << (8 * byteLength - 1)) : 0, (1L << (8 * byteLength - (signed ? 1 : 0))) - 1);
     }
 
     // U85 TRM rescale
@@ -777,10 +779,11 @@ public partial class ARM_EthosU55
             this.ErrorLog("IFM2 scalar broadcast is not supported for a 32-bit IFM");
             return false;
         }
-        if(!TryPrepareActivation(out var activation))
+        if(!TryPrepareActivation(out var activationBase))
         {
             return false;
         }
+        var activation = (FusedActivationU55)activationBase;
         var inputByteLength = GetElementByteLength(FeatureMap.Ifm);
         if(!ValidateZeroPoint(FeatureMap.Ifm, inputByteLength, IsSigned(FeatureMap.Ifm))
             || (!isUnary && !ValidateZeroPoint(FeatureMap.Ifm2, inputByteLength, IsSigned(FeatureMap.Ifm2)))
@@ -939,7 +942,7 @@ public partial class ARM_EthosU55
         return true;
     }
 
-    private long ApplyActivation(FusedActivation activation, long value)
+    private long ApplyActivation(FusedActivationU55 activation, long value)
     {
         switch(activation.Function)
         {
@@ -954,7 +957,7 @@ public partial class ARM_EthosU55
         }
     }
 
-    private long LookupActivationTable(FusedActivation activation, long index)
+    private long LookupActivationTable(FusedActivationU55 activation, long index)
     {
         index = Math.Clamp(index, activation.LookupMinimum, activation.LookupMaximum);
 
@@ -1432,7 +1435,7 @@ public partial class ARM_EthosU55
         public readonly byte[][] Buffers = new byte[4][];
     }
 
-    private struct FusedActivation
+    private class FusedActivationU55 : FusedActivation
     {
         public ActivationKind Function;
         public int InputByteLength;

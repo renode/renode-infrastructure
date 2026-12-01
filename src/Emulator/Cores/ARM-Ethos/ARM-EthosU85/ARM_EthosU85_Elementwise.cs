@@ -83,7 +83,7 @@ public partial class ARM_EthosU85
         var (ifmSigned, ifmByteLength) = DecodeActivationType(commandRegisters.IfmPrecision, isOfm: false);
         if((!ifmScalar && !ValidateZeroPoint(FeatureMap.Ifm, ifmByteLength, ifmSigned))
             || (useIfm2 && !ValidateZeroPoint(FeatureMap.Ifm2, ifmByteLength, ifmSigned))
-            || !ValidateOutputZeroPoint(FeatureMap.Ofm, activation))
+            || !ValidateOutputZeroPoint(FeatureMap.Ofm, (FusedActivationU85)activation))
         {
             return false;
         }
