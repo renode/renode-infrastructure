@@ -58,7 +58,7 @@ namespace Antmicro.Renode.Logging
         public readonly IDictionary<string, Dictionary<string, LogLevel>> PeripheralsCustomLogLevel;
     }
 
-    public static class Logger
+    public static partial class Logger
     {
         public static void AddBackend(ILoggerBackend backend, string name, bool overwrite = false)
         {

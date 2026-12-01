@@ -1,0 +1,254 @@
+﻿<#@ template language="C#" #>
+<#@ import namespace="System.Collections.Generic" #>
+//
+// Copyright (c) 2010-2026 Antmicro
+//
+// This file is licensed under the MIT License.
+// Full license text is available in 'licenses/MIT.txt'.
+//
+
+/********************************************************
+*
+* Warning!
+* This file was generated automatically.
+* Please do not edit. Changes should be made in the
+* appropriate *.tt file.
+*
+*/
+
+using System;
+using System.Runtime.CompilerServices;  // for InterpolatedStringHandler and InterpolatedStringHandlerArguments
+using System.Text;
+
+using Antmicro.Renode.Core;
+
+// Interpolated string handler structs are interleaved with methods using them and getting rid of that would overcomplicate the template.
+#pragma warning disable renode_class_members_order
+
+#nullable enable
+
+namespace Antmicro.Renode.Logging;
+
+public static partial class Logger
+{
+<#
+string[] logLevelNames = ["Noisy", "Debug", "Info", "Warning", "Error"];
+for(int i = -1; i < logLevelNames.Length; i++)
+{
+    // The first iteration is for generating log methods with `LogLevel level` parameter and a handler struct for them.
+    var levelUnknown = i == -1;
+
+    string logLevelName = null;
+    if(!levelUnknown)
+    {
+        logLevelName = logLevelNames[i];
+        // Newline between iterations but not before the first one.
+#>
+
+<#
+    }
+
+    var namePrefix = logLevelName ?? "";
+    var stringHandlerName = $"{namePrefix}LogInterpolatedStringHandler";
+
+    var logLevel = levelUnknown ? "level" : $"LogLevel.{logLevelName}";
+    var levelArgument = levelUnknown ? "level, " : "";
+    var levelParameter = levelUnknown ? "LogLevel level, " : "";
+
+    var handlerArgument = levelUnknown ? "[InterpolatedStringHandlerArgument(nameof(level))] " : "";
+    var logParameters = levelParameter + handlerArgument + $"{stringHandlerName} handler";
+#>
+    public static void <#= namePrefix #>Log(this IEmulationElement e, <#= logParameters #>)
+    {
+        LogAs(e, <#= levelArgument #>handler);
+    }
+
+    public static void <#= namePrefix #>Log(<#= logParameters #>)
+    {
+        LogAs(null, <#= levelArgument #>handler);
+    }
+
+    private static void LogAs(object? o, <#= logParameters #>)
+    {
+        // Log level was lower than `minLevel` in the `<#= stringHandlerName #>` constructor.
+        // Level isn't compared with `minLevel` here so that `handler.ToString()` isn't called even if `minLevel` changed after
+        // the handler's construction.
+        if(!handler.Valid)
+        {
+            return;
+        }
+
+        var emulationManager = EmulationManager.Instance;
+        if(emulationManager != null)
+        {
+            ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, <#= logLevel #>, handler.ToString());
+        }
+    }
+
+    [InterpolatedStringHandler]
+    public struct <#= stringHandlerName #>
+    {
+        // Enables passing regular strings to the methods with <#= stringHandlerName #> argument.
+        // Otherwise, even `""` isn't accepted as an argument (although `$""` is).
+        public static implicit operator <#= stringHandlerName #>(string message)
+        {
+            return new <#= stringHandlerName #>(message);
+        }
+
+        // The constructor params is the only difference between string handler structs for different log levels
+        // but there's no way to pass `level` to this constructor if the method doesn't have an argument with LogLevel
+        // which is the case for `NoisyLog` etc. methods.
+        //
+        // The last `out bool` param, if set to `false` in the constructor, prevents calling `Append*` for any argument.
+        public <#= stringHandlerName #>(int literalLength, int _, <#= levelParameter #>out bool minLevelReached)
+        {
+            Valid = minLevelReached = <#= logLevel #> >= minLevel;
+            if(!Valid)
+            {
+                return;
+            }
+
+            builder = new StringBuilder(literalLength);
+<#
+    if(levelUnknown)
+    {
+        // Level is saved to make sure `AddPrefix` is called with the same log level.
+#>
+            Level = level;
+<#
+    }
+#>
+        }
+
+        private <#= stringHandlerName #>(string message)
+        {
+            builder = new StringBuilder(message);
+            Valid = true;
+        }
+
+        /// <summary>Adds a prefix that is a lazily-evaluated interpolated string itself.</summary>
+        public void AddPrefix(<#= logParameters #>)
+        {
+            if(!Valid || !handler.Valid)
+            {
+                return;
+            }
+
+<#
+    if(levelUnknown)
+    {
+        // Level check for the handler supporting all levels to make sure the same `level` was passed.
+#>
+            // Level can be null if it's an implicitly-converted string.
+            if((Level ?? level) != level)
+            {
+                throw new ArgumentException($"AddPrefix's '{nameof(level)}' argument has to match the one from handler's " +
+                                            $"constructor ({Level}), was: {level}");
+            }
+<#
+    }
+#>
+            Prefix = handler.ToString();
+        }
+<#
+    if(levelUnknown)
+    {
+        // These two `AddPrefix` methods without level don't apply to the level-specific handlers because the main
+        // method above doesn't require `level` for them. Prefixes with regular strings will be implicitly converted
+        // casted to the required handler struct.
+#>
+
+        /// <summary>
+        /// The only purpose of this obsolete method is to warn when `AddPrefix` is used with an interpolated string
+        /// but without `level` argument. Without this method, such calls would be handled by `AddPrefix(string)`, due
+        /// to implicit conversion of interpolated strings to strings, and prefix arguments would be always evaluated.
+        ///
+        /// The `AddPrefix(string)` method itself isn't obsolete as it's perfectly fine to use it with regular strings.
+        /// </summary>
+
+        [Obsolete($"Using {nameof(AddPrefix)} with interpolated string without passing level as the first argument " +
+                  $"is heavily discouraged; use the `AddPrefix(level, $\"...\") for lazy prefix evaluation")]
+        public void AddPrefix(DefaultInterpolatedStringHandler handler)
+        {
+            if(!Valid)
+            {
+                return;
+            }
+            Prefix = handler.ToString();
+        }
+
+        /// <remarks>
+        /// Consider using `AddPrefix(level, $"...")` with non-constant prefixes for lazy prefix evaluation.
+        /// </remarks>
+        public void AddPrefix(string prefix)
+        {
+            if(!Valid)
+            {
+                return;
+            }
+            Prefix = prefix;
+        }
+<#
+    }
+#>
+
+        public void AppendLiteral(string s)
+        {
+            builder!.Append(s);
+        }
+
+        public void AppendFormatted<T>(T entity)
+        {
+            builder!.Append(entity?.ToString());
+        }
+
+        public void AppendFormatted<T>(T formattable, string format)
+            where T : IFormattable
+        {
+            builder!.Append(formattable?.ToString(format, formatProvider: null));
+        }
+
+        // From https://learn.microsoft.com/en-us/dotnet/csharp/advanced-topics/performance/interpolated-string-handler
+        public void AppendFormatted<T>(T formattable, int alignment, string format)
+            where T : IFormattable
+        {
+            var formatString = $"{alignment}:{format}";
+            builder!.Append(string.Format($"{{0,{formatString}}}", formattable));
+        }
+
+        public override string ToString()
+        {
+            if(!Valid)
+            {
+                throw new ArgumentException($"{nameof(ToString)} called on an invalid interpolated string handler, i.e., " +
+                                            $"one that wasn't supposed to be evaluated due to an insufficient log level!");
+            }
+
+            if(Prefix is not null)
+            {
+                builder!.Insert(0, Prefix);
+            }
+            return builder!.ToString();
+        }
+<#
+    if(levelUnknown)
+    {
+        // Level is obvious in level-specific handlers.
+#>
+
+        public LogLevel? Level { get; }
+<#
+    }
+#>
+
+        public string? Prefix { get; private set; }
+
+        public bool Valid { get; }
+
+        // All uses marked with `!` because `Append*` aren't called on invalid handlers and `ToString` throws in such cases.
+        private readonly StringBuilder? builder;
+    }
+<#
+}
+#>
+}
