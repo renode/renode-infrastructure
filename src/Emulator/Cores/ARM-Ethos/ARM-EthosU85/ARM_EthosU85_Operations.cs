@@ -30,6 +30,37 @@ public partial class ARM_EthosU85
         return true;
     }
 
+    protected override bool TryGetRoundingMode(FeatureMap map, [NotNullWhen(true)] out RoundingMode? mode, out int doubleRounding)
+    {
+        doubleRounding = commandRegisters.OfmScaleDoubleRound;
+        mode = null;
+        if(map == FeatureMap.Ofm)
+        {
+            mode = commandRegisters.OfmScaleRoundMode switch
+            {
+                0 => RoundingMode.DoubleSymmetric,
+                1 => RoundingMode.Natural,
+                2 => RoundingMode.DoubleAsymmetric,
+                3 => RoundingMode.Symmetric,
+                4 => RoundingMode.TruncateToZero,
+                5 => RoundingMode.TruncateToLower,
+                _ => null
+            };
+
+            if(mode == null)
+            {
+                return false;
+            }
+        }
+        else
+        {
+            this.ErrorLog("No support for rounding modes for different maps than Ofm");
+            return false;
+        }
+
+        return true;
+    }
+
     // U85 TRM 3.6.7 activation()
     protected override bool TryPrepareActivation([NotNullWhen(true)] out FusedActivation? returnActivation)
     {
@@ -259,20 +290,6 @@ public partial class ARM_EthosU85
         var roundMode = map == FeatureMap.Ifm ? commandRegisters.IfmScaleRoundMode : commandRegisters.Ifm2ScaleRoundMode;
         var mode = roundMode != 0 ? RoundingMode.Natural : RoundingMode.DoubleSymmetric;
         return unchecked((int)RoundedShiftRight(checked(value * scale), shift, mode, doubleRoundShift));
-    }
-
-    private RoundingMode GetOfmRoundingMode()
-    {
-        return commandRegisters.OfmScaleRoundMode switch
-        {
-            0 => RoundingMode.DoubleSymmetric,
-            1 => RoundingMode.Natural,
-            2 => RoundingMode.DoubleAsymmetric,
-            3 => RoundingMode.Symmetric,
-            4 => RoundingMode.TruncateToZero,
-            5 => RoundingMode.TruncateToLower,
-            _ => throw new InvalidOperationException("Reserved OFM rounding mode"),
-        };
     }
 
     private bool TryRescale(long accumulator, RescaleMode mode, out long result)

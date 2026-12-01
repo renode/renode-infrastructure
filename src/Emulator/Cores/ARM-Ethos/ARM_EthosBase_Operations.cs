@@ -360,6 +360,8 @@ public abstract partial class ARM_EthosBase
 
     protected abstract bool TryGetAccumulatorBits(out int accumulatorBits);
 
+    protected abstract bool TryGetRoundingMode(FeatureMap map, [NotNullWhen(true)] out RoundingMode? mode, out int doubleRounding);
+
     protected abstract bool TryPrepareActivation([NotNullWhen(true)] out FusedActivation? activation);
 
     protected abstract long ActivationStage(long value, FusedActivation activation);

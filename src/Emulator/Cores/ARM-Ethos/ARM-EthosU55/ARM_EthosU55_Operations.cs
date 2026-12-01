@@ -38,6 +38,15 @@ public partial class ARM_EthosU55
         }
     }
 
+    protected override bool TryGetRoundingMode(FeatureMap map, [NotNullWhen(true)] out RoundingMode? mode, out int doubleRounding)
+    {
+        // Always 0 on U55
+        doubleRounding = 0;
+
+        mode = DecodeRoundingMode(GetPrecision(map));
+        return mode != null;
+    }
+
     // Decode and validate the NPU_SET_ACTIVATION register (TRM 4.4, 0x125) for the
     // output unit and resolve the lookup table location for LUT activations.
     protected override bool TryPrepareActivation([NotNullWhen(true)] out FusedActivation? returnActivation)
@@ -586,11 +595,6 @@ public partial class ARM_EthosU55
         return true;
     }
 
-    private RoundingMode GetRoundingMode(FeatureMap map)
-    {
-        return DecodeRoundingMode(GetPrecision(map)) ?? throw new InvalidOperationException("Reserved rounding mode");
-    }
-
     // Validate the buffer and scheduling registers.
     private bool ValidateOperationRegisters(bool elementwise, bool useIfm2 = false)
     {
@@ -825,6 +829,26 @@ public partial class ARM_EthosU55
             }
         }
 
+        RoundingMode? inputRoundingMode = null;
+        RoundingMode? outputRoundingMode = null;
+
+        if(mode == ElementwiseMode.Add || mode == ElementwiseMode.Sub)
+        {
+            if(!TryGetRoundingMode(FeatureMap.Ifm, out inputRoundingMode, out _))
+            {
+                this.ErrorLog("Reserved IFM rounding mode");
+                return false;
+            }
+        }
+        if(mode == ElementwiseMode.Shr)
+        {
+            if(!TryGetRoundingMode(FeatureMap.Ofm, out outputRoundingMode, out _))
+            {
+                this.ErrorLog("Reserved OFM rounding mode");
+                return false;
+            }
+        }
+
         // Preserve memory between strided output elements and in channel padding.
         if(!TryReadFeatureMap(FeatureMap.Ofm, outputWidth, outputHeight, outputDepth, out output))
         {
@@ -873,10 +897,10 @@ public partial class ARM_EthosU55
                         result = operandA * operandB;
                         break;
                     case ElementwiseMode.Add:
-                        result = is32Bit ? operandA + operandB : ScaleAddSubOperands(operandA, operandB, 1);
+                        result = is32Bit ? operandA + operandB : ScaleAddSubOperands(operandA, operandB, 1, inputRoundingMode!.Value);
                         break;
                     case ElementwiseMode.Sub:
-                        result = is32Bit ? operandA - operandB : ScaleAddSubOperands(operandA, operandB, -1);
+                        result = is32Bit ? operandA - operandB : ScaleAddSubOperands(operandA, operandB, -1, inputRoundingMode!.Value);
                         break;
                     case ElementwiseMode.Min:
                         result = Math.Min(operandA, operandB);
@@ -902,7 +926,7 @@ public partial class ARM_EthosU55
                         break;
                     case ElementwiseMode.Shr:
                         // U55 permits only int32 inputs here, so scale_a/scale_b are identities.
-                        result = RoundedShiftRight(operandA, (int)(operandB & 31), GetRoundingMode(FeatureMap.Ofm));
+                        result = RoundedShiftRight(operandA, (int)(operandB & 31), outputRoundingMode!.Value);
                         rescaleMode = RescaleMode.None;
                         break;
                     case ElementwiseMode.Shl:
@@ -962,11 +986,10 @@ public partial class ARM_EthosU55
         return ReadValue(sharedBuffer, entryOffset, activation.EntryByteLength, activation.SignedEntries);
     }
 
-    private long ScaleAddSubOperands(long operandA, long operandB, int sign)
+    private long ScaleAddSubOperands(long operandA, long operandB, int sign, RoundingMode inputRoundingMode)
     {
         // Adapted from Vela's advanced_elementwise_add_sub_scale
         var scaleMode = (commandRegisters.IfmPrecision >> 8) & 0b11;
-        var inputRoundingMode = GetRoundingMode(FeatureMap.Ifm);
         var inputFixedShift = GetElementByteLength(FeatureMap.Ifm) == 1 ? 19 : 14;
 
         switch(scaleMode)

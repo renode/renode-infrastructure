@@ -107,6 +107,11 @@ public partial class ARM_EthosU85
             return false;
         }
 
+        if(!TryGetRoundingMode(FeatureMap.Ofm, out var outputRoundingMode, out var doubleRounding))
+        {
+            return false;
+        }
+
         var scalar = commandRegisters.OpScalar;
         this.DebugLog(
             "Elementwise {0}: output={1}x{2}x{3}, precision={4}/{5}, ifm broadcast=0x{6:X}, ifm2 broadcast=0x{7:X}, scalar={8}, activation=0x{9:X}",
@@ -169,8 +174,8 @@ public partial class ARM_EthosU85
                         result = RoundedShiftRight(
                             ScaleInput(FeatureMap.Ifm, operandA),
                             (int)(ScaleInput(FeatureMap.Ifm2, operandBValue) & 31),
-                            GetOfmRoundingMode(),
-                            commandRegisters.OfmScaleDoubleRound);
+                            outputRoundingMode.Value,
+                            doubleRounding);
                         rescaleMode = RescaleMode.None;
                         break;
                     case ElementwiseMode.Shl:
