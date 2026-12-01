@@ -1,0 +1,139 @@
+﻿<#@ template language="C#" #>
+<#@ import namespace="System.Collections.Generic" #>
+//
+// Copyright (c) 2010-2026 Antmicro
+//
+// This file is licensed under the MIT License.
+// Full license text is available in 'licenses/MIT.txt'.
+//
+
+/********************************************************
+*
+* Warning!
+* This file was generated automatically.
+* Please do not edit. Changes should be made in the
+* appropriate *.tt file.
+*
+*/
+
+using System;
+using System.Globalization;
+
+using Antmicro.Renode.Core;
+
+namespace Antmicro.Renode.Logging;
+
+// Private and public methods are interleaved and getting rid of that would overcomplicate the template.
+#pragma warning disable renode_class_members_order
+
+#nullable enable
+
+public static partial class Logger
+{
+<#
+// 10 seems rather excessive but, yeah, well, we do have quite a few logs with 5+ arguments.
+var maxArguments = 10u;
+
+string[] logLevelNames = ["", "Noisy", "Debug", "Info", "Warning", "Error"];
+foreach(var levelName in logLevelNames)
+{
+    if(levelName != "")
+    {
+        // Newline between iterations but not before the first one.
+#>
+
+<#
+    }
+
+    var levelArgument = levelName == "" ? "level" : $"LogLevel.{levelName}";
+
+    // The first two could be uninitialized here but `dotnet-t4` complains about the `else` case.
+    var commonParameters = "";
+    var messageWithArguments = "";
+    var parameterTypes = "";
+    for(uint i = 0; i <= maxArguments + 1; i++)
+    {
+        // -1 is the case with array of arguments.
+        var argumentsCount = (int)i - 1;
+
+        if(argumentsCount <= 0)
+        {
+            // These are modified immediately for the objects arrray case, see `if` below.
+            commonParameters = (levelName == "" ? "LogLevel level, " : "") + "string message";
+            messageWithArguments = "message";
+        }
+        else
+        {
+            commonParameters += $", T{argumentsCount} arg{argumentsCount}";
+            messageWithArguments += $", arg{argumentsCount}";
+            if(argumentsCount == 1)
+            {
+                parameterTypes = "<T1>";
+            }
+            else
+            {
+                parameterTypes = parameterTypes.Trim(['<', '>']);
+                parameterTypes = $"<{parameterTypes}, T{argumentsCount}>";
+            }
+        }  // if(argumentsCount <= 0)
+
+        string obsoleteAttribute = "";
+        if(argumentsCount == -1)
+        {
+            // It has to end with newline so that `public ...` that follows is in the next line.
+            obsoleteAttribute = $"""
+                    [Obsolete("Methods allowing to pass array and more than {maxArguments} log arguments are obsolete and will be removed " +
+                        "in the near future! Pass interpolated string instead for improved performance")]
+
+                """;
+            commonParameters += ", params object[] args";
+            messageWithArguments += ", args";
+        }
+        else
+        {
+            // Newline between iterations but not before the first one.
+#>
+
+<#
+        }  // if(argumentsCount == -1)
+#>
+<#= obsoleteAttribute #>    public static void <#= levelName #>Log<#= parameterTypes #>(this IEmulationElement e, <#= commonParameters #>)
+    {
+        LogAs(e, <#= levelArgument #>, <#= messageWithArguments #>);
+    }
+
+<#= obsoleteAttribute #>    public static void <#= levelName #>Log<#= parameterTypes #>(<#= commonParameters #>)
+    {
+        LogAs(null, <#= levelArgument #>, <#= messageWithArguments #>);
+    }
+<#
+        // There are no level-specific versions of these methods
+        if(levelName == "")
+        {
+            // `string.Format` is only called if there are any arguments (including `-1`, so the arguments array case).
+            var messageFormatting = argumentsCount == 0 ? "message" : $"string.Format(CultureInfo.InvariantCulture, {messageWithArguments})";
+#>
+
+<#= obsoleteAttribute #>    public static void LogAs<#= parameterTypes #>(object? o, <#= commonParameters #>)
+    {
+        // The inner log method is only skipped if the level of this message is lower than the level set
+        // for any source on any backend. This means that setting any element's log level to Debug will
+        // make all Debug and higher logs get sent to the backends.
+        if(level < minLevel)
+        {
+            return;
+        }
+
+        var emulationManager = EmulationManager.Instance;
+        if(emulationManager is not null)
+        {
+            var formattedMessage = <#= messageFormatting #>;
+            ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, level, formattedMessage);
+        }
+    }
+<#
+        }  // if(levelName == "")
+    }  // for
+}  // foreach
+#>
+}
