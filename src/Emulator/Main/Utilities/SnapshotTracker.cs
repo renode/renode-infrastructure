@@ -70,7 +70,7 @@ namespace Antmicro.Renode.Utilities
         {
             if(snapshotsByPath.TryGetValue(path, out var overridenSnapshot))
             {
-                Logger.LogAs(this, LogLevel.Debug, $"Newly created snapshot '{path}' overriden an existing one created at timestamp {overridenSnapshot.TimeStamp}");
+                this.DebugLog($"Newly created snapshot '{path}' overriden an existing one created at timestamp {overridenSnapshot.TimeStamp}");
                 snapshots.Remove(overridenSnapshot);
             }
 
@@ -163,7 +163,7 @@ namespace Antmicro.Renode.Utilities
         {
             foreach(var removedSnapshot in snapshotsToRemove)
             {
-                Logger.LogAs(this, LogLevel.Debug, $"Snapshot '{removedSnapshot.Path}' created at timestamp {removedSnapshot.TimeStamp} is no longer available, it was likely deleted by external software");
+                this.DebugLog($"Snapshot '{removedSnapshot.Path}' created at timestamp {removedSnapshot.TimeStamp} is no longer available, it was likely deleted by external software");
                 snapshots.Remove(removedSnapshot);
                 snapshotsByPath.Remove(removedSnapshot.Path);
             }

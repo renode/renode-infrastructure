@@ -53,12 +53,12 @@ namespace Antmicro.Renode.Utilities
             {
                 if(!SocketsManager.Instance.TryDropSocket(server))
                 {
-                    Logger.LogAs(this, LogLevel.Debug, "Failed to drop socket from the manager");
+                    Logger.DebugLog("Failed to drop socket from the manager");
                 }
             }
             try
             {
-                Logger.LogAs(this, LogLevel.Debug, "Shutting down socket");
+                Logger.DebugLog("Shutting down socket");
                 socket?.Shutdown(SocketShutdown.Both);
             }
             finally
@@ -189,7 +189,7 @@ namespace Antmicro.Renode.Utilities
             {
                 if(!stopRequested)
                 {
-                    Logger.LogAs(this, LogLevel.Info, $"Got exception when writing to socket: {e}");
+                    Logger.InfoLog($"Got exception when writing to socket: {e}");
                 }
             }
             catch(ObjectDisposedException)
@@ -366,11 +366,11 @@ namespace Antmicro.Renode.Utilities
             {
                 if(!stopRequested)
                 {
-                    Logger.LogAs(this, LogLevel.Info, $"Got exception when reading from socket: {e}");
+                    Logger.InfoLog($"Got exception when reading from socket: {e}");
                 }
             }
 
-            Logger.LogAs(this, LogLevel.Debug, "Client disconnected, stream closed.");
+            Logger.DebugLog("Client disconnected, stream closed.");
             cancellationToken.Cancel();
             enqueuedEvent.Set();
         }
