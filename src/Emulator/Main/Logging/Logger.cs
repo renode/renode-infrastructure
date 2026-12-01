@@ -341,7 +341,8 @@ namespace Antmicro.Renode.Logging
             var emulationManager = EmulationManager.Instance;
             if(emulationManager != null)
             {
-                ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, type, message, args);
+                var formattedMessage = args?.Length > 0 ? string.Format(CultureInfo.InvariantCulture, message, args) : message;
+                ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, type, formattedMessage);
             }
         }
 
@@ -367,7 +368,8 @@ namespace Antmicro.Renode.Logging
             var emulationManager = EmulationManager.Instance;
             if(emulationManager != null)
             {
-                ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, type, message, arg1);
+                var formattedMessage = string.Format(CultureInfo.InvariantCulture, message, arg1);
+                ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, type, formattedMessage);
             }
         }
 
@@ -380,7 +382,8 @@ namespace Antmicro.Renode.Logging
             var emulationManager = EmulationManager.Instance;
             if(emulationManager != null)
             {
-                ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, type, message, arg1, arg2);
+                var formattedMessage = string.Format(CultureInfo.InvariantCulture, message, arg1, arg2);
+                ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, type, formattedMessage);
             }
         }
 
@@ -393,7 +396,8 @@ namespace Antmicro.Renode.Logging
             var emulationManager = EmulationManager.Instance;
             if(emulationManager != null)
             {
-                ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, type, message, arg1, arg2, arg3);
+                var formattedMessage = string.Format(CultureInfo.InvariantCulture, message, arg1, arg2, arg3);
+                ((ActualLogger)emulationManager.CurrentEmulation.CurrentLogger).ObjectInnerLog(o, type, formattedMessage);
             }
         }
 
@@ -582,13 +586,9 @@ namespace Antmicro.Renode.Logging
                 return logSourcesMap.TryGetId(source, out id);
             }
 
-            public void ObjectInnerLog(object o, LogLevel type, string message, params object[] args)
+            public void ObjectInnerLog(object o, LogLevel type, string message)
             {
                 int sourceId = (o == null) ? -1 : GetOrCreateSourceId(o);
-                if(args?.Length > 0)
-                {
-                    message = string.Format(CultureInfo.InvariantCulture, message, args);
-                }
 
                 var virtualTimestamp = EmulationManager.Instance.CurrentEmulation.MasterTimeSource.ElapsedVirtualTime;
                 var hostTimestamp = CustomDateTime.Now;
