@@ -40,7 +40,7 @@ namespace Antmicro.Renode.Peripherals.SPI.SFDP
 
                 if(!ParameterIdToSFDPParameterDictionary.TryGetValue(parameterId, out var factory))
                 {
-                    Logger.WarningLog(null, "Unsupported parameterID {0:X2} encountered.", parameterId);
+                    Logger.WarningLog($"Unsupported parameterID encountered: {parameterId:X2}");
                     paramDictionary.Add(ptr, new UnrecognizedParameter(parameterId, parameterBuffer));
                     continue;
                 }
@@ -53,7 +53,7 @@ namespace Antmicro.Renode.Peripherals.SPI.SFDP
                 }
                 catch
                 {
-                    Logger.WarningLog(null, "Cannot decode SFDP parameter (parameterId: {0:X2}).", parameterId);
+                    Logger.WarningLog($"Cannot decode SFDP parameter (parameterId: {parameterId:X2}), buffer: {Misc.PrettyPrintCollectionHex(parameterBuffer)}");
                     paramDictionary.Add(ptr, new UnrecognizedParameter(parameterId, parameterBuffer));
                     continue;
                 }
