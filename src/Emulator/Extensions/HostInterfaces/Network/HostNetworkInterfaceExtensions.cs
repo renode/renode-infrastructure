@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -26,7 +26,7 @@ namespace Antmicro.Renode.HostInterfaces.Network
             }
             else if(RuntimeInfo.IsMacOS())
             {
-                Logger.Warning("OsX Tap Interface is obsolete and will be removed in a future release. Please use CreateVmnetHelper instead.");
+                Logger.WarningLog("OSX Tap Interface is obsolete and will be removed in a future release. Please use CreateVmnetHelper instead");
                 if(persistent)
                 {
                     throw new RecoverableException("Persitent TAP is not available on OS X.");

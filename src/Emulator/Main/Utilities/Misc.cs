@@ -1906,7 +1906,7 @@ namespace Antmicro.Renode.Utilities
                 using(var destination = new FileStream(libraryFile, FileMode.Open, FileAccess.Write, FileShare.None))
                 {
                     libraryStream.Copy(destination);
-                    Logger.Noisy(String.Format("Library copied to {0}.", libraryFile));
+                    Logger.NoisyLog($"Library copied to {libraryFile}");
                 }
                 return libraryFile;
             }

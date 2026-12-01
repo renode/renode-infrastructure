@@ -100,7 +100,7 @@ namespace Antmicro.Renode.Peripherals.CPU.Disassembler
             if(!cache.ContainsKey(key))
             {
                 IFlaglessDisassembler disas = new LLVMDisasWrapper(model, triple, alternateDialect, cpu.DisassemblyHexFormatting);
-                Logger.Info($"Created new disassembler for triple {triple}, cpu {model}{(alternateDialect ? " with alternate dialect" : "")}");
+                Logger.InfoLog($"Created new disassembler for triple {triple}, cpu {model}{(alternateDialect ? " with alternate dialect" : "")}");
                 if(!xtensaSupportWarningIssued && triple == "xtensa")
                 {
                     Logger.Log(LogLevel.Warning, "The disassembler for Xtensa is currently an experimental feature in Renode");
@@ -138,7 +138,7 @@ namespace Antmicro.Renode.Peripherals.CPU.Disassembler
                 {
                     if(LLVMDisasBindings.LlvmCreateDisasmCpuWithFlags == null)
                     {
-                        Logger.Warning("Old version of libllvm-disas is in use, unable to specify disassembly flags");
+                        Logger.WarningLog("Old version of libllvm-disas is in use, unable to specify disassembly flags");
                         context = LLVMDisasBindings.LlvmCreateDisasmCpu(triple, cpu);
                     }
                     else

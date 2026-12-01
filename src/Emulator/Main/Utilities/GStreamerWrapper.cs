@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -25,7 +25,7 @@ namespace Antmicro.Renode.Peripherals.Video
             }
             catch(DllNotFoundException)
             {
-                Logger.Warning("Unable to load shared library for GStreamer");
+                Logger.WarningLog("Unable to load shared library for GStreamer");
                 return null;
             }
         }
@@ -42,7 +42,7 @@ namespace Antmicro.Renode.Peripherals.Video
             }
             catch(DllNotFoundException)
             {
-                Logger.Warning("Unable to load shared library for GStreamer");
+                Logger.WarningLog("Unable to load shared library for GStreamer");
             }
         }
 
@@ -82,7 +82,7 @@ namespace Antmicro.Renode.Peripherals.Video
                 }
                 catch(DllNotFoundException)
                 {
-                    Logger.Warning("Unable to load shared library for GStreamer");
+                    Logger.WarningLog("Unable to load shared library for GStreamer");
                     initialized = false;
                 }
             }
@@ -111,7 +111,7 @@ namespace Antmicro.Renode.Peripherals.Video
                     }
                 }
             }
-            Logger.Warning($"{codec} encoder was requested but none of {Misc.PrettyPrintCollection(priority)} were available");
+            Logger.WarningLog($"{codec} encoder was requested but none of {Misc.PrettyPrintCollection(priority)} were available");
             return null;
         }
 

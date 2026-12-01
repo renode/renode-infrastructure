@@ -154,27 +154,27 @@ namespace Antmicro.Renode.Logging
             LogAs(null, type, message, arg1, arg2, arg3);
         }
 
-        public static void Error(string message)
+        public static void ErrorLog(string message)
         {
             LogAs(null, LogLevel.Error, message);
         }
 
-        public static void Warning(string message)
+        public static void WarningLog(string message)
         {
             LogAs(null, LogLevel.Warning, message);
         }
 
-        public static void Info(string message)
+        public static void InfoLog(string message)
         {
             LogAs(null, LogLevel.Info, message);
         }
 
-        public static void Debug(string message)
+        public static void DebugLog(string message)
         {
             LogAs(null, LogLevel.Debug, message);
         }
 
-        public static void Noisy(string message)
+        public static void NoisyLog(string message)
         {
             LogAs(null, LogLevel.Noisy, message);
         }
