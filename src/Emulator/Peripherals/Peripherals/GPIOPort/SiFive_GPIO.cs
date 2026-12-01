@@ -10,9 +10,9 @@ using System.Linq;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
-using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
-using Antmicro.Renode.Utilities;
+
+#nullable enable
 
 namespace Antmicro.Renode.Peripherals.GPIOPort
 {
@@ -21,54 +21,21 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         public SiFive_GPIO(IMachine machine) : base(machine, NumberOfPins)
         {
             locker = new object();
-            pins = new Pin[NumberOfPins];
 
             var registersMap = new Dictionary<long, DoubleWordRegister>
             {
-                {(long)Registers.PinValue, new DoubleWordRegister(this)
-                    .WithValueField(0, 32,
-                        valueProviderCallback: _ =>
-                        {
-                            var readOperations = pins.Select(x => (x.PinOperation & Operation.Read) != 0);
-                            var result = readOperations.Zip(State, (operation, state) => operation && state);
-                            return BitHelper.GetValueFromBitsArray(result);
-                        })
-                },
+                // Put before PinValue to avoid CS8602
                 {(long)Registers.PinInputEnable, new DoubleWordRegister(this)
-                    .WithValueField(0, 32,
-                        writeCallback: (_, val) =>
-                        {
-                            var bits = BitHelper.GetBits((uint)val);
-                            for(var i = 0; i < bits.Length; i++)
-                            {
-                                Misc.FlipFlag(ref pins[i].PinOperation, Operation.Read, bits[i]);
-                            }
-                        })
+                    .WithFlags(0, NumberOfPins, out inputEnable)
+                },
+                {(long)Registers.PinValue, new DoubleWordRegister(this)
+                    .WithFlags(0, NumberOfPins, FieldMode.Read, valueProviderCallback: (pin, _) => inputEnable[pin].Value && State[pin])
                 },
                 {(long)Registers.PinOutputEnable, new DoubleWordRegister(this)
-                    .WithValueField(0, 32,
-                        writeCallback: (_, val) =>
-                        {
-                            var bits = BitHelper.GetBits((uint)val);
-                            for (var i = 0; i < bits.Length; i++)
-                            {
-                                Misc.FlipFlag(ref pins[i].PinOperation, Operation.Write, bits[i]);
-                            }
-                        })
+                    .WithFlags(0, NumberOfPins, out outputEnable, changeCallback: (pin, _, __) => UpdateOutput(pin))
                 },
                 {(long)Registers.OutputPortValue, new DoubleWordRegister(this)
-                    .WithValueField(0, 32,
-                        writeCallback: (_, val) =>
-                        {
-                            lock(locker)
-                            {
-                                var bits = BitHelper.GetBits((uint)val);
-                                for(var i = 0; i < bits.Length; i++)
-                                {
-                                    SetPinValue(i, bits[i]);
-                                }
-                            }
-                        })
+                    .WithFlags(0, NumberOfPins, out outputValue, changeCallback: (pin, _, __) => UpdateOutput(pin))
                 },
                 {(long)Registers.FallInterruptPending, new DoubleWordRegister(this)
                     .WithFlags(0, 32, out fallInterruptPending, FieldMode.Read | FieldMode.WriteOneToClear)
@@ -133,17 +100,35 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
         public uint ReadDoubleWord(long offset)
         {
-            return registers.Read(offset);
+            lock(locker)
+            {
+                return registers.Read(offset);
+            }
         }
 
         public void WriteDoubleWord(long offset, uint value)
         {
-            registers.Write(offset, value);
+            lock(locker)
+            {
+                registers.Write(offset, value);
+            }
         }
 
         public override void OnGPIO(int number, bool value)
         {
-            SetPinValue(number, value);
+            if(!CheckPinNumber(number))
+            {
+                return;
+            }
+
+            lock(locker)
+            {
+                externalPinLevels[number] = value;
+                if(!outputEnable[number].Value)
+                {
+                    UpdatePinState(number, value);
+                }
+            }
         }
 
         public override void Reset()
@@ -152,6 +137,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             {
                 base.Reset();
                 registers.Reset();
+                Array.Clear(externalPinLevels, 0, externalPinLevels.Length);
                 foreach(var irq in IRQs)
                 {
                     irq.Unset();
@@ -165,57 +151,52 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
         private void UpdateInterrupts()
         {
-            lock(locker)
+            for(var i = 0; i < State.Length; i++)
             {
-                for(var i = 0; i < State.Length; i++)
-                {
-                    var value = State[i];
-                    highInterruptPending[i].Value = value;
-                    lowInterruptPending[i].Value = !value;
-                }
+                var value = State[i];
+                highInterruptPending[i].Value = value;
+                lowInterruptPending[i].Value = !value;
+            }
 
-                for(var i = 0; i < NumberOfPins; i++)
-                {
-                    var falling = fallInterruptEnable[i].Value && fallInterruptPending[i].Value;
-                    var rising = riseInterruptEnable[i].Value && riseInterruptPending[i].Value;
-                    var high = highInterruptEnable[i].Value && highInterruptPending[i].Value;
-                    var low = lowInterruptEnable[i].Value && lowInterruptPending[i].Value;
+            for(var i = 0; i < NumberOfPins; i++)
+            {
+                var falling = fallInterruptEnable[i].Value && fallInterruptPending[i].Value;
+                var rising = riseInterruptEnable[i].Value && riseInterruptPending[i].Value;
+                var high = highInterruptEnable[i].Value && highInterruptPending[i].Value;
+                var low = lowInterruptEnable[i].Value && lowInterruptPending[i].Value;
 
-                    IRQs[i].Set(falling || rising || high || low);
-                }
+                IRQs[i].Set(falling || rising || high || low);
             }
         }
 
-        private void SetPinValue(int i, bool value)
+        private void UpdateOutput(int pin)
         {
-            lock(locker)
-            {
-                if((pins[i].PinOperation & Operation.Write) == 0)
-                {
-                    this.Log(LogLevel.Warning, "Trying to write a pin that isn't configured for writing. Skipping.");
-                    return;
-                }
-
-                var interruptsEnabled = fallInterruptEnable[i].Value || riseInterruptEnable[i].Value || highInterruptEnable[i].Value || lowInterruptEnable[i].Value;
-                var prevState = State[i];
-                base.OnGPIO(i, value);
-                if(interruptsEnabled)
-                {
-                    /* We're handling these 2 interrupts here because we need to know previous pin's state.
-                       The other two are handled in UpdateInterrupts() */
-                    if(!prevState && value)
-                    {
-                        riseInterruptPending[i].Value = true;
-                    }
-                    else if(prevState && !value)
-                    {
-                        fallInterruptPending[i].Value = true;
-                    }
-                    UpdateInterrupts();
-                }
-                Connections[i].Set(value);
-            }
+            var enabled = outputEnable[pin].Value;
+            var value = enabled && outputValue[pin].Value;
+            UpdatePinState(pin, enabled ? value : externalPinLevels[pin]);
+            Connections[pin].Set(value);
         }
+
+        private void UpdatePinState(int pin, bool value)
+        {
+            var previousValue = State[pin];
+            State[pin] = value;
+
+            // Edge pending flags are latched on every transition, regardless of whether the interrupt is enabled.
+            if(!previousValue && value)
+            {
+                riseInterruptPending[pin].Value = true;
+            }
+            else if(previousValue && !value)
+            {
+                fallInterruptPending[pin].Value = true;
+            }
+            UpdateInterrupts();
+        }
+
+        private readonly IFlagRegisterField[] inputEnable;
+        private readonly IFlagRegisterField[] outputEnable;
+        private readonly IFlagRegisterField[] outputValue;
 
         private readonly IFlagRegisterField[] fallInterruptEnable;
         private readonly IFlagRegisterField[] fallInterruptPending;
@@ -228,22 +209,9 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
         private readonly DoubleWordRegisterCollection registers;
         private readonly object locker;
-        private readonly Pin[] pins;
+        private readonly bool[] externalPinLevels = new bool[NumberOfPins];
 
         private const int NumberOfPins = 32;
-
-        private struct Pin
-        {
-            public Operation PinOperation;
-        }
-
-        [Flags]
-        private enum Operation : long
-        {
-            Disabled = 0x0,
-            Read = 0x1,
-            Write = 0x2
-        }
 
         private enum Registers : long
         {
