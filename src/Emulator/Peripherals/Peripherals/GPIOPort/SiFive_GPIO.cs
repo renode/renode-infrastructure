@@ -1,5 +1,5 @@
 ﻿//
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -152,12 +152,17 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             {
                 base.Reset();
                 registers.Reset();
+                foreach(var irq in IRQs)
+                {
+                    irq.Unset();
+                }
             }
         }
 
         public long Size => 0x1000;
 
-        /* UpdateIterrupts() sets the value of Connections[i]. */
+        public readonly GPIO[] IRQs = Enumerable.Range(0, NumberOfPins).Select(_ => new GPIO()).ToArray();
+
         private void UpdateInterrupts()
         {
             lock(locker)
@@ -176,7 +181,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                     var high = highInterruptEnable[i].Value && highInterruptPending[i].Value;
                     var low = lowInterruptEnable[i].Value && lowInterruptPending[i].Value;
 
-                    Connections[i].Set(falling || rising || high || low);
+                    IRQs[i].Set(falling || rising || high || low);
                 }
             }
         }
@@ -208,10 +213,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                     }
                     UpdateInterrupts();
                 }
-                else
-                {
-                    Connections[i].Set(value);
-                }
+                Connections[i].Set(value);
             }
         }
 
