@@ -12,17 +12,20 @@ using System.Reflection;
 using Antmicro.Renode.Connectors;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
+using Antmicro.Renode.Peripherals;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.UnitTests.Mocks;
 
 using NUnit.Framework;
+
+#nullable enable
 
 namespace Antmicro.Renode.UnitTests
 {
     [TestFixture]
     public class GPIODetachingTests
     {
-        IMachine machine;
+        IMachine machine = null!;
 
         [SetUp]
         public void SetUp()
@@ -46,6 +49,16 @@ namespace Antmicro.Renode.UnitTests
 
             //assert
             Assert.AreEqual(1, connections.Count);
+        }
+
+        [Test]
+        public void ShouldDiscoverNamedGPIOCollectionProperty()
+        {
+            var sender = new PeripheralWithIRQCollection();
+            Assert.IsTrue(sender.HasGPIO());
+            var output = sender.GetGPIOs().Single();
+            Assert.AreEqual("IRQs[1]", output.Item1);
+            Assert.AreSame(sender.IRQs[1], output.Item2);
         }
 
         [Test]
@@ -316,7 +329,16 @@ namespace Antmicro.Renode.UnitTests
         {
             var bindingFlags = BindingFlags.Instance | BindingFlags.NonPublic;
             var field = type.GetField(fieldname, bindingFlags);
-            return field.GetValue(instance);
+            return field?.GetValue(instance) ?? throw new AssertionException($"Expected a value for {type.Name}.{fieldname}.");
+        }
+
+        private class PeripheralWithIRQCollection : IPeripheral
+        {
+            public void Reset()
+            {
+            }
+
+            public GPIO?[] IRQs { get; } = new[] { null, new GPIO() };
         }
     }
 }

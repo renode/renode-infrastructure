@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Reflection;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
@@ -29,25 +30,48 @@ namespace Antmicro.Renode.Peripherals
     {
         public static bool HasGPIO(this IPeripheral peripheral)
         {
-            return peripheral is INumberedGPIOOutput || peripheral.GetType().GetProperties().Any(x => x.PropertyType == typeof(GPIO));
+            return peripheral is INumberedGPIOOutput || GetNamedGPIOMembers(peripheral.GetType()).Any();
         }
 
         /// <summary>
-        /// This method returns connected GPIO endpoints of a given peripheral.
+        /// Enumerates the numbered and named GPIO outputs of a peripheral.
         /// </summary>
-        /// <returns>Collection of tuples: local GPIO name maped on endpoint to which it is connected. In case of INumberedGPIOOutput name is local number</returns>
+        /// <remarks>
+        /// Named GPIO collections are reported as <c>PropertyName[index]</c>, where the index is the position in the collection.
+        /// Null entries are skipped, but do not shift the index of the following entries.
+        /// </remarks>
+        /// <returns>Collection of tuples: local GPIO name mapped on endpoint to which it is connected. In case of INumberedGPIOOutput name is local number</returns>
         /// <param name="peripheral">Peripheral.</param>
         public static IEnumerable<Tuple<string, IGPIO>> GetGPIOs(this IPeripheral peripheral)
         {
-            IEnumerable<Tuple<string, IGPIO>> result = null;
-            var numberGPIOOuput = peripheral as INumberedGPIOOutput;
-            if(numberGPIOOuput != null)
+            if(peripheral is INumberedGPIOOutput numbered)
             {
-                result = numberGPIOOuput.Connections.Select(x => Tuple.Create(x.Key.ToString(), x.Value));
+                foreach(var connection in numbered.Connections.Where(x => x.Value != null))
+                {
+                    yield return Tuple.Create(connection.Key.ToString(), connection.Value);
+                }
             }
 
-            var local = peripheral.GetType().GetProperties().Where(x => x.PropertyType == typeof(GPIO)).Select(x => Tuple.Create(x.Name, (IGPIO)((GPIO)x.GetValue(peripheral))));
-            return (result == null ? local : result.Union(local)).Where(x => x.Item2 != null);
+            foreach(var member in GetNamedGPIOMembers(peripheral.GetType()))
+            {
+                var value = member is PropertyInfo property ? property.GetValue(peripheral) : ((FieldInfo)member).GetValue(peripheral);
+                if(value is GPIO gpio)
+                {
+                    yield return Tuple.Create(member.Name, (IGPIO)gpio);
+                }
+                else if(value is IEnumerable<GPIO?> gpios)
+                {
+                    var index = 0;
+                    foreach(var line in gpios)
+                    {
+                        if(line != null)
+                        {
+                            yield return Tuple.Create($"{member.Name}[{index}]", (IGPIO)line);
+                        }
+                        index++;
+                    }
+                }
+            }
         }
 
         public static bool TryGetMachine(this IPeripheral @this, [NotNullWhen(true)] out IMachine? machine)
@@ -117,6 +141,16 @@ namespace Antmicro.Renode.Peripherals
             var machine = @this.GetMachine();
             var machineName = EmulationManager.Instance.CurrentEmulation[machine];
             return $"{machineName}.{machine.GetLocalName(@this)}";
+        }
+
+        private static IEnumerable<MemberInfo> GetNamedGPIOMembers(Type type)
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+            static bool IsGPIO(Type memberType) => memberType == typeof(GPIO) || typeof(IEnumerable<GPIO>).IsAssignableFrom(memberType);
+
+            var properties = type.GetProperties(flags).Where(p => p.GetMethod?.IsPublic == true && p.GetIndexParameters().Length == 0 && IsGPIO(p.PropertyType));
+            var fields = type.GetFields(flags).Where(f => IsGPIO(f.FieldType));
+            return properties.Cast<MemberInfo>().Concat(fields);
         }
     }
 }
