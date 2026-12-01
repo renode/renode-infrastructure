@@ -55,6 +55,9 @@ public partial class ARM_EthosU55 : ARM_EthosBase
 
     protected override bool Supports64BitActivations => false;
 
+    // Vela pooling scale
+    protected override int AveragePoolReciprocalBits => 31;
+
     private byte[] sharedBuffer = null!;
     private readonly int clockMhz;
 }

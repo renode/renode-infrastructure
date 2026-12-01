@@ -66,6 +66,9 @@ public partial class ARM_EthosU85 : ARM_EthosBase
 
     protected override bool Supports64BitActivations => true;
 
+    // U85 TRM rescale()
+    protected override int AveragePoolReciprocalBits => 30;
+
     private bool resumeAfterStop;
     private U85Config configs = null!;
     private readonly byte[] lookupTable = new byte[2048]; // U85 TRM 2.6.2

@@ -354,13 +354,10 @@ public abstract partial class ARM_EthosBase
                 return false;
             }
 
-            // U55 uses 31 bits of reciprocal precision, based on Vela pooling scale calculation
-            const int reciprocalPrecision = 31;
-
             var k = 32 - BitOperations.LeadingZeroCount((uint)(validCount - 1));
-            var numerator = ((1L << reciprocalPrecision) + 1) << k;
+            var numerator = ((1L << AveragePoolReciprocalBits) + 1) << k;
             scale = numerator / validCount;
-            shift = reciprocalPrecision + k;
+            shift = AveragePoolReciprocalBits + k;
         }
         else if(((CommonRegisters.OfmPrecision >> 8) & 1) == 0)
         {
@@ -475,6 +472,9 @@ public abstract partial class ARM_EthosBase
     // U85 NPU_SET_ACC_FORMAT: acc_input [5:4] reset, keep, ifm2
     // U55 does not use different input formats
     protected abstract bool TryGetAccumulatorInputType(out AccumulatorInput accumulatorInput);
+
+    // U55: 31 (Vela pooling scale); U85: 30 (TRM rescale).
+    protected abstract int AveragePoolReciprocalBits { get; }
 
     protected class FusedActivation;
 
