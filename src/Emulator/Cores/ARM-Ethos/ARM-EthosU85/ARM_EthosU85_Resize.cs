@@ -100,9 +100,15 @@ public partial class ARM_EthosU85
         output.Map = FeatureMap.Ofm;
 
         this.DebugLog(
-            "Resize {0}: output={1}x{2}x{3}, input={4}x{5}, scale={6}/{7}, offset={8}/{9}, step={10}+{11}/{12}+{13}, IFM precision=0x{14:X4}, OFM precision=0x{15:X4}",
-            resizeMode, outputWidth, outputHeight, outputDepth, ifmWidthM1 + 1, ifmHeightM1 + 1,
-            scaleX, scaleY, xOffset, yOffset, stepXInt, stepXMod, stepYInt, stepYMod, commandRegisters.IfmPrecision, commandRegisters.OfmPrecision);
+            $"Resize {resizeMode}: " +
+            $"output={outputWidth}x{outputHeight}x{outputDepth}, " +
+            $"input={ifmWidthM1 + 1}x{ifmHeightM1 + 1}, " +
+            $"scale={scaleX}/{scaleY}, " +
+            $"offset={xOffset}/{yOffset}, " +
+            $"step={stepXInt}+{stepXMod}/{stepYInt}+{stepYMod}, " +
+            $"IFM precision=0x{commandRegisters.IfmPrecision:X4}, " +
+            $"OFM precision=0x{commandRegisters.OfmPrecision:X4}"
+        );
 
         var yInt = yOffset < 0 ? -1 : 0;
         var yMod = yOffset < 0 ? yOffset + scaleY : yOffset;

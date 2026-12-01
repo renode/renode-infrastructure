@@ -446,13 +446,13 @@ namespace Antmicro.Renode.Peripherals.I2C
             StopIRQ.Set(spi);
             StartIRQ.Set(sti);
 
-            this.DebugLog("{0}: {1}, {2}: {3}, {4}: {5}, {6}: {7}, {8}: {9}, {10}: {11}",
-                nameof(ReceiveIRQ), rxi,
-                nameof(TransmitIRQ), txi,
-                nameof(TransmitEndIRQ), tei,
-                nameof(NackIRQ), naki,
-                nameof(StopIRQ), spi,
-                nameof(StartIRQ), sti
+            this.DebugLog(
+                $"{nameof(ReceiveIRQ)}: {rxi}, " +
+                $"{nameof(TransmitIRQ)}: {txi}, " +
+                $"{nameof(TransmitEndIRQ)}: {tei}, " +
+                $"{nameof(NackIRQ)}: {naki}, " +
+                $"{nameof(StopIRQ)}: {spi}, " +
+                $"{nameof(StartIRQ)}: {sti}"
             );
         }
 

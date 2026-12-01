@@ -796,11 +796,13 @@ public partial class ARM_EthosU55
             return false;
         }
         this.NoisyLog(
-            "Elementwise {0}: input={1}x{2}x{3}, output={4}x{5}x{6}, precision={7}/{8}, broadcast=0x{9:X2}, scalar={10}, activation=0x{11:X}",
-            mode, outputWidth, outputHeight, outputDepth,
-            outputWidth, outputHeight, outputDepth,
-            commandRegisters.IfmPrecision, commandRegisters.OfmPrecision,
-            broadcast, useScalar, commandRegisters.Activation);
+            $"Elementwise {mode}: " +
+            $"input={outputWidth}x{outputHeight}x{outputDepth}, " +
+            $"output={outputWidth}x{outputHeight}x{outputDepth}, " +
+            $"precision={commandRegisters.IfmPrecision}/{commandRegisters.OfmPrecision}, " +
+            $"broadcast=0x{broadcast:X2}, scalar={useScalar}, " +
+            $"activation=0x{commandRegisters.Activation:X}"
+        );
 
         for(var oY = 0; oY < outputHeight; oY++)
         {

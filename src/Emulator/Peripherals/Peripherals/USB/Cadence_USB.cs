@@ -220,14 +220,16 @@ namespace Antmicro.Renode.Peripherals.USB
             val |= wakeupIrqPending.Value;
             val |= dmaCore.InterruptPending;
 
-            this.Log(LogLevel.Noisy, "IRQ: suspend: (enabled={0}, pending={1}) | reset: (enabled={2}, pending={3}) | setupDataValid: (enabled={4}, pending={5}) | setupToken: (enabled={6}, pending={7}) wakeup: (pending={8}) | dma_ioc: (pending={9}) | val: (value={10})",
-                suspendIrqEnabled.Value, suspendIrqPending.Value,
-                resetIrqEnabled.Value, resetIrqPending.Value,
-                setupDataValidIrqEnabled.Value, setupDataValidIrqPending.Value,
-                setupTokenIrqEnabled.Value, setupTokenIrqPending.Value,
-                wakeupIrqPending.Value,
-                dmaCore.InterruptPending,
-                val
+            this.NoisyLog(
+                // All parts need to be interpolated strings to be sure the compiler doesn't evaluate it here but pass to our handlers.
+                $"IRQ: " +
+                $"suspend: (enabled={suspendIrqEnabled.Value}, pending={suspendIrqPending.Value}) | " +
+                $"reset: (enabled={resetIrqEnabled.Value}, pending={resetIrqPending.Value}) | " +
+                $"setupDataValid: (enabled={setupDataValidIrqEnabled.Value}, pending={setupDataValidIrqPending.Value}) | " +
+                $"setupToken: (enabled={setupTokenIrqEnabled.Value}, pending={setupTokenIrqPending.Value}) | " +
+                $"wakeup: (pending={wakeupIrqPending.Value}) | " +
+                $"dma_ioc: (pending={dmaCore.InterruptPending}) | " +
+                $"val: (value={val})"
             );
 
             IRQ.Set(val);
