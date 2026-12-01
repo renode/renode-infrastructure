@@ -118,14 +118,16 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                 // up per external interrupt rather than the other way around.
                 for(var i = 0; i < NumberOfExternalInterrupts; ++i)
                 {
+                    // The edge detector follows the pin even while the interrupt is disabled, so enabling it
+                    // on a pin that is already high (e.g. an active-low button at rest) does not produce an edge.
+                    var state = State[GetExternalInterruptPin(i)];
+                    var isEdge = (state != previousState[i]);
+                    previousState[i] = state;
+
                     if(!externalInterruptEnable[i].Value)
                     {
                         continue;
                     }
-
-                    var state = State[GetExternalInterruptPin(i)];
-                    var isEdge = (state != previousState[i]);
-                    previousState[i] = state;
 
                     if(isEdge
                        && ((state && ((interruptTrigger[i] & (uint)InterruptTrigger.RisingEdge) > 0))
@@ -135,7 +137,30 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                     }
                 }
 
-                // Set even and/or odd interrupt as needed
+                // EM4WU pins are edge sensitive: the flag is raised on the edge selected by EM4WUPOL (0: falling,
+                // 1: rising) when both EM4WUEN and EM4WUIEN are set. As for the external interrupts, the edge detector
+                // follows the pin even while disabled, so enabling it on a pin that is already at the polarity level
+                // does not produce an edge. sl_simple_button relies on this for the press and uses a regular EXTI for
+                // the release.
+                for(var i = 0; i < NumberOfEM4WakeUpInterrupts; ++i)
+                {
+                    var pin = EM4WakeUpPins[i];
+                    if(pin < 0)
+                    {
+                        continue;
+                    }
+
+                    var state = State[pin];
+                    var isEdge = (state != previousEM4WakeUpState[i]);
+                    previousEM4WakeUpState[i] = state;
+
+                    if(isEdge && (state == em4WakeUpPolarity[i].Value) && em4WakeUpEnable[i].Value && em4WakeUpInterruptEnable[i].Value)
+                    {
+                        em4WakeUpInterrupt[i].Value = true;
+                    }
+                }
+
+                // Set even and/or odd interrupt as needed. EM4WU flags start at IF bit 16, so EM4WUn shares the parity of n.
                 var even = false;
                 var odd = false;
                 for(var i = 0; i < NumberOfExternalInterrupts; i += 2)
@@ -145,6 +170,18 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                 for(var i = 1; i < NumberOfExternalInterrupts; i += 2)
                 {
                     odd |= externalInterrupt[i].Value;
+                }
+                for(var i = 0; i < NumberOfEM4WakeUpInterrupts; ++i)
+                {
+                    var pending = em4WakeUpInterrupt[i].Value && em4WakeUpInterruptEnable[i].Value;
+                    if(i % 2 == 0)
+                    {
+                        even |= pending;
+                    }
+                    else
+                    {
+                        odd |= pending;
+                    }
                 }
                 OddIRQ.Set(odd);
                 EvenIRQ.Set(even);
@@ -275,6 +312,9 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         {
             var registerDictionary = new Dictionary<long, DoubleWordRegister>
             {
+                {(long)Registers.IpVersion, new DoubleWordRegister(this, 0x00000003)
+                    .WithValueField(0, 32, FieldMode.Read, name: "IPVERSION")
+                },
                 {(long)Registers.ExternalInterruptPortSelectLow, new DoubleWordRegister(this)
                     .WithEnumField<DoubleWordRegister, Port>(0, 2, out externalInterruptPortSelect[0], name: "EXTIPSEL0")
                     .WithReservedBits(2, 2)
@@ -402,22 +442,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                     .WithFlag(13, out externalInterrupt[13], name: "EXTIF13")
                     .WithFlag(14, out externalInterrupt[14], name: "EXTIF14")
                     .WithFlag(15, out externalInterrupt[15], name: "EXTIF15")
-                    .WithFlag(16, name: "EM4WUIF0")
-                    .WithFlag(17, name: "EM4WUIF1")
-                    .WithFlag(18, name: "EM4WUIF2")
-                    .WithFlag(19, name: "EM4WUIF3")
-                    .WithFlag(20, name: "EM4WUIF4")
-                    .WithFlag(21, name: "EM4WUIF5")
-                    .WithFlag(22, name: "EM4WUIF6")
-                    .WithFlag(23, name: "EM4WUIF7")
-                    .WithFlag(24, name: "EM4WUIF8")
-                    .WithFlag(25, name: "EM4WUIF9")
-                    .WithFlag(26, name: "EM4WUIF10")
-                    .WithFlag(27, name: "EM4WUIF11")
-                    .WithFlag(28, name: "EM4WUIF12")
-                    .WithFlag(29, name: "EM4WUIF13")
-                    .WithFlag(30, name: "EM4WUIF14")
-                    .WithFlag(31, name: "EM4WUIF15")
+                    .WithFlags(16, NumberOfEM4WakeUpInterrupts, out em4WakeUpInterrupt, name: "EM4WUIF")
                     .WithWriteCallback((_, __) => UpdateInterrupts())
                 },
                 {(long)Registers.InterruptEnable, new DoubleWordRegister(this)
@@ -437,22 +462,17 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                     .WithFlag(13, out externalInterruptEnable[13], name: "EXTIEN13")
                     .WithFlag(14, out externalInterruptEnable[14], name: "EXTIEN14")
                     .WithFlag(15, out externalInterruptEnable[15], name: "EXTIEN15")
-                    .WithFlag(16, name: "EM4WUIEN0")
-                    .WithFlag(17, name: "EM4WUIEN1")
-                    .WithFlag(18, name: "EM4WUIEN2")
-                    .WithFlag(19, name: "EM4WUIEN3")
-                    .WithFlag(20, name: "EM4WUIEN4")
-                    .WithFlag(21, name: "EM4WUIEN5")
-                    .WithFlag(22, name: "EM4WUIEN6")
-                    .WithFlag(23, name: "EM4WUIEN7")
-                    .WithFlag(24, name: "EM4WUIEN8")
-                    .WithFlag(25, name: "EM4WUIEN9")
-                    .WithFlag(26, name: "EM4WUIEN10")
-                    .WithFlag(27, name: "EM4WUIEN11")
-                    .WithFlag(28, name: "EM4WUIEN12")
-                    .WithFlag(29, name: "EM4WUIEN13")
-                    .WithFlag(30, name: "EM4WUIEN14")
-                    .WithFlag(31, name: "EM4WUIEN15")
+                    .WithFlags(16, NumberOfEM4WakeUpInterrupts, out em4WakeUpInterruptEnable, name: "EM4WUIEN")
+                    .WithWriteCallback((_, __) => UpdateInterrupts())
+                },
+                {(long)Registers.EM4WakeUpEnable, new DoubleWordRegister(this)
+                    .WithReservedBits(0, 16)
+                    .WithFlags(16, NumberOfEM4WakeUpInterrupts, out em4WakeUpEnable, name: "EM4WUEN")
+                    .WithWriteCallback((_, __) => UpdateInterrupts())
+                },
+                {(long)Registers.EM4WakeUpPolarity, new DoubleWordRegister(this)
+                    .WithReservedBits(0, 16)
+                    .WithFlags(16, NumberOfEM4WakeUpInterrupts, out em4WakeUpPolarity, name: "EM4WUPOL")
                     .WithWriteCallback((_, __) => UpdateInterrupts())
                 },
                 {(long)Registers.Lock, new DoubleWordRegister(this)
@@ -607,6 +627,10 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                 interruptTrigger[i] = (uint)InterruptTrigger.None;
                 previousState[i] = false;
             }
+            for(var i = 0; i < NumberOfEM4WakeUpInterrupts; i++)
+            {
+                previousEM4WakeUpState[i] = false;
+            }
         }
 
         private int GetPinNumberFromInternalSignal(SignalSource signalSource, SignalType signalType)
@@ -707,11 +731,16 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         private IValueRegisterField EUSART1_RxRoutePin;
         private IEnumRegisterField<Port> EUSART1_TxRoutePort;
         private IValueRegisterField EUSART1_TxRoutePin;
+        private IFlagRegisterField[] em4WakeUpEnable;
+        private IFlagRegisterField[] em4WakeUpPolarity;
+        private IFlagRegisterField[] em4WakeUpInterrupt;
+        private IFlagRegisterField[] em4WakeUpInterruptEnable;
         private bool configurationLocked;
         private readonly bool[] previousState = new bool[NumberOfExternalInterrupts];
         private readonly uint[] interruptTrigger = new uint[NumberOfExternalInterrupts];
         private readonly IFlagRegisterField[] externalInterruptEnable = new IFlagRegisterField[NumberOfExternalInterrupts];
         private readonly IFlagRegisterField[] externalInterrupt = new IFlagRegisterField[NumberOfExternalInterrupts];
+        private readonly bool[] previousEM4WakeUpState = new bool[NumberOfEM4WakeUpInterrupts];
         private readonly IEnumRegisterField<PinMode>[] pinMode = new IEnumRegisterField<PinMode>[NumberOfPins * NumberOfPorts];
         private readonly IValueRegisterField[] externalInterruptPinSelect = new IValueRegisterField[NumberOfExternalInterrupts];
         private readonly IEnumRegisterField<Port>[] externalInterruptPortSelect = new IEnumRegisterField<Port>[NumberOfExternalInterrupts];
@@ -723,6 +752,28 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         private const int NumberOfPorts = 4;
         private const int NumberOfPins = 16;
         private const int NumberOfExternalInterrupts = 16;
+        private const int NumberOfEM4WakeUpInterrupts = 16;
+        // Pin (port * NumberOfPins + pin) bonded to each EM4WU line, -1 where the line is not bonded. 
+        // From the reference manual.
+        private static readonly int[] EM4WakeUpPins =
+        {
+            0 * NumberOfPins + 5,   // EM4WU0: PA05
+            -1,
+            -1,
+            1 * NumberOfPins + 1,   // EM4WU3: PB01
+            1 * NumberOfPins + 3,   // EM4WU4: PB03
+            -1,
+            2 * NumberOfPins + 0,   // EM4WU6: PC00
+            2 * NumberOfPins + 5,   // EM4WU7: PC05
+            2 * NumberOfPins + 7,   // EM4WU8: PC07
+            3 * NumberOfPins + 2,   // EM4WU9: PD02
+            3 * NumberOfPins + 5,   // EM4WU10: PD05
+            -1,
+            -1,
+            -1,
+            -1,
+            -1,
+        };
         private const int UnlockCode = 0xA534;
         private const int PortOffset = 0x30;
 
