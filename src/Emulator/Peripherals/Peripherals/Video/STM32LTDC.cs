@@ -76,7 +76,10 @@ namespace Antmicro.Renode.Peripherals.Video
                 .WithFlag(0, FieldMode.Read | FieldMode.WriteOneToClear, name: "IMR", writeCallback: (_, @new) =>
                 {
                     if(!@new) return;
-                    RegistersCollection.ShadowReload();
+                    lock(internalLock)
+                    {
+                        RegistersCollection.ShadowReload();
+                    }
                 })
                 .WithFlag(1, out verticalBlankingReload, FieldMode.Read | FieldMode.WriteToSet, name: "VBR")
                 .WithReservedBits(2, 30);
