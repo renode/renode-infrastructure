@@ -1119,8 +1119,12 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         protected override void UpdateRequestedHaltedState()
         {
+            if(!isHalted)
+            {
+                // Halted CPUs skip dirty-address updates, so the CPU thread clears its cache before it runs again.
+                pendingTranslationCacheClearing = true;
+            }
             base.UpdateRequestedHaltedState();
-            TlibInvalidateTranslationCache();
         }
 
         protected override void DisposeInner(bool silent = false)
