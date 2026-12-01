@@ -165,10 +165,10 @@ namespace Antmicro.Renode.Peripherals.Video
                 blender.Blend(localLayerBuffer[0], localLayerBuffer[1],
                     ref buffer,
                     backgroundColor,
-                    (byte)layer[0].ConstantAlphaConfigurationField.Value,
-                    layer[1].BlendingFactor2.Value == BlendingFactor2.Multiply ? PixelBlendingMode.Multiply : PixelBlendingMode.NoModification,
-                    (byte)layer[1].ConstantAlphaConfigurationField.Value,
-                    layer[1].BlendingFactor1.Value == BlendingFactor1.Multiply ? PixelBlendingMode.Multiply : PixelBlendingMode.NoModification);
+                    (byte)layer[0].ConstantAlphaConfigurationField.ShadowValue,
+                    layer[1].BlendingFactor2.ShadowValue == BlendingFactor2.Multiply ? PixelBlendingMode.Multiply : PixelBlendingMode.NoModification,
+                    (byte)layer[1].ConstantAlphaConfigurationField.ShadowValue,
+                    layer[1].BlendingFactor1.ShadowValue == BlendingFactor1.Multiply ? PixelBlendingMode.Multiply : PixelBlendingMode.NoModification);
 
                 interruptManager.SetInterrupt(Events.Line);
                 if(verticalBlankingReload.Value)
@@ -212,7 +212,9 @@ namespace Antmicro.Renode.Peripherals.Video
         {
             lock(internalLock)
             {
-                blender = PixelManipulationTools.GetBlender(layer[0].PixelFormatField.Value.ToPixelFormat(), Endianess, layer[1].PixelFormatField.Value.ToPixelFormat(), Endianess, Format, Endianess);
+                blender = PixelManipulationTools.GetBlender(layer[0].PixelFormatField.ShadowValue.ToPixelFormat(), Endianess,
+                                                            layer[1].PixelFormatField.ShadowValue.ToPixelFormat(), Endianess,
+                                                            Format, Endianess);
             }
         }
 
