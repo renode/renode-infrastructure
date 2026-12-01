@@ -137,77 +137,71 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         [DefaultInterrupt]
         public GPIO IRQ { get; } = new GPIO();
 
-        public GPIO IRQ0 { get; } = new GPIO();
+        public GPIO IRQ0 => IRQs[0];
 
-        public GPIO IRQ1 { get; } = new GPIO();
+        public GPIO IRQ1 => IRQs[1];
 
-        public GPIO IRQ2 { get; } = new GPIO();
+        public GPIO IRQ2 => IRQs[2];
 
-        public GPIO IRQ3 { get; } = new GPIO();
+        public GPIO IRQ3 => IRQs[3];
 
-        public GPIO IRQ4 { get; } = new GPIO();
+        public GPIO IRQ4 => IRQs[4];
 
-        public GPIO IRQ5 { get; } = new GPIO();
+        public GPIO IRQ5 => IRQs[5];
 
-        public GPIO IRQ6 { get; } = new GPIO();
+        public GPIO IRQ6 => IRQs[6];
 
-        public GPIO IRQ7 { get; } = new GPIO();
+        public GPIO IRQ7 => IRQs[7];
 
-        public GPIO IRQ8 { get; } = new GPIO();
+        public GPIO IRQ8 => IRQs[8];
 
-        public GPIO IRQ9 { get; } = new GPIO();
+        public GPIO IRQ9 => IRQs[9];
 
-        public GPIO IRQ10 { get; } = new GPIO();
+        public GPIO IRQ10 => IRQs[10];
 
-        public GPIO IRQ11 { get; } = new GPIO();
+        public GPIO IRQ11 => IRQs[11];
 
-        public GPIO IRQ12 { get; } = new GPIO();
+        public GPIO IRQ12 => IRQs[12];
 
-        public GPIO IRQ13 { get; } = new GPIO();
+        public GPIO IRQ13 => IRQs[13];
 
-        public GPIO IRQ14 { get; } = new GPIO();
+        public GPIO IRQ14 => IRQs[14];
 
-        public GPIO IRQ15 { get; } = new GPIO();
+        public GPIO IRQ15 => IRQs[15];
 
-        public GPIO IRQ16 { get; } = new GPIO();
+        public GPIO IRQ16 => IRQs[16];
 
-        public GPIO IRQ17 { get; } = new GPIO();
+        public GPIO IRQ17 => IRQs[17];
 
-        public GPIO IRQ18 { get; } = new GPIO();
+        public GPIO IRQ18 => IRQs[18];
 
-        public GPIO IRQ19 { get; } = new GPIO();
+        public GPIO IRQ19 => IRQs[19];
 
-        public GPIO IRQ20 { get; } = new GPIO();
+        public GPIO IRQ20 => IRQs[20];
 
-        public GPIO IRQ21 { get; } = new GPIO();
+        public GPIO IRQ21 => IRQs[21];
 
-        public GPIO IRQ22 { get; } = new GPIO();
+        public GPIO IRQ22 => IRQs[22];
 
-        public GPIO IRQ23 { get; } = new GPIO();
+        public GPIO IRQ23 => IRQs[23];
 
-        public GPIO IRQ24 { get; } = new GPIO();
+        public GPIO IRQ24 => IRQs[24];
 
-        public GPIO IRQ25 { get; } = new GPIO();
+        public GPIO IRQ25 => IRQs[25];
 
-        public GPIO IRQ26 { get; } = new GPIO();
+        public GPIO IRQ26 => IRQs[26];
 
-        public GPIO IRQ27 { get; } = new GPIO();
+        public GPIO IRQ27 => IRQs[27];
 
-        public GPIO IRQ28 { get; } = new GPIO();
+        public GPIO IRQ28 => IRQs[28];
 
-        public GPIO IRQ29 { get; } = new GPIO();
+        public GPIO IRQ29 => IRQs[29];
 
-        public GPIO IRQ30 { get; } = new GPIO();
+        public GPIO IRQ30 => IRQs[30];
 
-        public GPIO IRQ31 { get; } = new GPIO();
+        public GPIO IRQ31 => IRQs[31];
 
-        public GPIO[] IRQs => new GPIO[]
-        {
-            IRQ0, IRQ1, IRQ2, IRQ3, IRQ4, IRQ5, IRQ6, IRQ7,
-            IRQ8, IRQ9, IRQ10, IRQ11, IRQ12, IRQ13, IRQ14, IRQ15,
-            IRQ16, IRQ17, IRQ18, IRQ19, IRQ20, IRQ21, IRQ22, IRQ23,
-            IRQ24, IRQ25, IRQ26, IRQ27, IRQ28, IRQ29, IRQ30, IRQ31
-        };
+        public GPIO[] IRQs { get; } = Enumerable.Range(0, NumberOfIRQs).Select(_ => new GPIO()).ToArray();
 
         public PinDirection[] PortDataDirection { get; }
 
@@ -452,6 +446,8 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
         private readonly object internalLock;
         private readonly int numberOfGPIOS;
+
+        private const int NumberOfIRQs = 32;
 
         public enum PinDirection
         {

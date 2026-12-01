@@ -30,22 +30,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             this.pfsMisc = pfsMisc;
             this.portNumber = portNumber;
 
-            IRQ0 = new GPIO();
-            IRQ1 = new GPIO();
-            IRQ2 = new GPIO();
-            IRQ3 = new GPIO();
-            IRQ4 = new GPIO();
-            IRQ5 = new GPIO();
-            IRQ6 = new GPIO();
-            IRQ7 = new GPIO();
-            IRQ8 = new GPIO();
-            IRQ9 = new GPIO();
-            IRQ10 = new GPIO();
-            IRQ11 = new GPIO();
-            IRQ12 = new GPIO();
-            IRQ13 = new GPIO();
-            IRQ14 = new GPIO();
-            IRQ15 = new GPIO();
+            IRQs = Enumerable.Range(0, NumberOfIRQs).Select(_ => new GPIO()).ToArray();
 
             DefineRegisters();
             DefinePinConfigurationRegisters();
@@ -110,22 +95,10 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                 outputLatch[i] = false;
             }
 
-            IRQ0.Unset();
-            IRQ1.Unset();
-            IRQ2.Unset();
-            IRQ3.Unset();
-            IRQ4.Unset();
-            IRQ5.Unset();
-            IRQ6.Unset();
-            IRQ7.Unset();
-            IRQ8.Unset();
-            IRQ9.Unset();
-            IRQ10.Unset();
-            IRQ11.Unset();
-            IRQ12.Unset();
-            IRQ13.Unset();
-            IRQ14.Unset();
-            IRQ15.Unset();
+            foreach(var irq in IRQs)
+            {
+                irq.Unset();
+            }
         }
 
         [ConnectionRegion("pinConfiguration")]
@@ -185,37 +158,39 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             }
         }
 
-        public GPIO IRQ0 { get; }
+        public GPIO[] IRQs { get; }
 
-        public GPIO IRQ1 { get; }
+        public GPIO IRQ0 => IRQs[0];
 
-        public GPIO IRQ2 { get; }
+        public GPIO IRQ1 => IRQs[1];
 
-        public GPIO IRQ3 { get; }
+        public GPIO IRQ2 => IRQs[2];
 
-        public GPIO IRQ4 { get; }
+        public GPIO IRQ3 => IRQs[3];
 
-        public GPIO IRQ5 { get; }
+        public GPIO IRQ4 => IRQs[4];
 
-        public GPIO IRQ6 { get; }
+        public GPIO IRQ5 => IRQs[5];
 
-        public GPIO IRQ7 { get; }
+        public GPIO IRQ6 => IRQs[6];
 
-        public GPIO IRQ8 { get; }
+        public GPIO IRQ7 => IRQs[7];
 
-        public GPIO IRQ9 { get; }
+        public GPIO IRQ8 => IRQs[8];
 
-        public GPIO IRQ10 { get; }
+        public GPIO IRQ9 => IRQs[9];
 
-        public GPIO IRQ11 { get; }
+        public GPIO IRQ10 => IRQs[10];
 
-        public GPIO IRQ12 { get; }
+        public GPIO IRQ11 => IRQs[11];
 
-        public GPIO IRQ13 { get; }
+        public GPIO IRQ12 => IRQs[12];
 
-        public GPIO IRQ14 { get; }
+        public GPIO IRQ13 => IRQs[13];
 
-        public GPIO IRQ15 { get; }
+        public GPIO IRQ14 => IRQs[14];
+
+        public GPIO IRQ15 => IRQs[15];
 
         public WordRegisterCollection RegistersCollection { get; }
 
@@ -450,6 +425,8 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         private readonly int portNumber;
         private readonly bool[] outputLatch;
         private readonly IFlagRegisterField[] usedAsIRQ;
+
+        private const int NumberOfIRQs = 16;
 
         protected class InterruptOutput
         {

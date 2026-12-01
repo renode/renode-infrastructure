@@ -23,42 +23,42 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         {
             /* PORT0 */ new List<InterruptOutput>
             {
-                new InterruptOutput(0,  IRQ6),
-                new InterruptOutput(1,  IRQ7),
-                new InterruptOutput(2,  IRQ2),
-                new InterruptOutput(4,  IRQ3),
-                new InterruptOutput(15, IRQ7),
+                new InterruptOutput(0,  IRQs[6]),
+                new InterruptOutput(1,  IRQs[7]),
+                new InterruptOutput(2,  IRQs[2]),
+                new InterruptOutput(4,  IRQs[3]),
+                new InterruptOutput(15, IRQs[7]),
             },
             /* PORT1 */ new List<InterruptOutput>
             {
-                new InterruptOutput(0,  IRQ2),
-                new InterruptOutput(1,  IRQ1),
-                new InterruptOutput(4,  IRQ1),
-                new InterruptOutput(5,  IRQ0),
-                new InterruptOutput(10, IRQ3),
-                new InterruptOutput(11, IRQ4),
+                new InterruptOutput(0,  IRQs[2]),
+                new InterruptOutput(1,  IRQs[1]),
+                new InterruptOutput(4,  IRQs[1]),
+                new InterruptOutput(5,  IRQs[0]),
+                new InterruptOutput(10, IRQs[3]),
+                new InterruptOutput(11, IRQs[4]),
             },
             /* PORT2 */ new List<InterruptOutput>
             {
-                new InterruptOutput(5,  IRQ1),
-                new InterruptOutput(6,  IRQ0),
-                new InterruptOutput(12, IRQ3),
-                new InterruptOutput(13, IRQ2),
+                new InterruptOutput(5,  IRQs[1]),
+                new InterruptOutput(6,  IRQs[0]),
+                new InterruptOutput(12, IRQs[3]),
+                new InterruptOutput(13, IRQs[2]),
             },
             /* PORT3 */ new List<InterruptOutput>
             {
-                new InterruptOutput(1,  IRQ6),
-                new InterruptOutput(2,  IRQ5),
+                new InterruptOutput(1,  IRQs[6]),
+                new InterruptOutput(2,  IRQs[5]),
             },
             /* PORT4 */ new List<InterruptOutput>
             {
-                new InterruptOutput(0,  IRQ0),
-                new InterruptOutput(1,  IRQ5),
-                new InterruptOutput(2,  IRQ4),
-                new InterruptOutput(8,  IRQ7),
-                new InterruptOutput(9,  IRQ6),
-                new InterruptOutput(10, IRQ5),
-                new InterruptOutput(11, IRQ4),
+                new InterruptOutput(0,  IRQs[0]),
+                new InterruptOutput(1,  IRQs[5]),
+                new InterruptOutput(2,  IRQs[4]),
+                new InterruptOutput(8,  IRQs[7]),
+                new InterruptOutput(9,  IRQs[6]),
+                new InterruptOutput(10, IRQs[5]),
+                new InterruptOutput(11, IRQs[4]),
             },
             /* PORT5 */ new List<InterruptOutput>
             {
