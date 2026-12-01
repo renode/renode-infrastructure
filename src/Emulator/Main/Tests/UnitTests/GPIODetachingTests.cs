@@ -14,6 +14,7 @@ using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Peripherals;
 using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Peripherals.GPIOPort;
 using Antmicro.Renode.UnitTests.Mocks;
 
 using NUnit.Framework;
@@ -59,6 +60,26 @@ namespace Antmicro.Renode.UnitTests
             var output = sender.GetGPIOs().Single();
             Assert.AreEqual("IRQs[1]", output.Item1);
             Assert.AreSame(sender.IRQs[1], output.Item2);
+        }
+
+        [Test]
+        public void ShouldDetachNamedCollectionIRQsWhenUnregisteringEitherEnd()
+        {
+            var sender = new SiFive_GPIO(machine);
+            var receiver = new MockReceiver();
+            var otherReceiver = new MockReceiver();
+            machine.SystemBus.Register(sender, new BusPointRegistration(0x1000));
+            machine.SystemBus.Register(receiver, new BusRangeRegistration(0x0, 0x10));
+            machine.SystemBus.Register(otherReceiver, new BusRangeRegistration(0x10, 0x10));
+            sender.IRQs[2].Connect(receiver, 0);
+            sender.IRQs[2].Connect(receiver, 1);
+            sender.IRQs[2].Connect(otherReceiver, 0);
+
+            machine.UnregisterFromParent(receiver);
+            Assert.AreSame(otherReceiver, sender.IRQs[2].Endpoints.Single().Receiver);
+
+            machine.UnregisterFromParent(sender);
+            Assert.IsEmpty(sender.IRQs[2].Endpoints);
         }
 
         [Test]

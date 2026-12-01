@@ -1469,12 +1469,11 @@ namespace Antmicro.Renode.Core
         {
             foreach(var peripheral in peripherals)
             {
-                foreach(var gpio in peripheral.GetGPIOs().Select(x => x.Item2))
+                foreach(var gpio in peripheral.GetGPIOs().Select(x => x.Item2).Distinct())
                 {
-                    var endpoints = gpio.Endpoints;
-                    for(var i = 0; i < endpoints.Count; ++i)
+                    foreach(var endpoint in gpio.Endpoints.ToArray())
                     {
-                        if(endpoints[i].Receiver is IConnectable<IPeripheral> connectable)
+                        if(endpoint.Receiver is IConnectable<IPeripheral> connectable)
                         {
                             connectable.DetachFrom(peripheral);
                         }
@@ -1597,18 +1596,17 @@ namespace Antmicro.Renode.Core
                 // find all peripherials' GPIOs and check which one is connected to detachedPeripherial
                 foreach(var peripheral in registeredPeripherals.Children.Select(x => x.Value).Distinct())
                 {
-                    foreach(var gpio in peripheral.GetGPIOs().Select(x => x.Item2))
+                    foreach(var gpio in peripheral.GetGPIOs().Select(x => x.Item2).Distinct())
                     {
-                        var endpoints = gpio.Endpoints;
-                        for(var i = 0; i < endpoints.Count; ++i)
+                        foreach(var endpoint in gpio.Endpoints.ToArray())
                         {
-                            if(endpoints[i].Receiver is IConnectable<IPeripheral> connectable)
+                            if(endpoint.Receiver is IConnectable<IPeripheral> connectable)
                             {
                                 connectable.DetachFrom(peripheral);
                             }
-                            else if(endpoints[i].Receiver == detachedPeripheral)
+                            else if(endpoint.Receiver == detachedPeripheral)
                             {
-                                gpio.Disconnect(endpoints[i]);
+                                gpio.Disconnect(endpoint);
                             }
                         }
                     }
