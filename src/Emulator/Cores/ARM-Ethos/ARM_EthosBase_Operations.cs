@@ -8,6 +8,7 @@
 using System;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Utilities;
@@ -333,6 +334,28 @@ public abstract partial class ARM_EthosBase
         return (signed, byteLength);
     }
 
+    // Read an element of a 2x2-upscaled IFM. U85 TRM read_ifm: upscaled coordinates are
+    // divided by two and inserted zero pixels read as zero.
+    protected long GetUpscaledIfmValue(FeatureMapTiles tiles, long row, long column, long channel, IfmUpscaleMode upscale)
+    {
+        if(upscale == IfmUpscaleMode.InsertZeros && ((row | column) & 1) != 0)
+        {
+            return 0;
+        }
+        if(upscale != IfmUpscaleMode.None)
+        {
+            row >>= 1;
+            column >>= 1;
+        }
+        return GetFeatureMapValue(tiles, row, column, channel);
+    }
+
+    protected virtual long[]? DecodeInputForReuseIfBeneficial(FeatureMapTiles tiles, double estimatedReads)
+    {
+        // Optimization for reusing one input decoding many times
+        return null;
+    }
+
     protected int GetElementByteLength(FeatureMap map) => GetElementType(map).ByteLength;
 
     protected abstract bool TryGetAccumulatorBits(out int accumulatorBits);
@@ -341,7 +364,33 @@ public abstract partial class ARM_EthosBase
 
     protected abstract long ActivationStage(long value, FusedActivation activation);
 
+    protected abstract bool TryReadFeatureMap(FeatureMap map, long width, long height, long depth, [NotNullWhen(true)] out FeatureMapTiles? tiles);
+
+    protected abstract bool WriteFeatureMap(FeatureMapTiles tiles);
+
+    protected abstract long GetFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel);
+
+    protected abstract bool WriteFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel, long value);
+
     protected class FusedActivation;
+
+    // Tile 0/1/2/3 are the top-left, top-right, bottom-left and bottom-right tiles.
+    protected class FeatureMapTiles
+    {
+        public (int Tile, long Row, long Column) GetTileCoordinates(long row, long column)
+            => SelectTile2x2(row, column, Width0, Height0, Height1);
+
+        public FeatureMap Map;
+        public long Width;
+        public long Height;
+        public long Depth;
+        public long Width0;
+        public long Height0;
+        public long Height1;
+        public readonly ulong[] Addresses = new ulong[4];
+        public readonly long[] BufferOffsets = new long[4];
+        public readonly byte[][] Buffers = new byte[4][];
+    }
 
     protected enum FeatureMap
     {

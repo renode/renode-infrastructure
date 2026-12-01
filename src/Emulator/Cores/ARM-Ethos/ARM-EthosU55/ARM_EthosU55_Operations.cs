@@ -196,6 +196,176 @@ public partial class ARM_EthosU55
         return Math.Clamp(value, activation.OutputMinimum, activation.OutputMaximum);
     }
 
+    // Read a feature map stripe, which can span up to four memory tiles
+    protected override bool TryReadFeatureMap(FeatureMap map, long width, long height, long depth, [NotNullWhen(true)] out FeatureMapTiles? tiles)
+    {
+        tiles = null;
+        var (strideX, strideY, strideC) = GetTensorStrides(map);
+        var alignment = IsNHCWB16Layout(map) ? 16 : GetElementByteLength(map);
+        if((strideY % alignment) != 0 || ((IsNHCWB16Layout(map) ? strideC : strideX) % alignment) != 0)
+        {
+            this.ErrorLog("{0} strides are not {1}-byte aligned", map, alignment);
+            return false;
+        }
+
+        var result = new FeatureMapTiles
+        {
+            Map = map,
+            Width = width,
+            Height = height,
+            Depth = depth,
+            Width0 = GetTensorDimensions(map).Width,
+            Height0 = GetTensorDimensions(map).Height,
+            Height1 = GetTileHeight1(map),
+        };
+
+        if(!IsNHCWB16Layout(map) && (width > result.Width0 || height > result.Height0))
+        {
+            this.ErrorLog("{0}: NHWC supports only tile 0 (U55 TRM 3.1.1)", map);
+            return false;
+        }
+
+        var leftWidth = Math.Min(result.Width0, width);
+        var rightWidth = Math.Max(0, width - result.Width0);
+        var tileWidths = new[] { leftWidth, rightWidth, leftWidth, rightWidth };
+        var tileHeights = new[]
+        {
+            Math.Min(result.Height0, height),
+            Math.Min(result.Height1, height),
+            Math.Max(0, height - result.Height0),
+            Math.Max(0, height - result.Height1),
+        };
+
+        for(var tile = 0; tile < 4; tile++)
+        {
+            if(tileWidths[tile] == 0 || tileHeights[tile] == 0)
+            {
+                continue;
+            }
+
+            long start, length;
+            try
+            {
+                (start, length) = GetFeatureMapBufferRange(map, tileWidths[tile], tileHeights[tile], depth);
+            }
+            catch(OverflowException)
+            {
+                this.ErrorLog("{0} tile {1} size overflow", map, tile);
+                return false;
+            }
+            if(length > MaximumFeatureMapBytes)
+            {
+                this.Log(LogLevel.Error, "{0} tile {1} is too large: {2} bytes", map, tile, length);
+                return false;
+            }
+
+            if(!TryGetBaseAddress(map, tile, out var address))
+            {
+                return false;
+            }
+            if(address % (ulong)alignment != 0)
+            {
+                this.ErrorLog("{0} tile {1} is not {2}-byte aligned", map, tile, alignment);
+                return false;
+            }
+            if(address < (ulong)-start)
+            {
+                this.ErrorLog("{0} tile {1} address range underflow", map, tile);
+                return false;
+            }
+            address -= (ulong)-start;
+            if((ulong)(length - 1) > ulong.MaxValue - address)
+            {
+                this.ErrorLog("{0} tile {1} address range overflow", map, tile);
+                return false;
+            }
+
+            result.Addresses[tile] = address;
+            result.BufferOffsets[tile] = start;
+            result.Buffers[tile] = sysbus.ReadBytes(address, (int)length);
+        }
+
+        tiles = result;
+        return true;
+    }
+
+    protected override bool WriteFeatureMap(FeatureMapTiles tiles)
+    {
+        var elementBytes = GetElementByteLength(tiles.Map);
+        if(TryWriteContiguousFeatureMap(tiles, elementBytes))
+        {
+            return true;
+        }
+        var channelsPerWrite = IsNHCWB16Layout(tiles.Map) ? 16 : tiles.Depth;
+        for(var row = 0; row < tiles.Height; row++)
+        {
+            for(var column = 0; column < tiles.Width; column++)
+            {
+                for(var channel = 0L; channel < tiles.Depth; channel += channelsPerWrite)
+                {
+                    var offset = GetFeatureMapByteOffset(tiles, row, column, channel, out var tile);
+                    // NHCWB16 writes whole 16-channel bricks, including the
+                    // padding channels of a partial final brick.
+                    var count = channelsPerWrite * elementBytes;
+                    sysbus.WriteBytes(tiles.Buffers[tile], tiles.Addresses[tile] + (ulong)offset, (int)offset, count);
+                }
+            }
+        }
+        return true;
+    }
+
+    protected override long GetFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel)
+    {
+        var offset = GetFeatureMapByteOffset(tiles, row, column, channel, out var tile);
+        var value = ReadValue(tiles.Buffers[tile], (int)offset, GetElementByteLength(tiles.Map), IsSigned(tiles.Map));
+        return value - GetZeroPoint(tiles.Map);
+    }
+
+    protected override bool WriteFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel, long value)
+    {
+        var offset = GetFeatureMapByteOffset(tiles, row, column, channel, out var tile);
+        WriteValue(tiles.Buffers[tile], offset, value, GetElementByteLength(tiles.Map));
+        return true;
+    }
+
+    // U85 TRM read_ifm/read_ifm2: read an IFM element including zero point subtraction.
+    protected override long[]? DecodeInputForReuseIfBeneficial(FeatureMapTiles input, double estimatedReads)
+    {
+        var elements = checked(input.Width * input.Height * input.Depth);
+        if(elements <= 0 || elements > MaximumFeatureMapBytes / sizeof(long) || estimatedReads <= elements)
+        {
+            return null;
+        }
+
+        // OPTIMIZATION: Decode each input value once instead of decoding it again for every window or output channel.
+        // Store values in row/column/channel order so later reads do not need to calculate tile addresses.
+        var values = new long[(int)elements];
+        const int channelBlockSize = 16;
+        var elementBytes = GetElementByteLength(input.Map);
+        var signed = IsSigned(input.Map);
+        var zeroPoint = GetZeroPoint(input.Map);
+        for(var row = 0; row < input.Height; row++)
+        {
+            for(var column = 0; column < input.Width; column++)
+            {
+                // OPTIMIZATION: Channels within each 16-lane brick are contiguous in both NHWC and NHCWB16. Resolve tiles/addresses once per block.
+                // Keep tails within their brick and precision/zero-point setup outside the loop.
+                var valueIndex = (int)((row * input.Width + column) * input.Depth);
+                for(var channel = 0; channel < input.Depth; channel += channelBlockSize)
+                {
+                    var count = (int)Math.Min(channelBlockSize, input.Depth - channel);
+                    var offset = GetFeatureMapByteOffset(input, row, column, channel, out var tile);
+                    var bytes = input.Buffers[tile];
+                    for(var lane = 0; lane < count; lane++)
+                    {
+                        values[valueIndex + channel + lane] = ReadValue(bytes, (int)(offset + lane * elementBytes), elementBytes, signed) - zeroPoint;
+                    }
+                }
+            }
+        }
+        return values;
+    }
+
     // Adapted from:
     // https://github.com/tensorflow/tflite-micro/blob/7b49bf8dd673394808938aae9a255323d2573a02/tensorflow/lite/micro/kernels/internal/reference/integer_ops/tanh.h#L95
     private static long EvaluateTanh(long value)
@@ -364,166 +534,6 @@ public partial class ARM_EthosU55
         return (start, checked(end - start));
     }
 
-    // Read a feature map stripe, which can span up to four memory tiles
-    private bool TryReadFeatureMap(FeatureMap map, long width, long height, long depth, out FeatureMapTiles tiles)
-    {
-        tiles = null;
-        var (strideX, strideY, strideC) = GetTensorStrides(map);
-        var alignment = IsNHCWB16Layout(map) ? 16 : GetElementByteLength(map);
-        if((strideY % alignment) != 0 || ((IsNHCWB16Layout(map) ? strideC : strideX) % alignment) != 0)
-        {
-            this.ErrorLog("{0} strides are not {1}-byte aligned", map, alignment);
-            return false;
-        }
-
-        var result = new FeatureMapTiles
-        {
-            Map = map,
-            Width = width,
-            Height = height,
-            Depth = depth,
-            Width0 = GetTensorDimensions(map).Width,
-            Height0 = GetTensorDimensions(map).Height,
-            Height1 = GetTileHeight1(map),
-        };
-
-        if(!IsNHCWB16Layout(map) && (width > result.Width0 || height > result.Height0))
-        {
-            this.ErrorLog("{0}: NHWC supports only tile 0 (U55 TRM 3.1.1)", map);
-            return false;
-        }
-
-        var leftWidth = Math.Min(result.Width0, width);
-        var rightWidth = Math.Max(0, width - result.Width0);
-        var tileWidths = new[] { leftWidth, rightWidth, leftWidth, rightWidth };
-        var tileHeights = new[]
-        {
-            Math.Min(result.Height0, height),
-            Math.Min(result.Height1, height),
-            Math.Max(0, height - result.Height0),
-            Math.Max(0, height - result.Height1),
-        };
-
-        for(var tile = 0; tile < 4; tile++)
-        {
-            if(tileWidths[tile] == 0 || tileHeights[tile] == 0)
-            {
-                continue;
-            }
-
-            long start, length;
-            try
-            {
-                (start, length) = GetFeatureMapBufferRange(map, tileWidths[tile], tileHeights[tile], depth);
-            }
-            catch(OverflowException)
-            {
-                this.ErrorLog("{0} tile {1} size overflow", map, tile);
-                return false;
-            }
-            if(length > MaximumFeatureMapBytes)
-            {
-                this.Log(LogLevel.Error, "{0} tile {1} is too large: {2} bytes", map, tile, length);
-                return false;
-            }
-
-            if(!TryGetBaseAddress(map, tile, out var address))
-            {
-                return false;
-            }
-            if(address % (ulong)alignment != 0)
-            {
-                this.ErrorLog("{0} tile {1} is not {2}-byte aligned", map, tile, alignment);
-                return false;
-            }
-            if(address < (ulong)-start)
-            {
-                this.ErrorLog("{0} tile {1} address range underflow", map, tile);
-                return false;
-            }
-            address -= (ulong)-start;
-            if((ulong)(length - 1) > ulong.MaxValue - address)
-            {
-                this.ErrorLog("{0} tile {1} address range overflow", map, tile);
-                return false;
-            }
-
-            result.Addresses[tile] = address;
-            result.BufferOffsets[tile] = start;
-            result.Buffers[tile] = sysbus.ReadBytes(address, (int)length);
-        }
-
-        tiles = result;
-        return true;
-    }
-
-    // U85 TRM read_ifm/read_ifm2: read an IFM element including zero point subtraction.
-    private long[] DecodeInputForReuseIfBeneficial(FeatureMapTiles input, double estimatedReads)
-    {
-        var elements = checked(input.Width * input.Height * input.Depth);
-        if(elements <= 0 || elements > MaximumFeatureMapBytes / sizeof(long) || estimatedReads <= elements)
-        {
-            return null;
-        }
-
-        // OPTIMIZATION: Decode each input value once instead of decoding it again for every window or output channel.
-        // Store values in row/column/channel order so later reads do not need to calculate tile addresses.
-        var values = new long[(int)elements];
-        const int channelBlockSize = 16;
-        var elementBytes = GetElementByteLength(input.Map);
-        var signed = IsSigned(input.Map);
-        var zeroPoint = GetZeroPoint(input.Map);
-        for(var row = 0; row < input.Height; row++)
-        {
-            for(var column = 0; column < input.Width; column++)
-            {
-                // OPTIMIZATION: Channels within each 16-lane brick are contiguous in both NHWC and NHCWB16. Resolve tiles/addresses once per block.
-                // Keep tails within their brick and precision/zero-point setup outside the loop.
-                var valueIndex = (int)((row * input.Width + column) * input.Depth);
-                for(var channel = 0; channel < input.Depth; channel += channelBlockSize)
-                {
-                    var count = (int)Math.Min(channelBlockSize, input.Depth - channel);
-                    var offset = GetFeatureMapByteOffset(input, row, column, channel, out var tile);
-                    var bytes = input.Buffers[tile];
-                    for(var lane = 0; lane < count; lane++)
-                    {
-                        values[valueIndex + channel + lane] = ReadValue(bytes, (int)(offset + lane * elementBytes), elementBytes, signed) - zeroPoint;
-                    }
-                }
-            }
-        }
-        return values;
-    }
-
-    private long GetFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel)
-    {
-        var offset = GetFeatureMapByteOffset(tiles, row, column, channel, out var tile);
-        var value = ReadValue(tiles.Buffers[tile], (int)offset, GetElementByteLength(tiles.Map), IsSigned(tiles.Map));
-        return value - GetZeroPoint(tiles.Map);
-    }
-
-    // Read an element of a 2x2-upscaled IFM. U85 TRM read_ifm: upscaled coordinates are
-    // divided by two and inserted zero pixels read as zero.
-    private long GetUpscaledFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel, IfmUpscaleMode upscale)
-    {
-        if(upscale == IfmUpscaleMode.InsertZeros && ((row | column) & 1) != 0)
-        {
-            return 0;
-        }
-        if(upscale != IfmUpscaleMode.None)
-        {
-            row >>= 1;
-            column >>= 1;
-        }
-        return GetFeatureMapValue(tiles, row, column, channel);
-    }
-
-    private void WriteFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel, long value)
-    {
-        var offset = GetFeatureMapByteOffset(tiles, row, column, channel, out var tile);
-        WriteValue(tiles.Buffers[tile], offset, value, GetElementByteLength(tiles.Map));
-    }
-
     private long GetFeatureMapByteOffset(FeatureMapTiles tiles, long row, long column, long channel, out int tileNumber)
     {
         var (tile, tileRow, tileColumn) = tiles.GetTileCoordinates(row, column);
@@ -533,31 +543,6 @@ public partial class ARM_EthosU55
             throw new InvalidOperationException($"Access to unused {tiles.Map} tile {tile}");
         }
         return GetTensorAddress(tiles.Map, tileRow, tileColumn, channel) - tiles.BufferOffsets[tile];
-    }
-
-    private bool WriteFeatureMap(FeatureMapTiles tiles)
-    {
-        var elementBytes = GetElementByteLength(tiles.Map);
-        if(TryWriteContiguousFeatureMap(tiles, elementBytes))
-        {
-            return true;
-        }
-        var channelsPerWrite = IsNHCWB16Layout(tiles.Map) ? 16 : tiles.Depth;
-        for(var row = 0; row < tiles.Height; row++)
-        {
-            for(var column = 0; column < tiles.Width; column++)
-            {
-                for(var channel = 0L; channel < tiles.Depth; channel += channelsPerWrite)
-                {
-                    var offset = GetFeatureMapByteOffset(tiles, row, column, channel, out var tile);
-                    // NHCWB16 writes whole 16-channel bricks, including the
-                    // padding channels of a partial final brick.
-                    var count = channelsPerWrite * elementBytes;
-                    sysbus.WriteBytes(tiles.Buffers[tile], tiles.Addresses[tile] + (ulong)offset, (int)offset, count);
-                }
-            }
-        }
-        return true;
     }
 
     private bool TryWriteContiguousFeatureMap(FeatureMapTiles tiles, int elementBytes)
@@ -828,7 +813,7 @@ public partial class ARM_EthosU55
             return false;
         }
 
-        FeatureMapTiles input2 = null;
+        FeatureMapTiles? input2 = null;
         if(useIfm2)
         {
             var width2 = (broadcast & 0b010) != 0 ? 1 : outputWidth;
@@ -871,7 +856,7 @@ public partial class ARM_EthosU55
                             var row2 = (broadcast & 0b001) != 0 ? 0 : oY;
                             var column2 = (broadcast & 0b010) != 0 ? 0 : oX;
                             var channel2 = (broadcast & 0b100) != 0 ? 0 : oD;
-                            operandB = GetFeatureMapValue(input2, row2, column2, channel2);
+                            operandB = GetFeatureMapValue(input2!, row2, column2, channel2);
                         }
                         if(reversedOperands)
                         {
@@ -1159,7 +1144,7 @@ public partial class ARM_EthosU55
 
                                 var value = inputValues != null
                                     ? inputValues[(iY * inputWidth + iX) * inputDepth + iC]
-                                    : GetUpscaledFeatureMapValue(input, iY, iX, iC, upscale);
+                                    : GetUpscaledIfmValue(input, iY, iX, iC, upscale);
                                 if(mode == PoolMode.Max)
                                 {
                                     accumulator = Math.Max(accumulator, value);
@@ -1416,24 +1401,6 @@ public partial class ARM_EthosU55
     // split into 8 slots of 256 bytes.
     private const int LutAreaBytes = 2048;
     private const int LutSlotBytes = 256;
-
-    // Tile 0/1/2/3 are the top-left, top-right, bottom-left and bottom-right tiles.
-    private class FeatureMapTiles
-    {
-        public (int Tile, long Row, long Column) GetTileCoordinates(long row, long column)
-            => SelectTile2x2(row, column, Width0, Height0, Height1);
-
-        public FeatureMap Map;
-        public long Width;
-        public long Height;
-        public long Depth;
-        public long Width0;
-        public long Height0;
-        public long Height1;
-        public readonly ulong[] Addresses = new ulong[4];
-        public readonly long[] BufferOffsets = new long[4];
-        public readonly byte[][] Buffers = new byte[4][];
-    }
 
     private class FusedActivationU55 : FusedActivation
     {

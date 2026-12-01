@@ -110,6 +110,77 @@ public partial class ARM_EthosU85
         return value;
     }
 
+    protected override bool TryReadFeatureMap(FeatureMap map, long width, long height, long depth, [NotNullWhen(true)] out FeatureMapTiles? tiles)
+    {
+        // Currently we only store which feature map we access
+        // TODO: Update U85 feature map buffering
+        tiles = new FeatureMapTiles();
+        tiles.Map = map;
+        return true;
+    }
+
+    protected override bool WriteFeatureMap(FeatureMapTiles tiles)
+    {
+        // Do nothing for U85 for now
+        return true;
+    }
+
+    protected override long GetFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel)
+    {
+        // For now U85 doesn't support tiles, so we only extract map data from the object
+        var map = tiles.Map;
+        if(!TryGetElementAddress(map, row, column, channel, out var address))
+        {
+            throw new ArgumentOutOfRangeException("Couldn't get element address");
+        }
+
+        var (signed, byteLength) = GetElementType(map);
+        var bytes = sysbus.ReadBytes(address, byteLength);
+        return ReadValue(bytes, 0, byteLength, signed) - GetZeroPoint(map);
+    }
+
+    protected override bool WriteFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel, long value)
+    {
+        // U85 TRM write_ofm: record the low bit even when output storage is
+        // disabled. Only the OFM has a result flag, it is unspecified for
+        // tensors with multiple elements.
+        if(GetOfmStripeDimensions() == (1, 1, 1))
+        {
+            conditionResultFlag.Value = (value & 1) != 0;
+        }
+        var storage = (GetPrecision(FeatureMap.Ofm) >> 14) & 0b11;
+        if(storage == (int)TileStorage.None)
+        {
+            return true;
+        }
+
+        // Reverse coordinates before selecting the output tile.
+        var reverse = (ActivationReverse)((GetPrecision(FeatureMap.Ofm) >> 9) & 0b11);
+        var (width, height, depth) = GetOfmStripeDimensions();
+        switch(reverse)
+        {
+        case ActivationReverse.H:
+            row = height - 1 - row;
+            break;
+        case ActivationReverse.W:
+            column = width - 1 - column;
+            break;
+        case ActivationReverse.C:
+            channel = depth - 1 - channel;
+            break;
+        }
+        if(!TryGetElementAddress(FeatureMap.Ofm, row, column, channel, out var address))
+        {
+            return false;
+        }
+
+        var byteLength = GetElementByteLength(FeatureMap.Ofm);
+        var bytes = new byte[byteLength];
+        WriteValue(bytes, 0, value, byteLength);
+        sysbus.WriteBytes(bytes, address);
+        return true;
+    }
+
     private uint GetMicroblockDepth()
     {
         var microblock = BitHelper.GetValue(commandRegisters.AccFormat,8,3);
@@ -282,48 +353,6 @@ public partial class ARM_EthosU85
             this.ErrorLog("OFM channel reverse with a partial microblock requires NHWC and block depth at most 16");
             return false;
         }
-        return true;
-    }
-
-    private bool WriteOfmValue(long row, long column, long channel, long value)
-    {
-        // U85 TRM write_ofm: record the low bit even when output storage is
-        // disabled. Only the OFM has a result flag, it is unspecified for
-        // tensors with multiple elements.
-        if(GetOfmStripeDimensions() == (1, 1, 1))
-        {
-            conditionResultFlag.Value = (value & 1) != 0;
-        }
-        var storage = (GetPrecision(FeatureMap.Ofm) >> 14) & 0b11;
-        if(storage == (int)TileStorage.None)
-        {
-            return true;
-        }
-
-        // Reverse coordinates before selecting the output tile.
-        var reverse = (ActivationReverse)((GetPrecision(FeatureMap.Ofm) >> 9) & 0b11);
-        var (width, height, depth) = GetOfmStripeDimensions();
-        switch(reverse)
-        {
-        case ActivationReverse.H:
-            row = height - 1 - row;
-            break;
-        case ActivationReverse.W:
-            column = width - 1 - column;
-            break;
-        case ActivationReverse.C:
-            channel = depth - 1 - channel;
-            break;
-        }
-        if(!TryGetElementAddress(FeatureMap.Ofm, row, column, channel, out var address))
-        {
-            return false;
-        }
-
-        var byteLength = GetElementByteLength(FeatureMap.Ofm);
-        var bytes = new byte[byteLength];
-        WriteValue(bytes, 0, value, byteLength);
-        sysbus.WriteBytes(bytes, address);
         return true;
     }
 
