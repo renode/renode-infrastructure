@@ -2025,7 +2025,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
             if(cpu.NumberOfMPURegions == 0)
             {
-                this.Log(LogLevel.Error, $"CPU abort [PC={cpu.PC:x}]. Attempted a write to an MPU register, but the CPU doesn't support MPU. Set 'numberOfMPURegions' in CPU configuration to enable it.");
+                this.Log(LogLevel.Error, $"CPU abort [PC={cpu.PC}]. Attempted a write to an MPU register, but the CPU doesn't support MPU. Set 'numberOfMPURegions' in CPU configuration to enable it.");
                 throw new CpuAbortException();
             }
             switch((RegistersV8)offset)
