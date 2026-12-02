@@ -17,6 +17,9 @@ namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
 public partial class ARM_EthosU85
 {
+    // NPU_SET_IFM/IFM2/OFM_PRECISION: activation_storage [15:14].
+    protected override TileStorage GetActivationStorage(FeatureMap map) => GetActivationStorage(GetPrecision(map));
+
     protected override bool TryGetAccumulatorBits(out int accumulatorBits)
     {
         var register = commandRegisters.AccFormat;
@@ -170,7 +173,7 @@ public partial class ARM_EthosU85
         return ReadValue(bytes, 0, byteLength, signed) - GetZeroPoint(map);
     }
 
-    protected override bool WriteFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel, long value)
+    protected override bool WriteFeatureMapValue(FeatureMapTiles? tiles, long row, long column, long channel, long value)
     {
         // U85 TRM write_ofm: record the low bit even when output storage is
         // disabled. Only the OFM has a result flag, it is unspecified for
@@ -253,8 +256,6 @@ public partial class ARM_EthosU85
     }
 
     // NPU_SET_IFM/IFM2/OFM_PRECISION: activation_storage [15:14].
-    private TileStorage GetActivationStorage(FeatureMap map) => GetActivationStorage(GetPrecision(map));
-
     private TileStorage GetActivationStorage(ushort precision)
     {
         return (TileStorage)((precision >> 14) & 0b11);
@@ -470,14 +471,6 @@ public partial class ARM_EthosU85
         H,
         W,
         C,
-    }
-
-    private enum TileStorage
-    {
-        Tile2x2 = 0,
-        Tile3x1 = 1,
-        Chained = 2,
-        None = 3,
     }
 
     private enum ActivationKind

@@ -18,6 +18,11 @@ namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
 public partial class ARM_EthosU55
 {
+    protected override TileStorage GetActivationStorage(FeatureMap map)
+    {
+        return TileStorage.Tile2x2;
+    }
+
     protected override bool TryGetAccumulatorBits(out int accumulatorBits)
     {
         accumulatorBits = 32;
@@ -336,8 +341,9 @@ public partial class ARM_EthosU55
         return value - GetZeroPoint(tiles.Map);
     }
 
-    protected override bool WriteFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel, long value)
+    protected override bool WriteFeatureMapValue(FeatureMapTiles? tiles, long row, long column, long channel, long value)
     {
+        ArgumentNullException.ThrowIfNull(tiles);
         var offset = GetFeatureMapByteOffset(tiles, row, column, channel, out var tile);
         WriteValue(tiles.Buffers[tile], offset, value, GetElementByteLength(tiles.Map));
         return true;

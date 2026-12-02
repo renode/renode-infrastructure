@@ -94,8 +94,14 @@ public abstract partial class ARM_EthosBase
         var upscaledWidth = inputWidth * upscaleFactor;
         var upscaledHeight = inputHeight * upscaleFactor;
 
-        if(!TryReadFeatureMap(FeatureMap.Ifm, inputWidth, inputHeight, inputDepth, out var input)
-            || !TryReadFeatureMap(FeatureMap.Ofm, outputWidth, outputHeight, outputDepth, out output))
+        if(!TryReadFeatureMap(FeatureMap.Ifm, inputWidth, inputHeight, inputDepth, out var input))
+        {
+            return false;
+        }
+
+        // U85 TRM write_ofm: storage none writes no OFM, only the result flag. The U55 always has storage.
+        var writesOfm = GetActivationStorage(FeatureMap.Ofm) != TileStorage.None;
+        if(writesOfm && !TryReadFeatureMap(FeatureMap.Ofm, outputWidth, outputHeight, outputDepth, out output))
         {
             return false;
         }
@@ -207,6 +213,10 @@ public abstract partial class ARM_EthosBase
 
         return true;
     }
+
+    // U85 NPU_SET_IFM/IFM2/OFM_PRECISION: activation_storage [15:14]
+    // U55 only uses Tile2x2
+    protected abstract TileStorage GetActivationStorage(FeatureMap map);
 
     // NPU_OP_POOL modes (U55 Table 4-112).
     protected enum PoolMode

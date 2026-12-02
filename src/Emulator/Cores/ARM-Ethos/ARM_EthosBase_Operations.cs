@@ -422,7 +422,7 @@ public abstract partial class ARM_EthosBase
     }
 
     // U85 TRM write_accumulator: rescale, then activation stage.
-    protected bool WriteAccumulator(FeatureMapTiles tiles, int row, int column, int channel, long accumulator, RescaleMode rescaleMode, FusedActivation activation, int validCount = 0)
+    protected bool WriteAccumulator(FeatureMapTiles? tiles, int row, int column, int channel, long accumulator, RescaleMode rescaleMode, FusedActivation activation, int validCount = 0)
     {
         if(!TryRescale(accumulator, rescaleMode, out var outputValue, validCount, channel))
         {
@@ -470,7 +470,7 @@ public abstract partial class ARM_EthosBase
 
     protected abstract long GetFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel);
 
-    protected abstract bool WriteFeatureMapValue(FeatureMapTiles tiles, long row, long column, long channel, long value);
+    protected abstract bool WriteFeatureMapValue(FeatureMapTiles? tiles, long row, long column, long channel, long value);
 
     protected class FusedActivation;
 
@@ -539,5 +539,24 @@ public abstract partial class ARM_EthosBase
         Global,
         AveragePool,
         ShiftOnly,
+    }
+
+    // U85 TRM: ACC_FORMAT.acc_input
+    // U55 only uses Reset
+    protected enum AccumulatorInput
+    {
+        Reset,
+        Keep,
+        Ifm2
+    }
+
+    // U85 TRM: NPU_SET_IFM/IFM2/OFM_PRECISION.activation_storage
+    // U55 only uses Tile2x2
+    protected enum TileStorage
+    {
+        Tile2x2 = 0,
+        Tile3x1 = 1,
+        Chained = 2,
+        None = 3,
     }
 }
