@@ -43,7 +43,7 @@ namespace Antmicro.Renode.Peripherals.SPI.Cadence_xSPICommands
             length = (ulong)payload[4] + 1;
             if(length > uint.MaxValue)
             {
-                Log(LogLevel.Warning, "The length of the PIOCommand doesn't fit in 32 bits. Value of the DMA transation size register is undefined.");
+                controller.Log(LogLevel.Warning, "The length of the PIOCommand doesn't fit in 32 bits. Value of the DMA transation size register is undefined.");
             }
         }
 
@@ -282,7 +282,7 @@ namespace Antmicro.Renode.Peripherals.SPI.Cadence_xSPICommands
             }
             if(dataTransmittedCount > DMADataCount)
             {
-                Log(LogLevel.Warning, "Accessed more data than command data count.");
+                controller.Log(LogLevel.Warning, "Accessed more data than command data count.");
             }
             Completed = true;
             FinishTransmission();

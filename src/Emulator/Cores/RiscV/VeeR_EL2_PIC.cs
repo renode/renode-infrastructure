@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
@@ -466,7 +467,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                 {
                     return;
                 }
-                Log(LogLevel.Debug, "Pending bit {0} after signal changed", pendingBit ? "set" : "cleared");
+                Log(LogLevel.Debug, $"Pending bit {(pendingBit ? "set" : "cleared")} after signal changed");
                 UpdateIRQIfNeeded();
             }
 
@@ -522,14 +523,15 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                 UpdateIRQIfNeeded();
             }
 
-            private void Log(LogLevel level, string message, params object[] args)
+            private void Log(LogLevel level, [InterpolatedStringHandlerArgument(nameof(level))] Logger.LogInterpolatedStringHandler handler)
             {
-                pic.Log(level, $"{Name}: {message}", args);
+                handler.AddPrefix(level, $"{Name}: ");
+                pic.Log(level, handler);
             }
 
             private void PriorityFieldChangeCallback(ulong oldValue, ulong newValue)
             {
-                Log(LogLevel.Debug, "Priority level changed from {0} to {1}", (byte)oldValue, (byte)newValue);
+                Log(LogLevel.Debug, $"Priority level changed from {(byte)oldValue} to {(byte)newValue}");
                 UpdateIRQIfNeeded();
             }
 

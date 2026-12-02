@@ -65,9 +65,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             owner.Log(LogLevel.Warning, "{0}{1} of {2} is unexpected, given 0x{3:X}, expected one of {4}", WarningPrefix, configuration, block, given, expected.ToLazyHexString());
         }
 
-        protected void LogWarning(string message, params object[] arg)
+        protected void LogWarning(Logger.WarningLogInterpolatedStringHandler handler)
         {
-            owner.Log(LogLevel.Warning, WarningPrefix + message, arg);
+            handler.AddPrefix(WarningPrefix);
+            owner.WarningLog(handler);
         }
 
         protected abstract void LogSpecificWarnings();
@@ -89,7 +90,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
             if(shifter.Timer == null)
             {
-                LogWarning("No timer set for {1}", shifter.Name);
+                LogWarning($"No timer set for {shifter.Name}");
                 return;
             }
 

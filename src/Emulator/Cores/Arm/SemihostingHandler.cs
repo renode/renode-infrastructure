@@ -98,7 +98,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 var pathPointer = GetArgumentField(argumentsAddress, 0);
                 var mode = GetArgumentField(argumentsAddress, 1);
                 var pathLength = (int)GetArgumentField(argumentsAddress, 2);
-                LogReceived("SYS_OPEN", "args: 0x{0:X} / {1} / {2}", pathPointer, mode, pathLength);
+                LogReceived("SYS_OPEN", $"args: 0x{pathPointer:X} / {mode} / {pathLength}");
 
                 if(pathLength <= 0)
                 {
@@ -121,7 +121,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             case Operation.SYS_CLOSE:
             {
                 var handle = GetArgumentField(argumentsAddress, 0);
-                LogReceived("SYS_CLOSE", "args: {0}", handle);
+                LogReceived("SYS_CLOSE", $"args: {handle}");
                 if(RemoveDescriptor("SYS_CLOSE", handle))
                 {
                     return 0;
@@ -136,7 +136,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 var handle = GetArgumentField(argumentsAddress, 0);
                 var sourcePointer = GetArgumentField(argumentsAddress, 1);
                 var length = GetArgumentField(argumentsAddress, 2);
-                LogReceived("SYS_WRITE", "args: {0} / 0x{1:X} / {2}", handle, sourcePointer, length);
+                LogReceived("SYS_WRITE", $"args: {handle} / 0x{sourcePointer:X} / {length}");
 
                 if(TryGetSemihostingDescriptor("SYS_WRITE", handle, out var descriptor))
                 {
@@ -154,7 +154,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 var handle = GetArgumentField(argumentsAddress, 0);
                 var destinationPointer = GetArgumentField(argumentsAddress, 1);
                 var length = GetArgumentField(argumentsAddress, 2);
-                LogReceived("SYS_READ", "args: {0} / 0x{1:X} / {2}", handle, destinationPointer, length);
+                LogReceived("SYS_READ", $"args: {handle} / 0x{destinationPointer:X} / {length}");
 
                 if(TryGetSemihostingDescriptor("SYS_READ", handle, out var descriptor))
                 {
@@ -171,7 +171,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             case Operation.SYS_ISERROR:
             {
                 var returnCode = (int)GetArgumentField(argumentsAddress, 0);
-                LogReceived("SYS_ISERROR", "args: {0}", returnCode);
+                LogReceived("SYS_ISERROR", $"args: {returnCode}");
 
                 if(IsReturnError(lastOperation, returnCode))
                 {
@@ -184,7 +184,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             case Operation.SYS_ISTTY:
             {
                 var handle = GetArgumentField(argumentsAddress, 0);
-                LogReceived("SYS_ISTTY", "args: {0}", handle);
+                LogReceived("SYS_ISTTY", $"args: {handle}");
 
                 if(TryGetSemihostingDescriptor("SYS_ISTTY", handle, out var descriptor))
                 {
@@ -199,7 +199,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             {
                 var handle = GetArgumentField(argumentsAddress, 0);
                 var offset = GetArgumentField(argumentsAddress, 1);
-                LogReceived("SYS_SEEK", "args: {0} / {1}", handle, offset);
+                LogReceived("SYS_SEEK", $"args: {handle} / {offset}");
 
                 if(TryGetSemihostingDescriptor("SYS_SEEK", handle, out var descriptor))
                 {
@@ -213,7 +213,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             case Operation.SYS_FLEN:
             {
                 var handle = GetArgumentField(argumentsAddress, 0);
-                LogReceived("SYS_FLEN", "args: {0}", handle);
+                LogReceived("SYS_FLEN", $"args: {handle}");
 
                 if(TryGetSemihostingDescriptor("SYS_FLEN", handle, out var descriptor))
                 {
@@ -230,7 +230,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 var tempId = (int)GetArgumentField(argumentsAddress, 1);
                 var bufferLength = GetArgumentField(argumentsAddress, 2);
 
-                LogReceived("SYS_TMPNAM", "args: 0x{0:X} / {1} / {2}", bufferPointer, tempId, bufferLength);
+                LogReceived("SYS_TMPNAM", $"args: 0x{bufferPointer:X} / {tempId} / {bufferLength}");
 
                 if(tempId < 0 || MaxNumberOfTemporaryFiles <= tempId)
                 {
@@ -286,7 +286,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             {
                 var pathPointer = GetArgumentField(argumentsAddress, 0);
                 var pathLength = (int)GetArgumentField(argumentsAddress, 1);
-                LogReceived("SYS_REMOVE", "args: 0x{0:X} / {1}", pathPointer, pathLength);
+                LogReceived("SYS_REMOVE", $"args: 0x{pathPointer:X} / {pathLength}");
 
                 if(pathLength <= 0)
                 {
@@ -344,7 +344,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             }
             case Operation.SYS_ERRNO:
             {
-                LogReceived("SYS_ERRNO");
+                LogReceived("SYS_ERRNO", "");
                 if(argumentsAddress != 0)
                 {
                     LogFailure("SYS_ERRNO", "The parameter register must be 0");
@@ -357,7 +357,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 var bufferPointer = GetArgumentField(argumentsAddress, 0);
                 var bufferLength = GetArgumentField(argumentsAddress, 1);
 
-                LogReceived("SYS_GET_CMDLINE", "args: 0x{0:X} / {1}", bufferPointer, bufferLength);
+                LogReceived("SYS_GET_CMDLINE", $"args: 0x{bufferPointer:X} / {bufferLength}");
 
                 var arguments = string.Join(" ", new[] { ProgramName, ProgramArguments }.Where(s => !string.IsNullOrEmpty(s)));
 
@@ -377,7 +377,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             {
                 exitReason = (int)cpu.TranslateAddress(argumentsAddress, MpuAccess.Read);
 
-                LogReceived("SYS_EXIT", "args: 0x{0:X}", exitReason);
+                LogReceived("SYS_EXIT", $"args: 0x{exitReason.Value:X}");
 
                 this.Log(LogLevel.Info, "Program exited with reason {0}(0x{1:X})", (ExitReasonCode)exitReason, exitReason);
 
@@ -393,7 +393,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 exitReason = (int)GetArgumentField(argumentsAddress, 0);
                 exitCode = (int)GetArgumentField(argumentsAddress, 1);
 
-                LogReceived("SYS_EXIT_EXTENDED", "args: 0x{0:X} / {1}", exitReason, exitCode);
+                LogReceived("SYS_EXIT_EXTENDED", $"args: 0x{exitReason.Value:X} / {exitCode}");
 
                 this.Log(LogLevel.Info, "Program exited with reason {0}(0x{1:X}) and return code {2}", (ExitReasonCode)exitReason, exitReason, exitCode);
 
@@ -407,7 +407,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             // SYS_READC, SYS_WRITEC and SYS_WRITE0 don't use descriptors. They always use the "debug channel".
             case Operation.SYS_READC:
             {
-                LogReceived("SYS_READC");
+                LogReceived("SYS_READC", "");
                 if(argumentsAddress != 0)
                 {
                     LogFailure("SYS_READC", "The parameter register must be 0");
@@ -424,7 +424,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             case Operation.SYS_WRITEC:
             {
                 var character = (byte)GetArgumentField(argumentsAddress, 0);
-                LogReceived("SYS_WRITEC", "args: {0}", character);
+                LogReceived("SYS_WRITEC", $"args: {character}");
 
                 if(!TryGetConsole("SYS_WRITEC", out var console))
                 {
@@ -439,7 +439,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             case Operation.SYS_WRITE0:
             {
                 var sourcePointer = cpu.TranslateAddress(argumentsAddress, MpuAccess.Read);
-                LogReceived("SYS_WRITE0", "args: 0x{0:X}", sourcePointer);
+                LogReceived("SYS_WRITE0", $"args: 0x{sourcePointer:X}");
 
                 if(!TryGetConsole("SYS_WRITE0", out var console))
                 {
@@ -575,9 +575,10 @@ namespace Antmicro.Renode.Peripherals.CPU
             return cpu.Bus.ReadDoubleWord(address, cpu, semihostingCpuState);
         }
 
-        private void LogReceived(string operationName, string message = null, params object[] args)
+        private void LogReceived(string operationName, Logger.DebugLogInterpolatedStringHandler handler)
         {
-            this.Log(LogLevel.Debug, $"{operationName} received; " + message, args);
+            handler.AddPrefix($"{operationName} received; ");
+            this.DebugLog(handler);
         }
 
         private bool GenerateTemporaryFilesDirectory()

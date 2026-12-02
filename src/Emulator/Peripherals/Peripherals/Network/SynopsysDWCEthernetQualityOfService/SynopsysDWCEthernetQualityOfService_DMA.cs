@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
@@ -156,7 +157,7 @@ namespace Antmicro.Renode.Peripherals.Network
                                 txFinishedRing &= !clearTxFinishedRing;
                                 StartTx();
                             }
-                            this.Log(LogLevel.Debug, "Transmit Tail register (DMACTxDTPR.TDT) set to: 0x{0:X}", txDescriptorRingTail.Value);
+                            this.Log(LogLevel.Debug, $"Transmit Tail register (DMACTxDTPR.TDT) set to: 0x{txDescriptorRingTail.Value:X}");
                         }, name: "DMACTxDTPR.TDT (Transmit Descriptor Tail Pointer)")
                     },
                     {(long)RegistersDMAChannel.RxDescriptorTailPointer + offset, new DoubleWordRegister(parent)
@@ -169,7 +170,7 @@ namespace Antmicro.Renode.Peripherals.Network
                                 rxFinishedRing &= !clearRxFinishedRing;
                                 StartRx();
                             }
-                            this.Log(LogLevel.Debug, "Receive Tail register (DMACRxDTPR.RDT) set to: 0x{0:X}", rxDescriptorRingTail.Value);
+                            this.Log(LogLevel.Debug, $"Receive Tail register (DMACRxDTPR.RDT) set to: 0x{rxDescriptorRingTail.Value:X}");
                         }, name: "DMACRxDTPR.RDT (Receive Descriptor Tail Pointer)")
                     },
                     {(long)RegistersDMAChannel.TxDescriptorRingLength + offset, new DoubleWordRegister(parent)
@@ -260,12 +261,12 @@ namespace Antmicro.Renode.Peripherals.Network
                 if(rxQueueLength + frame.Length > parent.RxQueueSize)
                 {
                     parent.IncrementPacketCounter(parent.rxFifoPacketCounter, parent.rxFifoPacketCounterInterrupt);
-                    this.Log(LogLevel.Debug, "Receive: Dropping overflow frame {0}", frame);
+                    this.Log(LogLevel.Debug, $"Receive: Dropping overflow frame {frame}");
                     parent.UpdateInterrupts();
                     return;
                 }
 
-                this.Log(LogLevel.Debug, "Receive: Incoming frame {0}", frame);
+                this.Log(LogLevel.Debug, $"Receive: Incoming frame {frame}");
                 incomingFrames.Enqueue(frame);
                 rxQueueLength += frame.Bytes.Length;
                 StartRx();
@@ -302,7 +303,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         var rxState = rxInterrupt.Value && rxInterruptEnable.Value && normalInterruptSummaryEnable.Value;
                         TxIRQ.Set(txState);
                         RxIRQ.Set(rxState);
-                        this.Log(LogLevel.Debug, "TxIRQ: {0}, RxIRQ: {1}", txState ? "setting" : "unsetting", rxState ? "setting" : "unsetting");
+                        this.Log(LogLevel.Debug, $"TxIRQ: {(txState ? "setting" : "unsetting")}, RxIRQ: {(rxState ? "setting" : "unsetting")}");
                         // In both Level and LevelAndReassert transmit/receive completed conditions are only used for channel specific interrupts
                         // and don't contribute to the common interrupt. Mask their influence
                         txMask = false;
@@ -310,7 +311,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         break;
                     }
                     default:
-                        this.Log(LogLevel.Warning, "Invalid interrupt mode value {0}", parent.dmaInterruptMode.Value);
+                        this.Log(LogLevel.Warning, $"Invalid interrupt mode value {parent.dmaInterruptMode.Value}");
                         break;
                     }
                 }
@@ -384,7 +385,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 offset += size;
                 // The docs state that: "If you want to have 10 descriptors, program it to a value of 0x9" - so it always should be +1 descriptor than obtained from the register
                 offset %= (length.Value + 1) * size;
-                this.Log(LogLevel.Noisy, "{0} Descriptor pointer was 0x{1:X}, now is 0x{2:X}, size 0x{3:X}, ring length 0x{4:x}", name, current.Value, start.Value + offset, size, length.Value);
+                this.Log(LogLevel.Noisy, $"{name} Descriptor pointer was 0x{current.Value:X}, now is 0x{start.Value + offset:X}, size 0x{size:X}, ring length 0x{length.Value:x}");
                 current.Value = start.Value + offset;
             }
 
@@ -412,11 +413,11 @@ namespace Antmicro.Renode.Peripherals.Network
                 {
                     rxState = DMAState.Running;
                     rxDescriptorRingCurrent.Value = rxDescriptorRingStart.Value;
-                    this.Log(LogLevel.Debug, "Receive: Starting DMA at 0x{0:X}.", rxDescriptorRingCurrent.Value);
+                    this.Log(LogLevel.Debug, $"Receive: Starting DMA at 0x{rxDescriptorRingCurrent.Value:X}.");
                 }
                 else
                 {
-                    this.Log(LogLevel.Debug, "Receive: Resuming DMA at 0x{0:X}.", rxDescriptorRingCurrent.Value);
+                    this.Log(LogLevel.Debug, $"Receive: Resuming DMA at 0x{rxDescriptorRingCurrent.Value:X}.");
                 }
 
                 if(incomingFrames.Count == 0)
@@ -444,7 +445,7 @@ namespace Antmicro.Renode.Peripherals.Network
                     rxState &= ~DMAState.Suspended;
                     var structure = descriptor.GetNormalReadDescriptor();
 #if DEBUG
-                    this.Log(LogLevel.Noisy, "Receive: Loaded {0} from 0x{1:X}.", structure, descriptor.Address);
+                    this.Log(LogLevel.Noisy, $"Receive: Loaded {structure} from 0x{descriptor.Address:X}.");
 #endif
 
                     var bufferAddress = 0UL;
@@ -466,7 +467,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         this.Log(LogLevel.Debug, "Receive: Loaded descriptor doesn't provide a valid buffer.");
                         structure.OwnerField = DescriptorOwner.Application;
 #if DEBUG
-                        this.Log(LogLevel.Noisy, "Receive: Writing {0} to 0x{1:X}.", structure, descriptor.Address);
+                        this.Log(LogLevel.Noisy, $"Receive: Writing {structure} to 0x{descriptor.Address:X}.");
 #endif
                         descriptor.SetDescriptor(structure);
                         descriptor.Write();
@@ -491,7 +492,7 @@ namespace Antmicro.Renode.Peripherals.Network
                             parent.GetTimestamp(out var seconds, out var nanoseconds);
                             contextStructure.ReceivePacketTimestamp = (seconds << 32) | nanoseconds;
 #if DEBUG
-                            this.Log(LogLevel.Noisy, "Receive: Writing {0} to 0x{1:X}.", contextStructure, descriptor.Address);
+                            this.Log(LogLevel.Noisy, $"Receive: Writing {contextStructure} to 0x{descriptor.Address:X}.");
 #endif
                             descriptor.SetDescriptor(contextStructure);
                             descriptor.Write();
@@ -518,7 +519,7 @@ namespace Antmicro.Renode.Peripherals.Network
 
                     var bytesWritten = Math.Min((ulong)bytes.Length - rxOffset, bufferSize);
                     parent.Bus.WriteBytes(bytes, bufferAddress, (int)rxOffset, (long)bytesWritten, true, parent.BusContext);
-                    this.Log(LogLevel.Noisy, "Receive: Writing frame[0x{0:X}, 0x{1:X}) at 0x{2:X}.", rxOffset, rxOffset + bytesWritten, bufferAddress);
+                    this.Log(LogLevel.Noisy, $"Receive: Writing frame[0x{rxOffset:X}, 0x{rxOffset + bytesWritten:X}) at 0x{bufferAddress:X}.");
                     rxOffset += bytesWritten;
 
                     var writeBackStructure = descriptor.GetAsNormalWriteBackDescriptor();
@@ -666,7 +667,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         writeBackStructure.CrcError,
                     }.Any(x => x);
 #if DEBUG
-                    this.Log(LogLevel.Noisy, "Receive: Writing {0} to 0x{1:X}.", writeBackStructure, descriptor.Address);
+                    this.Log(LogLevel.Noisy, $"Receive: Writing {writeBackStructure} to 0x{descriptor.Address:X}.");
 #endif
                     descriptor.SetDescriptor(writeBackStructure);
                     descriptor.Write();
@@ -694,7 +695,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 {
                     rxProcessStopped.Value = true;
                     rxState = DMAState.Stopped;
-                    this.Log(LogLevel.Debug, "Receive: Stopping Rx DMA at 0x{0:X}.", rxDescriptorRingCurrent.Value);
+                    this.Log(LogLevel.Debug, $"Receive: Stopping Rx DMA at 0x{rxDescriptorRingCurrent.Value:X}.");
                 }
                 else
                 {
@@ -704,7 +705,7 @@ namespace Antmicro.Renode.Peripherals.Network
                     }
                     rxBufferUnavailable.Value |= rxFinishedRing || incomingFrames.Count != 0;
                     rxState |= DMAState.Suspended;
-                    this.Log(LogLevel.Debug, "Receive: Suspending Rx DMA at 0x{0:X}.", rxDescriptorRingCurrent.Value);
+                    this.Log(LogLevel.Debug, $"Receive: Suspending Rx DMA at 0x{rxDescriptorRingCurrent.Value:X}.");
                 }
                 parent.UpdateInterrupts();
             }
@@ -727,11 +728,11 @@ namespace Antmicro.Renode.Peripherals.Network
                 {
                     txState |= DMAState.Running;
                     txDescriptorRingCurrent.Value = txDescriptorRingStart.Value;
-                    this.Log(LogLevel.Debug, "Transmission: Starting Tx DMA at 0x{0:X}.", txDescriptorRingCurrent.Value);
+                    this.Log(LogLevel.Debug, $"Transmission: Starting Tx DMA at 0x{txDescriptorRingCurrent.Value:X}.");
                 }
                 else
                 {
-                    this.Log(LogLevel.Debug, "Transmission: Resuming Tx DMA at 0x{0:X}.", txDescriptorRingCurrent.Value);
+                    this.Log(LogLevel.Debug, $"Transmission: Resuming Tx DMA at 0x{txDescriptorRingCurrent.Value:X}.");
                 }
 
                 while(!txFinishedRing && parent.txEnable.Value && startTx.Value)
@@ -744,7 +745,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         txProcessStopped.Value = true;
                         txBufferUnavailable.Value = true;
                         txState |= DMAState.Suspended;
-                        this.Log(LogLevel.Debug, "Transmission: Suspending Tx DMA at 0x{0:X}.", txDescriptorRingCurrent.Value);
+                        this.Log(LogLevel.Debug, $"Transmission: Suspending Tx DMA at 0x{txDescriptorRingCurrent.Value:X}.");
                         break;
                     }
                     txState &= ~DMAState.Suspended;
@@ -752,7 +753,7 @@ namespace Antmicro.Renode.Peripherals.Network
                     {
                         var structure = descriptor.GetNormalReadDescriptor();
 #if DEBUG
-                        this.Log(LogLevel.Noisy, "Transmission: Loaded {0} from 0x{1:X}.", structure, descriptor.Address);
+                        this.Log(LogLevel.Noisy, $"Transmission: Loaded {structure} from 0x{descriptor.Address:X}.");
 #endif
                         if(frameAssembler == null && !structure.FirstDescriptor)
                         {
@@ -856,7 +857,7 @@ namespace Antmicro.Renode.Peripherals.Network
                             var writeBackIntermediateStructure = new TxDescriptor.NormalWriteBackDescriptor();
                             writeBackIntermediateStructure.OwnerField = DescriptorOwner.Application;
 #if DEBUG
-                            this.Log(LogLevel.Noisy, "Transmission: Writing intermediate {0} to 0x{1:X}.", writeBackIntermediateStructure, descriptor.Address);
+                            this.Log(LogLevel.Noisy, $"Transmission: Writing intermediate {writeBackIntermediateStructure} to 0x{descriptor.Address:X}.");
 #endif
                             descriptor.SetDescriptor(writeBackIntermediateStructure);
                             descriptor.Write();
@@ -920,7 +921,7 @@ namespace Antmicro.Renode.Peripherals.Network
                             writeBackStructure.TxPacketTimestamp = (seconds << 32) | nanoseconds;
                         }
 #if DEBUG
-                        this.Log(LogLevel.Noisy, "Transmission: Writing {0} to 0x{1:X}.", writeBackStructure, descriptor.Address);
+                        this.Log(LogLevel.Noisy, $"Transmission: Writing {writeBackStructure} to 0x{descriptor.Address:X}.");
 #endif
                         descriptor.SetDescriptor(writeBackStructure);
 
@@ -934,7 +935,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         var structure = descriptor.GetContextDescriptor();
                         latestTxContext = structure;
 #if DEBUG
-                        this.Log(LogLevel.Noisy, "Transmission: Loaded {0} from 0x{1:X}.", structure, descriptor.Address);
+                        this.Log(LogLevel.Noisy, $"Transmission: Loaded {structure} from 0x{descriptor.Address:X}.");
 #endif
                         if(structure.OneStepTimestampCorrectionEnable && structure.OneStepTimestampCorrectionInputOrMaximumSegmentSizeValid)
                         {
@@ -942,7 +943,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         }
                         structure.OwnerField = DescriptorOwner.Application;
 #if DEBUG
-                        this.Log(LogLevel.Noisy, "Transmission: Writing {0} to 0x{1:X}.", structure, descriptor.Address);
+                        this.Log(LogLevel.Noisy, $"Transmission: Writing {structure} to 0x{descriptor.Address:X}.");
 #endif
                         descriptor.SetDescriptor(structure);
                     }
@@ -964,14 +965,15 @@ namespace Antmicro.Renode.Peripherals.Network
                 {
                     txState = DMAState.Stopped;
                     txProcessStopped.Value = true;
-                    this.Log(LogLevel.Debug, "Transmission: Stopping Tx DMA at 0x{0:X}.", txDescriptorRingCurrent.Value);
+                    this.Log(LogLevel.Debug, $"Transmission: Stopping Tx DMA at 0x{txDescriptorRingCurrent.Value:X}.");
                 }
                 parent.UpdateInterrupts();
             }
 
-            private void Log(LogLevel level, string format, params object[] args)
+            private void Log(LogLevel level, [InterpolatedStringHandlerArgument(nameof(level))] Logger.LogInterpolatedStringHandler handler)
             {
-                parent.Log(level, $"DMA Channel {channelNumber}: {format}", args);
+                handler.AddPrefix(level, $"DMA Channel {channelNumber}: ");
+                parent.Log(level, handler);
             }
 
             private bool GetNormalInterruptSummary(bool txMask = true, bool rxMask = true)

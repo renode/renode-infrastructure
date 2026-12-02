@@ -115,7 +115,7 @@ namespace Antmicro.Renode.Peripherals.SPI.Cadence_xSPICommands
             var dummyBitsCount = BitHelper.GetValue(payload[3], 20, 6);
             if(dummyBitsCount % 8 != 0)
             {
-                Log(LogLevel.Warning, "The dummy bit count equals to {0} isn't multiplication of 8. Data sequence command doesn't support that.");
+                controller.Log(LogLevel.Warning, $"The dummy bit count equals to {dummyBitsCount} isn't multiplication of 8. Data sequence command doesn't support that.");
             }
             dummyBytesCount = dummyBitsCount / 8;
         }
@@ -223,7 +223,7 @@ namespace Antmicro.Renode.Peripherals.SPI.Cadence_xSPICommands
             {
                 if(dataTransmittedCount > DMADataCount)
                 {
-                    Log(LogLevel.Warning, "Accessed more data than command data count.");
+                    controller.Log(LogLevel.Warning, "Accessed more data than command data count.");
                 }
                 Finish();
             }

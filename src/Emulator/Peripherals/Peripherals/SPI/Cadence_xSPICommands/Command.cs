@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -69,11 +69,6 @@ namespace Antmicro.Renode.Peripherals.SPI.Cadence_xSPICommands
         public ControllerMode Mode { get; private set; }
 
         public abstract uint ChipSelect { get; }
-
-        protected void Log(LogLevel logLevel, string message, params object[] arg)
-        {
-            controller.Log(logLevel, message, arg);
-        }
 
         protected ISPIPeripheral Peripheral
         {

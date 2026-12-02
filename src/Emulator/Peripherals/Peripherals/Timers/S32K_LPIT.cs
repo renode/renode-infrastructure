@@ -5,6 +5,7 @@
 // Full license text is available in 'licenses/MIT.txt'.
 //
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
@@ -254,10 +255,10 @@ namespace Antmicro.Renode.Peripherals.Timers
 
             public void SetTimerEnabled(bool value)
             {
-                DebugLog("Setting Timer Enabled: {0}", value);
+                Log(LogLevel.Debug, $"Setting Timer Enabled: {value}");
                 if(value && TriggerMode == TriggerModes.External)
                 {
-                    Log(LogLevel.Error, "External trigger sources aren't currently supported, treating as internal!");
+                    Log(LogLevel.Warning, "External trigger sources aren't currently supported, treating as internal");
                 }
 
                 Enabled = value;
@@ -279,13 +280,13 @@ namespace Antmicro.Renode.Peripherals.Timers
                 get => operationMode;
                 set
                 {
-                    DebugLog("Setting Operation Mode: {0}", value);
+                    Log(LogLevel.Debug, $"Setting Operation Mode: {value}");
                     switch(value)
                     {
                     case OperationModes.DualPeriodicCounter:
                     case OperationModes.TriggerAccumulator:
                     case OperationModes.TriggerInputCapture:
-                        Log(LogLevel.Error, "{0}: The {1} mode isn't currently supported, still operating as {2}!", name, value);
+                        Log(LogLevel.Warning, $"The {value} mode isn't currently supported, still operating as {operationMode}");
                         return;
                     }
                     operationMode = value;
@@ -298,24 +299,24 @@ namespace Antmicro.Renode.Peripherals.Timers
                 get => valueSet;
                 set
                 {
-                    DebugLog("Setting Value: {0:X}", value);
+                    Log(LogLevel.Debug, $"Setting Value: 0x{value:X}");
                     if(IsInCompareMode())
                     {
                         if(value < 2)
                         {
-                            Log(LogLevel.Error, "Invalid load value in compare mode: {1}", value);
+                            Log(LogLevel.Warning, $"Invalid load value in compare mode: 0x{value:X}");
                             return;
                         }
 
                         valueSet = value;
                         if(!Enabled)
                         {
-                            DebugLog("Timer disabled, setting value.");
+                            Log(LogLevel.Debug, "Timer disabled, setting value");
                             Limit = value;
                         }
                         else
                         {
-                            DebugLog("Timer enabled, value will be set after the timer is disabled or 0 is reached.");
+                            Log(LogLevel.Debug, "Timer enabled, value will be set after the timer is disabled or 0 is reached");
                         }
                     }
                 }
@@ -325,7 +326,7 @@ namespace Antmicro.Renode.Peripherals.Timers
 
             private void LimitReachedHandle()
             {
-                this.DebugLog("Limit reached!");
+                Log(LogLevel.Debug, "Limit reached!");
                 // TODO: Reaching Limit should generate Pre-Trigger and Trigger outputs.
                 if(IsInCompareMode())
                 {
@@ -342,15 +343,11 @@ namespace Antmicro.Renode.Peripherals.Timers
                 return operationMode == OperationModes.PeriodicCounter || operationMode == OperationModes.DualPeriodicCounter;
             }
 
-            // Convenience functions to prepend timer name
-            private void DebugLog(string message, params object[] args)
+            // Convenience methods to prepend timer name to logs.
+            private void Log(LogLevel level, [InterpolatedStringHandlerArgument(nameof(level))] Logger.LogInterpolatedStringHandler handler)
             {
-                Log(LogLevel.Debug, message, args);
-            }
-
-            private void Log(LogLevel level, string message, params object[] args)
-            {
-                lpit.Log(level, $"{name}: {message}", args);
+                handler.AddPrefix(level, $"{name}: ");
+                lpit.Log(level, handler);
             }
 
             private OperationModes operationMode;
