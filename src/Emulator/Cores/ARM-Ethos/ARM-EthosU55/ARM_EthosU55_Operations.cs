@@ -641,9 +641,9 @@ public partial class ARM_EthosU55
         return true;
     }
 
-    private bool ExecuteElementwise(ushort parameter, out FeatureMapTiles output)
+    private bool ExecuteElementwise(ushort parameter, [NotNullWhen(true)] out FeatureMapTiles? output)
     {
-        output = default;
+        output = null;
 
         // U85 TRM NPU_OP_ELEMENTWISE
         if(parameter > (ushort)ElementwiseMode.Shl)
@@ -924,9 +924,9 @@ public partial class ARM_EthosU55
         return checked(operandA + sign * operandB);
     }
 
-    private bool ExecutePool(ushort parameter, out FeatureMapTiles output)
+    private bool ExecutePool(ushort parameter, [NotNullWhen(true)] out FeatureMapTiles? output)
     {
-        output = default;
+        output = null;
 
         PoolMode? mode = parameter switch
         {
