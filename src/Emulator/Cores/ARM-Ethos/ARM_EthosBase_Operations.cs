@@ -472,6 +472,10 @@ public abstract partial class ARM_EthosBase
 
     protected abstract bool WriteFeatureMapValue(FeatureMapTiles? tiles, long row, long column, long channel, long value);
 
+    // U85 NPU_SET_ACC_FORMAT: acc_input [5:4] reset, keep, ifm2
+    // U55 does not use different input formats
+    protected abstract bool TryGetAccumulatorInputType(out AccumulatorInput accumulatorInput);
+
     protected class FusedActivation;
 
     // Tile 0/1/2/3 are the top-left, top-right, bottom-left and bottom-right tiles.

@@ -51,6 +51,13 @@ public partial class ARM_EthosU55
         return mode != null;
     }
 
+    // U55 does not use different input formats
+    protected override bool TryGetAccumulatorInputType(out AccumulatorInput accumulatorInput)
+    {
+        accumulatorInput = AccumulatorInput.Reset;
+        return true;
+    }
+
     // Decode and validate the NPU_SET_ACTIVATION register (TRM 4.4, 0x125) for the
     // output unit and resolve the lookup table location for LUT activations.
     protected override bool TryPrepareActivation([NotNullWhen(true)] out FusedActivation? returnActivation)

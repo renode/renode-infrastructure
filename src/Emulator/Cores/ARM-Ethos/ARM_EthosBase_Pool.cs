@@ -48,6 +48,12 @@ public abstract partial class ARM_EthosBase
             return false;
         }
 
+        if(!TryGetAccumulatorInputType(out var accumulatorInput))
+        {
+            return false;
+        }
+        var useIfm2 = accumulatorInput == AccumulatorInput.Ifm2;
+
         var kernelXDilation = BitHelper.GetBits(CommonRegisters.KernelStride)[3] ? 2 : 1;
         var kernelYDilation = BitHelper.GetBits(CommonRegisters.KernelStride)[4] ? 2 : 1;
         var kernelWidth = (CommonRegisters.KernelWidthM1 / kernelXDilation) + 1;
@@ -90,6 +96,12 @@ public abstract partial class ARM_EthosBase
 
         FeatureMapTiles? input = null;
         if(useIfm && !TryReadFeatureMap(FeatureMap.Ifm, inputWidth, inputHeight, inputDepth, out input))
+        {
+            return false;
+        }
+
+        FeatureMapTiles? ifm2Accumulators = null;
+        if(useIfm2 && !TryReadFeatureMap(FeatureMap.Ifm2, outputWidth, outputHeight, outputDepth, out ifm2Accumulators))
         {
             return false;
         }
@@ -150,7 +162,10 @@ public abstract partial class ARM_EthosBase
             {
                 for(var oD = 0; oD < outputDepth; oD++)
                 {
-                    long accumulator = identity;
+                    // read_accumulator(): acc_input = ifm2 starts from the IFM2 accumulator (U85 only).
+                    var accumulator = ifm2Accumulators is not null
+                        ? Accumulate(0, GetFeatureMapValue(ifm2Accumulators, oY, oX, oD), accumulatorBits)
+                        : identity;
                     var validCount = 0;
 
                     if(mode == PoolMode.ReduceSum)

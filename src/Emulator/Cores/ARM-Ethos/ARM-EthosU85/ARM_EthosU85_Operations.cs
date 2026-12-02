@@ -17,6 +17,33 @@ namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
 public partial class ARM_EthosU85
 {
+    // NPU_SET_ACC_FORMAT: acc_format [1:0], acc_input [5:4], acc_output [6], microblock [10:8].
+    protected override bool TryGetAccumulatorInputType(out AccumulatorInput accumulatorInput)
+    {
+        var register = commandRegisters.AccFormat;
+        var format = register & 0b11;
+        var output = (register >> 6) & 1;
+        accumulatorInput = (AccumulatorInput)((register >> 4) & 0b11);
+
+        if(format > 1)
+        {
+            this.ErrorLog("Reserved accumulator format: {0}", format);
+            return false;
+        }
+        if(accumulatorInput > AccumulatorInput.Ifm2)
+        {
+            this.ErrorLog("Reserved accumulator input: {0}", accumulatorInput);
+            return false;
+        }
+        if(accumulatorInput == AccumulatorInput.Keep || output != 0)
+        {
+            // acc_input = keep and acc_output = disable need accumulator storage, which is not modelled.
+            this.ErrorLog("Accumulator input {0} and output {1} are not implemented", accumulatorInput, output);
+            return false;
+        }
+        return true;
+    }
+
     // NPU_SET_IFM/IFM2/OFM_PRECISION: activation_storage [15:14].
     protected override TileStorage GetActivationStorage(FeatureMap map) => GetActivationStorage(GetPrecision(map));
 
