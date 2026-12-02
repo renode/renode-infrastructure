@@ -25,19 +25,13 @@ public abstract partial class ARM_EthosBase
     protected bool ExecutePool(ushort parameter, out FeatureMapTiles? output)
     {
         output = null;
-        PoolMode? mode = parameter switch
+        if(!TryGetPoolMode(parameter, out var mode))
         {
-            0 => PoolMode.Max,
-            1 => PoolMode.Average,
-            2 => PoolMode.ReduceSum,
-            _ => null,
-        };
-
-        if(!mode.HasValue)
-        {
-            this.Log(LogLevel.Error, "Invalid OP_POOL mode: {0}", parameter);
+            this.ErrorLog("Invalid OP_POOL mode: {0}", parameter);
             return false;
         }
+        // NPU_OP_POOL: null pooling doesn't read the IFM, and IFM2 is only read as accumulator input.
+        var useIfm = mode != PoolMode.None;
 
         if(!TryPrepareActivation(out var activation))
         {
@@ -94,7 +88,8 @@ public abstract partial class ARM_EthosBase
         var upscaledWidth = inputWidth * upscaleFactor;
         var upscaledHeight = inputHeight * upscaleFactor;
 
-        if(!TryReadFeatureMap(FeatureMap.Ifm, inputWidth, inputHeight, inputDepth, out var input))
+        FeatureMapTiles? input = null;
+        if(useIfm && !TryReadFeatureMap(FeatureMap.Ifm, inputWidth, inputHeight, inputDepth, out input))
         {
             return false;
         }
@@ -142,9 +137,19 @@ public abstract partial class ARM_EthosBase
             kernelWidth, kernelHeight, kernelStrideX, kernelStrideY, kernelXDilation, kernelYDilation,
             outputWidth, outputHeight, outputDepth, topPad, leftPad, bottomPad, rightPad, mode);
 
-        var inputValues = mode != PoolMode.ReduceSum && upscale == IfmUpscaleMode.None && inputDepth == outputDepth
+        // OPTIMIZATION: decode the IFM once when windows overlap. Decoded values use stored IFM coordinates,
+        // so only without upscale, and only when OFM channel oc reads IFM channel oc (not reduce sum).
+        var inputValues = input != null && mode != PoolMode.ReduceSum && upscale == IfmUpscaleMode.None && input.Depth == outputDepth
             ? DecodeInputForReuseIfBeneficial(input, (double)outputHeight * outputWidth * outputDepth * kernelHeight * kernelWidth)
             : null;
+
+        // The reset value of read_accumulator().
+        long identity = mode switch
+        {
+            PoolMode.Max or PoolMode.ArgMaxX or PoolMode.ArgMaxY => int.MinValue,
+            PoolMode.Min => int.MaxValue,
+            _ => 0,
+        };
 
         for(var oY = 0; oY < outputHeight; oY++)
         {
@@ -152,7 +157,6 @@ public abstract partial class ARM_EthosBase
             {
                 for(var oD = 0; oD < outputDepth; oD++)
                 {
-                    var identity = mode == PoolMode.Max ? int.MinValue : 0;
                     long accumulator = identity;
                     var validCount = 0;
 
@@ -160,11 +164,11 @@ public abstract partial class ARM_EthosBase
                     {
                         for(var iC = 0; iC < inputDepth; iC++)
                         {
-                            var value = GetFeatureMapValue(input, oY, oX, iC);
+                            var value = GetFeatureMapValue(input!, oY, oX, iC);
                             accumulator = unchecked(accumulator + value);
                         }
                     }
-                    else
+                    else if(mode != PoolMode.None)
                     {
                         for(var kY = 0; kY < kernelHeight; kY++)
                         {
@@ -183,22 +187,39 @@ public abstract partial class ARM_EthosBase
                                 validCount++;
 
                                 var value = inputValues != null
-                                    ? inputValues[(iY * inputWidth + iX) * inputDepth + iC]
-                                    : GetUpscaledIfmValue(input, iY, iX, iC, upscale);
-                                if(mode == PoolMode.Max)
+                                    ? inputValues[(iY * input!.Width + iX) * input.Depth + oD]
+                                    : GetUpscaledIfmValue(input!, iY, iX, oD, upscale);
+                                switch(mode)
                                 {
+                                case PoolMode.Max:
                                     accumulator = Math.Max(accumulator, value);
-                                }
-                                else
-                                {
+                                    break;
+                                case PoolMode.Min:
+                                    accumulator = Math.Min(accumulator, value);
+                                    break;
+                                case PoolMode.ArgMaxX:
+                                case PoolMode.ArgMaxY:
+                                    // Low 16 bits hold the maximum, the upper bits its kernel position (literal TRM).
+                                    if(value > unchecked((short)accumulator))
+                                    {
+                                        accumulator = value + 65536L * (mode == PoolMode.ArgMaxX ? kX : kY);
+                                    }
+                                    break;
+                                case PoolMode.Average:
+                                case PoolMode.Sum:
                                     accumulator = unchecked(accumulator + value);
+                                    break;
+                                default:
+                                    throw new UnreachableException();
                                 }
                             }
                         }
                     }
+                    // PoolMode.None keeps the read_accumulator() value.
 
-                    // OPTIMIZATION: Wrap once after summing, before rescaling.
-                    if(mode != PoolMode.Max)
+                    // OPTIMIZATION: Wrap once after summing. Truncation commutes with addition, and the
+                    // 64-bit sum stays below 2^49, so this equals accumulate() after every element.
+                    if(mode == PoolMode.Sum || mode == PoolMode.Average || mode == PoolMode.ReduceSum)
                     {
                         accumulator = Accumulate(0, accumulator, accumulatorBits);
                     }
@@ -218,11 +239,19 @@ public abstract partial class ARM_EthosBase
     // U55 only uses Tile2x2
     protected abstract TileStorage GetActivationStorage(FeatureMap map);
 
-    // NPU_OP_POOL modes (U55 Table 4-112).
+    protected abstract bool TryGetPoolMode(ushort parameter, out PoolMode mode);
+
+    // NPU_OP_POOL modes. The U55 defines Max, Average and ReduceSum (U55 TRM Table 4-112),
+    // the U85 keeps those values and adds the rest (U85 TRM Table 3-104).
     protected enum PoolMode
     {
         Max,
         Average,
         ReduceSum,
+        Sum,
+        None,
+        Min,
+        ArgMaxX,
+        ArgMaxY,
     };
 }

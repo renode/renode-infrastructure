@@ -15,4 +15,19 @@ public partial class ARM_EthosU55
     {
         return ValidateOperationRegisters(elementwise: false);
     }
+
+    protected override bool TryGetPoolMode(ushort parameter, out PoolMode mode)
+    {
+        mode = default;
+        switch(parameter)
+        {
+        case (ushort)PoolMode.Max:
+        case (ushort)PoolMode.Average:
+        case (ushort)PoolMode.ReduceSum:
+            mode = (PoolMode)parameter;
+            return true;
+        default:
+            return false;
+        }
+    }
 }
