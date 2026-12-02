@@ -112,7 +112,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             if(Enabled)
             {
-                this.Log(LogLevel.Error, "Write to a WSTATIC register ({0}) while peripheral is enabled; ignored on hardware", Enum.ToObject(RegistersType, currentAbsoluteAddress & 0x3FFF));
+                this.Log(LogLevel.Error, $"Write to a WSTATIC register ({Enum.ToObject(RegistersType, currentAbsoluteAddress & 0x3FFF)}) while peripheral is enabled; ignored on hardware");
             }
         }
 
@@ -120,7 +120,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             if(!Enabled)
             {
-                this.Log(LogLevel.Error, "Trying to write to a WSYNC register ({0}) while peripheral is disabled", Enum.ToObject(RegistersType, currentAbsoluteAddress & 0x3FFF));
+                this.Log(LogLevel.Error, $"Trying to write to a WSYNC register ({Enum.ToObject(RegistersType, currentAbsoluteAddress & 0x3FFF)}) while peripheral is disabled");
                 TriggerBusFault(currentAbsoluteAddress);
             }
         }
@@ -129,7 +129,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             if(!Enabled)
             {
-                this.Log(LogLevel.Error, "Trying to write to a RWSYNC register ({0}) while peripheral is disabled", Enum.ToObject(RegistersType, currentAbsoluteAddress & 0x3FFF));
+                this.Log(LogLevel.Error, $"Trying to write to a RWSYNC register ({Enum.ToObject(RegistersType, currentAbsoluteAddress & 0x3FFF)}) while peripheral is disabled");
                 TriggerBusFault(currentAbsoluteAddress);
             }
         }
