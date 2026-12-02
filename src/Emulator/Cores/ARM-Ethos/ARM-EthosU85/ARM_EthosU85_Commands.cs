@@ -170,9 +170,12 @@ public partial class ARM_EthosU85
                     }
                     continue;
                 case CommandOpcode.OpPool:
-                    // TODO
-                    ParseError($"opcode +0x{opcode:X} is not implemented");
-                    return;
+                    if(!ExecutePool(parameter, out var _))
+                    {
+                        ParseError("POOL operation failed");
+                        return;
+                    }
+                    continue;
                 default:
                     ParseError($"Unknown CMD0 opcode +0x{opcode:X}");
                     return;
