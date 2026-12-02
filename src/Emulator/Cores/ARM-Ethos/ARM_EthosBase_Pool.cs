@@ -116,14 +116,7 @@ public abstract partial class ARM_EthosBase
             return false;
         }
 
-        var rescaleMode = mode switch
-        {
-            PoolMode.Max => RescaleMode.None,
-            PoolMode.Average => hasPadding ? RescaleMode.AveragePool : RescaleMode.Normal,
-            PoolMode.ReduceSum => RescaleMode.ShiftOnly,
-            _ => throw new UnreachableException(),
-        };
-
+        var rescaleMode = GetRescaleMode(mode, hasPadding);
         if(rescaleMode == RescaleMode.Normal && (((CommonRegisters.OfmPrecision >> 8) & 1) == 0))
         {
             if(!TryUpdateBiasScaleShiftStream())
@@ -240,6 +233,8 @@ public abstract partial class ARM_EthosBase
     protected abstract TileStorage GetActivationStorage(FeatureMap map);
 
     protected abstract bool TryGetPoolMode(ushort parameter, out PoolMode mode);
+
+    protected abstract RescaleMode GetRescaleMode(PoolMode mode, bool hasPadding);
 
     // NPU_OP_POOL modes. The U55 defines Max, Average and ReduceSum (U55 TRM Table 4-112),
     // the U85 keeps those values and adds the rest (U85 TRM Table 3-104).

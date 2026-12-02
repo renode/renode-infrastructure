@@ -11,6 +11,13 @@ namespace Antmicro.Renode.Peripherals.ARM_Ethos;
 
 public partial class ARM_EthosU85
 {
+    protected override RescaleMode GetRescaleMode(PoolMode mode, bool hasPadding)
+    {
+        // U85 TRM pooling uses rescale_mode_normal, except for average pooling.
+        var rescaleMode = mode == PoolMode.Average ? RescaleMode.AveragePool : RescaleMode.Normal;
+        return rescaleMode;
+    }
+
     protected override bool TryGetPoolMode(ushort parameter, out PoolMode mode)
     {
         mode = default;
