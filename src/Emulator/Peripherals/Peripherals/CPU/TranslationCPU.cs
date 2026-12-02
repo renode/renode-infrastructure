@@ -1117,14 +1117,10 @@ namespace Antmicro.Renode.Peripherals.CPU
             this.Log((LogLevel)level, s);
         }
 
-        protected override void UpdateRequestedHaltedState()
+        protected override void OnUnhalt()
         {
-            if(!isHalted)
-            {
-                // Halted CPUs skip dirty-address updates, so the CPU thread clears its cache before it runs again.
-                pendingTranslationCacheClearing = true;
-            }
-            base.UpdateRequestedHaltedState();
+            // Halted CPUs skip dirty-address updates, so the CPU thread clears its cache before it runs again.
+            pendingTranslationCacheClearing = true;
         }
 
         protected override void DisposeInner(bool silent = false)

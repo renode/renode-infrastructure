@@ -479,6 +479,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 }
                 else
                 {
+                    OnUnhalt();
                     if(!isPausedRequested)
                     {
                         Resume();
@@ -605,6 +606,10 @@ namespace Antmicro.Renode.Peripherals.CPU
         protected override void OnPause()
         {
             Pause(new HaltArguments(HaltReason.Pause, this), checkPauseGuard: true);
+        }
+
+        protected virtual void OnUnhalt()
+        {
         }
 
         protected virtual void RequestPause()
