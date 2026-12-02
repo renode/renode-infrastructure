@@ -59,7 +59,6 @@ namespace Antmicro.Renode.Core
             gdbStubs = new Dictionary<int, GdbStub>();
 
             invalidatedAddressesByCpu = new Dictionary<TranslationCPU, List<long>>();
-            invalidatedAddressesByArchitecture = new Dictionary<string, List<long>>();
             firstUnbroadcastedDirtyAddressIndex = new Dictionary<TranslationCPU, int>();
             invalidatedAddressesLock = new object();
             beforeHaltState = new Dictionary<IHaltable, bool>();
@@ -1043,7 +1042,7 @@ namespace Antmicro.Renode.Core
 
         public void PostCreationActions()
         {
-            // Enable broadcasting dirty addresses if there are multiple CPUs of an architecture supporting the mechanism.
+            // Enable broadcasting dirty addresses if there are multiple CPUs supporting the mechanism, regardless of their architecture.
             var translationCPUs = SystemBus.GetCPUs()
                 .OfType<TranslationCPU>()
                 .Where(cpu => cpu is ICPUWithDirtyAdressesSharing);
@@ -1763,9 +1762,9 @@ namespace Antmicro.Renode.Core
                         invalidatedAddressesByCpu.Remove(cpu);
                         firstUnbroadcastedDirtyAddressIndex.Remove(cpu);
 
-                        if(!invalidatedAddressesByCpu.Any(pair => pair.Key.Architecture == cpu.Architecture))
+                        if(invalidatedAddressesByCpu.Count == 0)
                         {
-                            invalidatedAddressesByArchitecture.Remove(cpu.Architecture);
+                            sharedInvalidatedAddresses = null;
                         }
                     }
 
@@ -1795,23 +1794,24 @@ namespace Antmicro.Renode.Core
 
         private void TryReduceBroadcastedDirtyAddresses(TranslationCPU cpu)
         {
-            var firstUnbroadcastedAddressesOfSameArchCPUs = firstUnbroadcastedDirtyAddressIndex
-                .Where(pair => pair.Key.Architecture == cpu.Architecture);
+            // All dirty-sharing CPUs read from the same list, regardless of their architecture, so all of them
+            // have to be taken into account before a prefix of the list can be removed.
+            var firstUnbroadcastedAddressesOfAllCPUs = firstUnbroadcastedDirtyAddressIndex.ToList();
 
             // Halted CPUs are not considered here because their whole translation cache is cleared on unhalting
-            foreach(var haltedSameArchCPU in firstUnbroadcastedAddressesOfSameArchCPUs.Select(pair => pair.Key).Where(c => c.IsHalted))
+            foreach(var haltedCPU in firstUnbroadcastedAddressesOfAllCPUs.Select(pair => pair.Key).Where(c => c.IsHalted))
             {
-                firstUnbroadcastedDirtyAddressIndex[haltedSameArchCPU] = invalidatedAddressesByCpu[haltedSameArchCPU].Count;
+                firstUnbroadcastedDirtyAddressIndex[haltedCPU] = sharedInvalidatedAddresses.Count;
             }
 
-            var firstUnread = firstUnbroadcastedAddressesOfSameArchCPUs.Select(pair => pair.Value).Min();
+            var firstUnread = firstUnbroadcastedDirtyAddressIndex.Values.Min();
             if(firstUnread == 0)
             {
-                var laggingCPUs = firstUnbroadcastedAddressesOfSameArchCPUs.Where(pair => pair.Value == 0).Select(pair => pair.Key);
+                var laggingCPUs = firstUnbroadcastedDirtyAddressIndex.Where(pair => pair.Value == 0).Select(pair => pair.Key).ToList();
                 cpu.DebugLog(
                     "Attempted reduction of {0} dirty addresses list failed, current count: {1}, " +
                     "requesting TB cache clear on CPUs that didn't fetch any: {2}",
-                    cpu.Architecture, invalidatedAddressesByCpu[cpu].Count, string.Join(", ", laggingCPUs.Select(c => c.GetName()))
+                    cpu.Architecture, sharedInvalidatedAddresses.Count, string.Join(", ", laggingCPUs.Select(c => c.GetName()))
                 );
 
                 foreach(var laggingCPU in laggingCPUs)
@@ -1819,17 +1819,17 @@ namespace Antmicro.Renode.Core
                     laggingCPU.RequestTranslationCacheClearing();
 
                     // TB cache will be cleared so there's no need to broadcast any of the addresses from the current list anymore.
-                    firstUnbroadcastedDirtyAddressIndex[laggingCPU] = invalidatedAddressesByCpu[laggingCPU].Count;
+                    firstUnbroadcastedDirtyAddressIndex[laggingCPU] = sharedInvalidatedAddresses.Count;
                 }
 
                 // Let's re-establish `firstUnread`.
-                firstUnread = firstUnbroadcastedAddressesOfSameArchCPUs.Select(pair => pair.Value).Min();
+                firstUnread = firstUnbroadcastedDirtyAddressIndex.Values.Min();
             }
 
-            invalidatedAddressesByCpu[cpu].RemoveRange(0, (int)firstUnread);
-            foreach(var sameArchCPU in firstUnbroadcastedAddressesOfSameArchCPUs.Select(pair => pair.Key))
+            sharedInvalidatedAddresses.RemoveRange(0, (int)firstUnread);
+            foreach(var sharingCPU in firstUnbroadcastedAddressesOfAllCPUs.Select(pair => pair.Key))
             {
-                firstUnbroadcastedDirtyAddressIndex[sameArchCPU] -= firstUnread;
+                firstUnbroadcastedDirtyAddressIndex[sharingCPU] -= firstUnread;
             }
         }
 
@@ -1943,12 +1943,13 @@ namespace Antmicro.Renode.Core
         {
             lock(invalidatedAddressesLock)
             {
-                if(!invalidatedAddressesByArchitecture.TryGetValue(cpu.Architecture, out var invalidatedAddressesList))
+                // A single list is shared by all dirty-sharing CPUs. Physical addresses written by a CPU of one
+                // architecture can contain code that a CPU of another architecture has translated.
+                if(sharedInvalidatedAddresses == null)
                 {
-                    invalidatedAddressesList = new List<long>() { Capacity = InitialDirtyListLength };
-                    invalidatedAddressesByArchitecture.Add(cpu.Architecture, invalidatedAddressesList);
+                    sharedInvalidatedAddresses = new List<long>() { Capacity = InitialDirtyListLength };
                 }
-                invalidatedAddressesByCpu[cpu] = invalidatedAddressesList;
+                invalidatedAddressesByCpu[cpu] = sharedInvalidatedAddresses;
             }
         }
 
@@ -1989,7 +1990,7 @@ namespace Antmicro.Renode.Core
 
         private readonly BaseClockSource clockSource;
         private readonly object invalidatedAddressesLock;
-        private readonly Dictionary<string, List<long>> invalidatedAddressesByArchitecture;
+        private List<long> sharedInvalidatedAddresses;
         private readonly Dictionary<TranslationCPU, List<long>> invalidatedAddressesByCpu;
 
         private readonly Dictionary<TranslationCPU, int> firstUnbroadcastedDirtyAddressIndex;
