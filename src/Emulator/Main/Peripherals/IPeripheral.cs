@@ -7,6 +7,7 @@
 //
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 
 using Antmicro.Renode.Core;
@@ -14,6 +15,8 @@ using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Peripherals.Bus;
 
 using Endianess = ELFSharp.ELF.Endianess;
+
+#nullable enable
 
 namespace Antmicro.Renode.Peripherals
 {
@@ -47,7 +50,7 @@ namespace Antmicro.Renode.Peripherals
             return (result == null ? local : result.Union(local)).Where(x => x.Item2 != null);
         }
 
-        public static bool TryGetMachine(this IPeripheral @this, out IMachine machine)
+        public static bool TryGetMachine(this IPeripheral @this, [NotNullWhen(true)] out IMachine? machine)
         {
             if(EmulationManager.Instance.CurrentEmulation.TryGetMachineForPeripheral(@this, out machine))
             {
