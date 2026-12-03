@@ -1798,9 +1798,11 @@ namespace Antmicro.Renode.Core
             var firstUnbroadcastedAddressesOfSameArchCPUs = firstUnbroadcastedDirtyAddressIndex
                 .Where(pair => pair.Key.Architecture == cpu.Architecture);
 
-            // Halted CPUs are not considered here because their whole translation cache is cleared on unhalting
+            // Halted CPUs skip their unread addresses, so their whole translation cache has to be cleared.
+            // A halted CPU can still run until its pause takes effect, so request the clearing right away.
             foreach(var haltedSameArchCPU in firstUnbroadcastedAddressesOfSameArchCPUs.Select(pair => pair.Key).Where(c => c.IsHalted))
             {
+                haltedSameArchCPU.RequestTranslationCacheClearing();
                 firstUnbroadcastedDirtyAddressIndex[haltedSameArchCPU] = invalidatedAddressesByCpu[haltedSameArchCPU].Count;
             }
 
