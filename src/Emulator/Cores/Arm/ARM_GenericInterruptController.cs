@@ -789,13 +789,24 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             if(requestingCPU.IsStateSecure)
             {
                 return request.TargetGroup == interrupt.Config.GroupType ||
-                    request.TargetGroup == GroupType.Group1Secure && interrupt.Config.GroupType == GroupType.Group0 && DisabledSecurity;
+                    (DisabledSecurity && request.TargetGroup != GroupType.Group1NonSecure && interrupt.Config.GroupType != GroupType.Group1NonSecure);
             }
-            if(request.TargetGroup == interrupt.Config.GroupType || interrupt.Config.GroupType == GroupType.Group0)
+            if(DisabledSecurity)
             {
-                return request.TargetGroup == GroupType.Group1NonSecure || DisabledSecurity || NonSecureAccessPermitsGroup(targetNonSecureAccess, request.TargetGroup);
+                return request.TargetGroup == GroupType.Group1NonSecure || interrupt.Config.GroupType != GroupType.Group1NonSecure;
             }
-            return request.TargetGroup == GroupType.Group1NonSecure && interrupt.Config.GroupType == GroupType.Group1Secure && NonSecureAccessPermitsGroup(targetNonSecureAccess, request.TargetGroup);
+            switch(interrupt.Config.GroupType)
+            {
+            case GroupType.Group1NonSecure:
+                return request.TargetGroup == GroupType.Group1NonSecure;
+            case GroupType.Group0:
+                return NonSecureAccessPermitsGroup(targetNonSecureAccess, GroupType.Group0);
+            case GroupType.Group1Secure:
+                return (request.TargetGroup == GroupType.Group1NonSecure || request.TargetGroup == GroupType.Group1Secure) &&
+                    NonSecureAccessPermitsGroup(targetNonSecureAccess, GroupType.Group1Secure);
+            default:
+                return false;
+            }
         }
 
         private void OnSGILegacyRouting(CPUEntry requestingCPU, List<CPUEntry> targetCPUs, SoftwareGeneratedInterruptRequest request)
