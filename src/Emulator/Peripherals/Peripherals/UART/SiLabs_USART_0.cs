@@ -406,7 +406,7 @@ namespace Antmicro.Renode.Peripherals.UART
 
         private bool TrySyncTime()
         {
-            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+            if(machine.SystemBus.TryGetCurrentCPU(out var cpu) && cpu.OnPossessedThread)
             {
                 cpu.SyncTime();
                 return true;
@@ -560,6 +560,7 @@ namespace Antmicro.Renode.Peripherals.UART
 
         private void WriteRegister(long offset, uint value)
         {
+            TrySyncTime();
             machine.ClockSource.ExecuteInLock(delegate
             {
                 long internal_offset = offset;
