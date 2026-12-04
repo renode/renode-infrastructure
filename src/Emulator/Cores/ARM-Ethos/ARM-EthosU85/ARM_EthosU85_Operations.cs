@@ -200,6 +200,14 @@ public partial class ARM_EthosU85
             channel = depth - 1 - channel;
             break;
         }
+
+        // TODO: Implement transposition of output
+        if(((GetPrecision(FeatureMap.Ofm) >> 11) & 0b111) > 0)
+        {
+            this.ErrorLog("Transposition of output is not supported");
+            return false;
+        }
+
         if(!TryGetElementAddress(FeatureMap.Ofm, row, column, channel, out var address))
         {
             return false;
