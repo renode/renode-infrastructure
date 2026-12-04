@@ -194,14 +194,19 @@ namespace Antmicro.Renode.Peripherals.DMA
             return response;
         }
 
-        public DmaEngine(IBusController systemBus)
+        public DmaEngine(IHasBusController owner)
         {
-            sysbus = systemBus;
+            busControllerGetter = () => owner.BusController;
+        }
+
+        public DmaEngine(Func<IBusController> busControllerGetter)
+        {
+            this.busControllerGetter = busControllerGetter;
         }
 
         public Response IssueCopy(Request request, IPeripheral context = null)
         {
-            return IssueCopy(sysbus, request, context);
+            return IssueCopy(BusController, request, context);
         }
 
         // Transfer one source unit.
@@ -214,10 +219,10 @@ namespace Antmicro.Renode.Peripherals.DMA
                 switch(readTransferType)
                 {
                 case TransferType.Byte:
-                    sysbus.WriteByte(destinationAddress, sysbus.ReadByte(sourceAddress, context), context);
+                    BusController.WriteByte(destinationAddress, BusController.ReadByte(sourceAddress, context), context);
                     return;
-                case TransferType.Word when((sourceAddress | destinationAddress) & 1) == 0 && sysbus.Endianess == HostEndianness:
-                    sysbus.WriteWord(destinationAddress, sysbus.ReadWord(sourceAddress, context), context);
+                case TransferType.Word when((sourceAddress | destinationAddress) & 1) == 0 && BusController.Endianess == HostEndianness:
+                    BusController.WriteWord(destinationAddress, BusController.ReadWord(sourceAddress, context), context);
                     return;
                 }
             }
@@ -226,7 +231,9 @@ namespace Antmicro.Renode.Peripherals.DMA
                 incrementReadAddress, incrementWriteAddress), context);
         }
 
-        private readonly IBusController sysbus;
+        private IBusController BusController => busControllerGetter();
+
+        private readonly Func<IBusController> busControllerGetter;
 
         // IssueCopy converts between raw memory bytes and peripheral words with BitConverter.
         private static readonly Endianess HostEndianness = BitConverter.IsLittleEndian ? Endianess.LittleEndian : Endianess.BigEndian;

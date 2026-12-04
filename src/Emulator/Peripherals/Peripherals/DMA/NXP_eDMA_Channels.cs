@@ -105,7 +105,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             public Channel(NXP_eDMA_Channels channels, int channelNumber, bool hasMuxingRegisters = true)
             {
                 this.channels = channels;
-                dmaEngine = new DmaEngine(channels.BusController);
+                dmaEngine = new DmaEngine(channels);
                 IRQ = new GPIO();
                 ChannelNumber = channelNumber;
                 dwRegisters = new DoubleWordRegisterCollection(channels);

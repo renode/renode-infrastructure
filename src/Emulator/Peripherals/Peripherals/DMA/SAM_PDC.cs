@@ -68,7 +68,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             this.receiverEnabled = receiverEnabled;
             this.transmitterEnabled = transmitterEnabled;
             FlagsChanged = flagsChangedCallback;
-            engine = new DmaEngine(machine.GetSystemBus(parent));
+            engine = new DmaEngine(parent);
             receiverBuffer = new List<byte>();
             DefineRegisters(registersOffset);
             Reset();

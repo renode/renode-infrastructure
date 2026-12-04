@@ -19,7 +19,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public UDMA(IMachine machine, int numberOfChannels = 32) : base(machine)
         {
-            engine = new DmaEngine(machine.GetSystemBus(this));
+            engine = new DmaEngine(this);
             channels = new Channel[numberOfChannels];
             IRQ = new GPIO();
             Reset();

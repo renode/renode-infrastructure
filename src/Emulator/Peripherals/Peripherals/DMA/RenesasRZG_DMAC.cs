@@ -135,7 +135,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 this.parent = parent;
                 IRQ = new GPIO();
                 logPrefix = $"DMA Channel {channelId}";
-                dma = new DmaEngine(parent.BusController);
+                dma = new DmaEngine(parent);
                 nextSourceAddresses = new IValueRegisterField[AddressRegisterBanks];
                 nextDestinationAddresses = new IValueRegisterField[AddressRegisterBanks];
                 nextTransactionBytes = new IValueRegisterField[AddressRegisterBanks];

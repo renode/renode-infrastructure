@@ -18,7 +18,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public TegraDma(IMachine machine) : base(machine)
         {
-            dmaEngine = new DmaEngine(machine.GetSystemBus(this));
+            dmaEngine = new DmaEngine(this);
             channels = new Channel[ChannelNo];
 
             var innerConnections = new Dictionary<int, IGPIO>();

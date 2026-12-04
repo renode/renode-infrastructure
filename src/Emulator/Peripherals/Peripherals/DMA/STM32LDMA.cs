@@ -18,7 +18,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public STM32LDMA(IMachine machine) : base(machine)
         {
-            engine = new DmaEngine(machine.GetSystemBus(this));
+            engine = new DmaEngine(this);
             channels = new Channel[this.NumberOfChannels];
             for(var i = 0; i < channels.Length; i++)
             {

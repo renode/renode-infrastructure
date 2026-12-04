@@ -171,7 +171,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             {
                 this.parent = parent;
                 this.channelNumber = channelNumber;
-                engine = new DmaEngine(parent.BusController);
+                engine = new DmaEngine(parent);
             }
 
             public void Reset()

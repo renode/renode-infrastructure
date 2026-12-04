@@ -19,7 +19,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public MPFS_PDMA(IMachine machine) : base(machine)
         {
-            dmaEngine = new DmaEngine(machine.GetSystemBus(this));
+            dmaEngine = new DmaEngine(this);
             channels = new Channel[ChannelCount];
 
             var irqCounter = 0;

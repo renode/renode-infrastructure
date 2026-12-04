@@ -108,7 +108,7 @@ public class Caliptra_AXI_DMA : BasicDoubleWordPeripheral, IKnownSize, IDMA
     {
         this.requestContext = requestContext;
         this.mailboxBase = mailboxSramBase;
-        this.engine = new DmaEngine(Machine.GetSystemBus(requestContext as IPeripheral ?? this));
+        this.engine = new DmaEngine(this);
 
         DefineRegisters();
     }

@@ -15,7 +15,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public TegraDmaHost1X(IMachine machine) : base(machine)
         {
-            dmaEngine = new DmaEngine(machine.GetSystemBus(this));
+            dmaEngine = new DmaEngine(this);
         }
 
         public uint ReadDoubleWord(long offset)

@@ -21,7 +21,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public EFR32MG12_LDMA(IMachine machine) : base(machine)
         {
-            engine = new DmaEngine(BusController);
+            engine = new DmaEngine(this);
             signals = new HashSet<int>();
             IRQ = new GPIO();
             channels = new Channel[NumberOfChannels];

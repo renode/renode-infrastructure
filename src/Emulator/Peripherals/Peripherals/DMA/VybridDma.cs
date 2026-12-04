@@ -15,7 +15,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public VybridDma(Machine mach) : base(mach)
         {
-            engine = new DmaEngine(BusController);
+            engine = new DmaEngine(this);
 
             channels = new Channel[32];
             for(var i = 0; i < 32; i++)

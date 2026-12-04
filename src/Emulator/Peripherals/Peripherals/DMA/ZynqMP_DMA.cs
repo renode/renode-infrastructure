@@ -21,7 +21,7 @@ namespace Antmicro.Renode.Peripherals.DMA
         {
             NumberOfChannels = numberOfChannels;
             channels = Misc.Iterate(() => new Channel(this, machine)).Take((int)NumberOfChannels).ToArray();
-            dmaEngine = new DmaEngine(machine.GetSystemBus(this));
+            dmaEngine = new DmaEngine(this);
             Connections = channels
                 .Select((channel, index) => new { channel, index })
                 .ToDictionary(entry => entry.index, entry => (IGPIO)entry.channel.IRQ);

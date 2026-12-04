@@ -21,8 +21,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public STM32WBA55_GPDMA(IMachine machine, int numberOfChannels) : base(machine)
         {
-            this.machine = machine;
-            engine = new DmaEngine(machine.GetSystemBus(this));
+            engine = new DmaEngine(this);
             channels = new Channel[numberOfChannels];
             var innerConnections = new Dictionary<int, IGPIO>();
 
@@ -118,7 +117,6 @@ namespace Antmicro.Renode.Peripherals.DMA
             return channel != null;
         }
 
-        private readonly IMachine machine;
         private readonly DmaEngine engine;
         private readonly DoubleWordRegisterCollection registers;
         private readonly Channel[] channels;

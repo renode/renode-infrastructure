@@ -29,7 +29,7 @@ public abstract partial class ARM_EthosBase : BasicDoubleWordPeripheral, IKnownS
     {
         this.macsPerCycle = macsPerCycle;
         IRQ = new GPIO();
-        dmaEngine = new DmaEngine(machine.GetSystemBus(this));
+        dmaEngine = new DmaEngine(this);
         SetConfig();
         DefineRegisters();
         Reset();

@@ -19,8 +19,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public STM32G0DMA(IMachine machine, int numberOfChannels) : base(machine)
         {
-            this.machine = machine;
-            engine = new DmaEngine(machine.GetSystemBus(this));
+            engine = new DmaEngine(this);
             this.numberOfChannels = numberOfChannels;
             channels = new Channel[numberOfChannels];
             var innerConnections = new Dictionary<int, IGPIO>();
@@ -208,7 +207,6 @@ namespace Antmicro.Renode.Peripherals.DMA
             }
         }
 
-        private readonly IMachine machine;
         private readonly DmaEngine engine;
         private readonly DoubleWordRegisterCollection registers;
         private readonly Channel[] channels;

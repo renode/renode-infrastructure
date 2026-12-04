@@ -579,7 +579,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 }
                 selectedChannel.Peripheral = peripheral;
 
-                var dmaEngine = new DmaEngine(Parent.BusController);
+                var dmaEngine = new DmaEngine(Parent);
                 var readLengthInBytes = selectedChannel.SourceBurstLength * selectedChannel.SourceReadSize;
 
                 var bufferPlace = new Place(new byte[readLengthInBytes], 0);
@@ -628,7 +628,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 }
                 selectedChannel.Peripheral = peripheral;
 
-                var dmaEngine = new DmaEngine(Parent.BusController);
+                var dmaEngine = new DmaEngine(Parent);
                 var writeLengthInBytes = selectedChannel.DestinationBurstLength * selectedChannel.DestinationWriteSize;
 
                 // If requested, swap endianness of data in buffer, just before the transmission

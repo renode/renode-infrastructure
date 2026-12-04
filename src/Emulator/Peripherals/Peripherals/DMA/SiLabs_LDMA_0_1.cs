@@ -27,7 +27,7 @@ namespace Antmicro.Renode.Peripherals.DMA
         public SiLabs_LDMA_0_1(IMachine machine, IPeripheral context = null) : base(machine)
         {
             this.context = context;
-            engine = new DmaEngine(machine.GetSystemBus(this));
+            engine = new DmaEngine(this);
             signals = new HashSet<int>();
             IRQ = new GPIO();
             channels = new Channel[NumberOfChannels];

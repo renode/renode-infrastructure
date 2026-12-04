@@ -33,7 +33,7 @@ namespace Antmicro.Renode.Peripherals.DMA
         {
             this.context = context;
             this.gateOnHostClocks = gateOnHostClocks;
-            engine = new DmaEngine(machine.GetSystemBus(this));
+            engine = new DmaEngine(this);
             signals = new HashSet<int>();
             IRQ = new GPIO();
             channels = new Channel[NumberOfChannels];
