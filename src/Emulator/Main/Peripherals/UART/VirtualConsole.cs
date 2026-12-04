@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -21,10 +21,11 @@ namespace Antmicro.Renode.Peripherals.UART
         /// <summary>
         /// Creates a model instance and registers it in the machine's peripheral tree.
         /// </summary>
-        public static void CreateVirtualConsole(this IMachine machine, string name)
+        public static void CreateVirtualConsole(this IMachine machine, string name, string busControllerName = Machine.SystemBusName)
         {
+            var busController = machine.GetBusControllerByName(busControllerName);
             var virtConsole = new VirtualConsole(machine);
-            machine.RegisterAsAChildOf(machine.SystemBus, virtConsole, NullRegistrationPoint.Instance);
+            machine.RegisterAsAChildOf(busController, virtConsole, NullRegistrationPoint.Instance);
             machine.SetLocalName(virtConsole, name);
         }
     }

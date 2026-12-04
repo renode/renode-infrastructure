@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -21,7 +21,8 @@ namespace Antmicro.Renode.Peripherals.MTD
     public static class SamsungK9NANDFlashExtensions
     {
         public static void SamsungK9NANDFlashFromFile(this IMachine machine, string fileName, ulong busAddress, string name,
-            bool nonPersistent = false, byte? partId = null, byte? manufacturerId = null, CompressionType compression = CompressionType.None)
+            bool nonPersistent = false, byte? partId = null, byte? manufacturerId = null, CompressionType compression = CompressionType.None,
+            string busControllerName = Machine.SystemBusName)
         {
             SamsungK9NANDFlash flash;
             try
@@ -32,7 +33,7 @@ namespace Antmicro.Renode.Peripherals.MTD
             {
                 throw new ConstructionException($"Could not create {nameof(SamsungK9NANDFlash)}: {e.Message}", e);
             }
-            machine.SystemBus.Register(flash, new BusRangeRegistration(busAddress, (ulong)flash.Size));
+            machine.GetBusControllerByName(busControllerName).Register(flash, new BusRangeRegistration(busAddress, (ulong)flash.Size));
             machine.SetLocalName(flash, name);
         }
     }

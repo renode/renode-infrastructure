@@ -24,14 +24,14 @@ namespace Antmicro.Renode.Peripherals.CAN
     public static class SocketCANBridgeExtensions
     {
         [SupportedRID("linux")]
-        public static void CreateSocketCANBridge(this IMachine machine, string name, string canInterfaceName = "vcan0", bool ensureFdFrames = false, bool ensureXlFrames = false, bool bufferFramesWhenPaused = false)
+        public static void CreateSocketCANBridge(this IMachine machine, string name, string canInterfaceName = "vcan0", bool ensureFdFrames = false, bool ensureXlFrames = false, bool bufferFramesWhenPaused = false, string busControllerName = Machine.SystemBusName)
         {
             if(!RuntimeInfo.IsLinux())
             {
                 throw new PlatformNotSupportedException("Socket CAN bridge is accessible on Linux only");
             }
             var bridge = new SocketCANBridge(canInterfaceName, ensureFdFrames, ensureXlFrames, bufferFramesWhenPaused);
-            machine.RegisterAsAChildOf(machine.SystemBus, bridge, NullRegistrationPoint.Instance);
+            machine.RegisterAsAChildOf(machine.GetBusControllerByName(busControllerName), bridge, NullRegistrationPoint.Instance);
             machine.SetLocalName(bridge, name);
         }
     }

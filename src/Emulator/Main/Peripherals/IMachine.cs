@@ -60,6 +60,8 @@ namespace Antmicro.Renode.Core
 
         IEnumerable<PeripheralTreeEntry> GetRegisteredPeripherals();
 
+        IBusController GetBusControllerByName(string name);
+
         IBusController GetSystemBus(IBusPeripheral peripheral);
 
         void HandleTimeDomainEvent<T>(Action<T> handler, T handlerArgument, TimeStamp eventTime, Action postAction = null);

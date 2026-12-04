@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -15,7 +15,9 @@ namespace Antmicro.Renode.Peripherals.MTD
 {
     public static class CFIFlashExtensions
     {
-        public static void CFIFlashFromFile(this IMachine machine, string fileName, ulong whereToRegister, string name, SysbusAccessWidth busWidth = SysbusAccessWidth.DoubleWord, bool nonPersistent = false, int? size = null)
+        public static void CFIFlashFromFile(this IMachine machine, string fileName, ulong whereToRegister, string name,
+                SysbusAccessWidth busWidth = SysbusAccessWidth.DoubleWord, bool nonPersistent = false, int? size = null,
+                string busControllerName = Machine.SystemBusName)
         {
             CFIFlash flash;
             try
@@ -26,7 +28,7 @@ namespace Antmicro.Renode.Peripherals.MTD
             {
                 throw new ConstructionException(String.Format("Could not create object of type {0}", typeof(CFIFlash).Name), e);
             }
-            machine.SystemBus.Register(flash, new BusPointRegistration(whereToRegister));
+            machine.GetBusControllerByName(busControllerName).Register(flash, new BusPointRegistration(whereToRegister));
             machine.SetLocalName(flash, name);
         }
     }

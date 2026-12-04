@@ -17,20 +17,20 @@ namespace Antmicro.Renode.Peripherals.Python
 {
     public static class PythonPeripheralExtensions
     {
-        public static void PyDevFromFile(this Machine @this, ReadFilePath path, ulong address, int size, bool initable = false, string name = null, ulong offset = 0)
+        public static void PyDevFromFile(this Machine @this, ReadFilePath path, ulong address, int size, bool initable = false, string name = null, ulong offset = 0, string busControllerName = Machine.SystemBusName)
         {
             var pyDev = new PythonPeripheral(size, initable, filename: path);
-            @this.SystemBus.Register(pyDev, new BusPointRegistration(address, offset));
+            @this.GetBusControllerByName(busControllerName).Register(pyDev, new BusPointRegistration(address, offset));
             if(!string.IsNullOrEmpty(name))
             {
                 @this.SetLocalName(pyDev, name);
             }
         }
 
-        public static void PyDevFromString(this Machine @this, string script, ulong address, int size, bool initable = false, string name = null, ulong offset = 0)
+        public static void PyDevFromString(this Machine @this, string script, ulong address, int size, bool initable = false, string name = null, ulong offset = 0, string busControllerName = Machine.SystemBusName)
         {
             var pyDev = new PythonPeripheral(size, initable, script: script);
-            @this.SystemBus.Register(pyDev, new BusPointRegistration(address, offset));
+            @this.GetBusControllerByName(busControllerName).Register(pyDev, new BusPointRegistration(address, offset));
             if(!string.IsNullOrEmpty(name))
             {
                 @this.SetLocalName(pyDev, name);

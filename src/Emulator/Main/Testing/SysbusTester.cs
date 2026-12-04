@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2022 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -17,18 +17,20 @@ namespace Antmicro.Renode.Testing
 {
     public static class SysbusTesterExtensions
     {
-        public static void CreateSysbusTester(this IMachine machine, string name)
+        public static void CreateSysbusTester(this IMachine machine, string name, string busControllerName = Machine.SystemBusName)
         {
-            var tester = new SysbusTester(machine);
+            var systemBus = machine.GetBusControllerByName(busControllerName);
+            var tester = new SysbusTester(machine, systemBus);
             EmulationManager.Instance.CurrentEmulation.ExternalsManager.AddExternal(tester, name);
         }
     }
 
     public class SysbusTester : IExternal
     {
-        public SysbusTester(IMachine machine)
+        public SysbusTester(IMachine machine, IBusController systemBus)
         {
             this.machine = machine;
+            this.systemBus = systemBus;
         }
 
         public void ObserveAddress(ulong address)
@@ -38,25 +40,25 @@ namespace Antmicro.Renode.Testing
                 return;
             }
 
-            machine.SystemBus.AddWatchpointHook(address, SysbusAccessWidth.Byte, Access.Write, (cpu, encounteredAddress, width, encounteredValue) =>
+            systemBus.AddWatchpointHook(address, SysbusAccessWidth.Byte, Access.Write, (cpu, encounteredAddress, width, encounteredValue) =>
             {
                 this.Log(LogLevel.Noisy, "Registering byte write of 0x{0:X} at address 0x{1:X}", encounteredValue, encounteredAddress);
                 InnerRegisterWrite(byteWrites, encounteredAddress, encounteredValue);
             });
 
-            machine.SystemBus.AddWatchpointHook(address, SysbusAccessWidth.Word, Access.Write, (cpu, encounteredAddress, width, encounteredValue) =>
+            systemBus.AddWatchpointHook(address, SysbusAccessWidth.Word, Access.Write, (cpu, encounteredAddress, width, encounteredValue) =>
             {
                 this.Log(LogLevel.Noisy, "Registering word write of 0x{0:X} at address 0x{1:X}", encounteredValue, encounteredAddress);
                 InnerRegisterWrite(wordWrites, encounteredAddress, encounteredValue);
             });
 
-            machine.SystemBus.AddWatchpointHook(address, SysbusAccessWidth.DoubleWord, Access.Write, (cpu, encounteredAddress, width, encounteredValue) =>
+            systemBus.AddWatchpointHook(address, SysbusAccessWidth.DoubleWord, Access.Write, (cpu, encounteredAddress, width, encounteredValue) =>
             {
                 this.Log(LogLevel.Noisy, "Registering double word write of 0x{0:X} at address 0x{1:X}", encounteredValue, encounteredAddress);
                 InnerRegisterWrite(doubleWordWrites, encounteredAddress, encounteredValue);
             });
 
-            machine.SystemBus.AddWatchpointHook(address, SysbusAccessWidth.QuadWord, Access.Write, (cpu, encounteredAddress, width, encounteredValue) =>
+            systemBus.AddWatchpointHook(address, SysbusAccessWidth.QuadWord, Access.Write, (cpu, encounteredAddress, width, encounteredValue) =>
             {
                 this.Log(LogLevel.Noisy, "Registering quad word write of 0x{0:X} at address 0x{1:X}", encounteredValue, encounteredAddress);
                 InnerRegisterWrite(quadWordWrites, encounteredAddress, encounteredValue);
@@ -125,7 +127,7 @@ namespace Antmicro.Renode.Testing
         }
 
         private readonly IMachine machine;
-
+        private readonly IBusController systemBus;
         private readonly AutoResetEvent newWriteEvent = new AutoResetEvent(false);
         private readonly HashSet<ulong> observedAddresses = new HashSet<ulong>();
         private readonly List<Tuple<ulong, ulong>> byteWrites = new List<Tuple<ulong, ulong>>();

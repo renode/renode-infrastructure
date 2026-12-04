@@ -32,37 +32,49 @@ public class TagsCommand : Command
         base.PrintHelp(writer);
         writer.WriteLine();
         writer.WriteLine("Usage:");
-        writer.WriteLine($"{Name}                          - print all tags");
-        writer.WriteLine($"{Name} abc                      - print tags containing \"abc\"");
-        writer.WriteLine($"{Name} <0x10000000, 0x1FFFFFFF> - print tags in range");
+        writer.WriteLine($"{Name} [SystemBus_name]                          - print all tags for SystemBus of the given name (default: \"sysbus\")");
+        writer.WriteLine($"{Name} abc [SystemBus_name]                      - print [sysbus] tags containing \"abc\" for SystemBus of the given name (default: \"sysbus\")");
+        writer.WriteLine($"{Name} <0x10000000, 0x1FFFFFFF> [SystemBus_name] - print [sysbus] tags in range for SystemBus of the given name (default: \"sysbus\")");
     }
 
     [Runnable]
-    public void Run(ICommandInteraction writer)
+    public void Run(ICommandInteraction writer, string systemBusName = Machine.SystemBusName)
     {
-        RunFiltered(writer, null);
+        RunFiltered(writer, null, systemBusName);
     }
 
     [Runnable]
-    public void Run(ICommandInteraction writer, LiteralToken name)
+    public void Run(ICommandInteraction writer, LiteralToken name, string systemBusName = Machine.SystemBusName)
     {
-        RunFiltered(writer, n => n.Name?.Contains(name.Value) ?? false);
+        RunFiltered(writer, n => n.Name?.Contains(name.Value) ?? false, systemBusName);
     }
 
     [Runnable]
-    public void Run(ICommandInteraction writer, RangeToken range)
+    public void Run(ICommandInteraction writer, RangeToken range, string systemBusName = Machine.SystemBusName)
     {
-        RunFiltered(writer, n => n.Range.Intersects(range.Value));
+        RunFiltered(writer, n => n.Range.Intersects(range.Value), systemBusName);
     }
 
-    private void RunFiltered(ICommandInteraction writer, Func<TagNode, bool> filter)
+    private void RunFiltered(ICommandInteraction writer, Func<TagNode, bool> filter, string systemBusName)
     {
         var machine = getCurrentMachine();
-        if(machine == null || machine.SystemBus is not SystemBus sysbus)
+        if(machine == null)
         {
             writer.WriteError("Select active machine first.");
             return;
         }
+
+        // `GetBusControllerByName` throws `RecoverableException` with a message that makes sense in this context if there's no
+        // bus with the given name.
+        if(machine.GetBusControllerByName(systemBusName) is var busController && busController is not SystemBus sysbus)
+        {
+            writer.WriteError(
+                $"{Name} command only supports {nameof(SystemBus)} but the given bus ({systemBusName}) is of a different type: " +
+                $"{busController.GetType().Name}"
+            );
+            return;
+        }
+
         // `Tags` is guaranteed to be sorted by start address, the tag tree reconstruction logic depends on thsi
         var allTags = sysbus.Tags.GetEnumerator();
         var rootNode = TagNode.MakeRootNode(allTags);

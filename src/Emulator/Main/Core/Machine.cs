@@ -975,6 +975,15 @@ namespace Antmicro.Renode.Core
             }
         }
 
+        public IBusController GetBusControllerByName(string name)
+        {
+            return name switch
+            {
+                SystemBusName => SystemBus,
+                _ => throw new RecoverableException($"The '{this}' machine doesn't have a '{name ?? "null"}' system bus, valid names are: {SystemBusName}"),
+            };
+        }
+
         public bool TryGetBusController(IBusPeripheral peripheral, out IBusController controller)
         {
             var exists = peripheralsBusControllers.TryGetValue(peripheral, out var wrapper);
