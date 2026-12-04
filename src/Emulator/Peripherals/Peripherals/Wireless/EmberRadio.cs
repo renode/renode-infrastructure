@@ -298,13 +298,6 @@ namespace Antmicro.Renode.Peripherals.Wireless
                 sysbus.WriteByte((ulong)(MAC_RX_ST_ADDR_B + i + 1), frame[i]);
             }
 
-            /*   ushort crc = count_crc(data);
-            this.Log(LogType.Noisy, "Counted CRC = {0:X}", crc);
-            this.SystemBus.WriteByte(MAC_RX_ST_ADDR_A + packet_data.Length - 1, (byte)(crc & 0xFF));
-            this.SystemBus.WriteByte(MAC_RX_ST_ADDR_A + packet_data.Length, (byte)((crc >> 8) & 0xFF));
-            this.SystemBus.WriteByte(MAC_RX_ST_ADDR_B + packet_data.Length - 1, (byte)(crc & 0xFF));
-            this.SystemBus.WriteByte(MAC_RX_ST_ADDR_B + packet_data.Length, (byte)((crc >> 8) & 0xFF));
-*/
             Rx.Set();
             Tim.Set();
         }
