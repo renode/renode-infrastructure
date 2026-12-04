@@ -215,7 +215,7 @@ namespace Antmicro.Renode.Peripherals.CAN
             var bitTime = 1.0/baudRate;
             var transmitTime = TimeInterval.FromSeconds(bitTime * messageBuffer.Size);
             this.Log(LogLevel.Noisy, "Scheduled MB from: {0} for transmission after: {1}us", offset, transmitTime.TotalMicroseconds);
-            machine.ScheduleAction(transmitTime, _ =>
+            Machine.ScheduleAction(transmitTime, _ =>
             {
                 messageBuffer.FetchData(messageBuffers, offset);
                 this.Log(LogLevel.Noisy, "Building frame from: {0}", messageBuffer);

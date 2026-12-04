@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -15,12 +15,11 @@ using Antmicro.Renode.Peripherals.Bus;
 namespace Antmicro.Renode.Peripherals.DMA
 {
     [AllowedTranslations(AllowedTranslation.QuadWordToDoubleWord)]
-    public class MPFS_PDMA : IKnownSize, IDoubleWordPeripheral, INumberedGPIOOutput
+    public class MPFS_PDMA : BasicDoubleWordPeripheral, IKnownSize, INumberedGPIOOutput
     {
-        public MPFS_PDMA(IMachine machine)
+        public MPFS_PDMA(IMachine machine) : base(machine)
         {
-            this.machine = machine;
-            dmaEngine = new DmaEngine(this.machine.GetSystemBus(this));
+            dmaEngine = new DmaEngine(machine.GetSystemBus(this));
             channels = new Channel[ChannelCount];
 
             var irqCounter = 0;
@@ -35,7 +34,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             Reset();
         }
 
-        public void Reset()
+        public override void Reset()
         {
             for(var i = 0; i < ChannelCount; ++i)
             {
@@ -43,7 +42,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             }
         }
 
-        public uint ReadDoubleWord(long offset)
+        public override uint ReadDoubleWord(long offset)
         {
             var channelNumber = offset / ShiftBetweenChannels;
             if(channelNumber >= ChannelCount)
@@ -54,7 +53,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             return channels[channelNumber].ReadDoubleWord(offset);
         }
 
-        public void WriteDoubleWord(long offset, uint value)
+        public override void WriteDoubleWord(long offset, uint value)
         {
             var channelNumber = offset / ShiftBetweenChannels;
             if(channelNumber >= ChannelCount)
@@ -69,7 +68,6 @@ namespace Antmicro.Renode.Peripherals.DMA
 
         public long Size => 0x4000;
 
-        private readonly IMachine machine;
         private readonly DmaEngine dmaEngine;
         private readonly Channel[] channels;
 
@@ -272,7 +270,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 size = size << 32;
                 size = size + nextBytesLow.Value;
 
-                parent.machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
+                parent.Machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
                 {
                     IssueCopy(sourceAddress, destinationAddress, size);
                     FinishTransfer(sourceAddress, destinationAddress, size);

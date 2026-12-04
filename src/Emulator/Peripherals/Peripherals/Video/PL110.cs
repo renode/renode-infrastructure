@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -18,7 +18,6 @@ namespace Antmicro.Renode.Peripherals.Video
         public PL110(IMachine machine, int? screenWidth = null, int? screenHeight = null) : base(machine)
         {
             Reconfigure(screenWidth ?? DefaultWidth, screenHeight ?? DefaultHeight, PixelFormat.RGB565);
-            sysbus = machine.GetSystemBus(this);
         }
 
         public void WriteDoubleWord(long address, uint value)
@@ -60,7 +59,7 @@ namespace Antmicro.Renode.Peripherals.Video
 
         public override void Reset()
         {
-            // TODO!
+            // Intentionally left blank.
         }
 
         protected override void Repaint()
@@ -69,12 +68,10 @@ namespace Antmicro.Renode.Peripherals.Video
             {
                 return;
             }
-            sysbus.ReadBytes(bufferAddress, buffer.Length, buffer, 0);
+            BusController.ReadBytes(bufferAddress, buffer.Length, buffer, 0);
         }
 
         private uint bufferAddress = 0xFFFFFFFF;
-
-        private readonly IBusController sysbus;
 
         private const int DefaultWidth = 640;
         private const int DefaultHeight = 480;

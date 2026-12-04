@@ -100,7 +100,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 {
                     if(val)
                     {
-                        if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                        if(BusController.TryGetCurrentCPU(out var cpu))
                         {
                             // being here means we are on the CPU thread
                             cpu.SyncTime();
@@ -138,7 +138,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 {
                     if(val)
                     {
-                        if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                        if(BusController.TryGetCurrentCPU(out var cpu))
                         {
                             // being here means we are on the CPU thread
                             cpu.SyncTime();

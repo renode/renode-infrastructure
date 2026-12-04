@@ -106,7 +106,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                         .WithValueField(0, numberSize,
                             valueProviderCallback: _ =>
                             {
-                                if(sysbus.TryGetCurrentCPU(out var cpu))
+                                if(BusController.TryGetCurrentCPU(out var cpu))
                                 {
                                     return cpu.MultiprocessingId;
                                 }
@@ -175,7 +175,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                             FieldMode.Write,
                             writeCallback: (_, value) =>
                             {
-                                if(sysbus.TryGetCurrentCPU(out var cpu))
+                                if(BusController.TryGetCurrentCPU(out var cpu))
                                 {
                                     interrupts[irqNumber, destinationCpu].Value = true;
                                     interCoreIrqSources[destinationCpu, irqNumber] = (int)cpu.MultiprocessingId;

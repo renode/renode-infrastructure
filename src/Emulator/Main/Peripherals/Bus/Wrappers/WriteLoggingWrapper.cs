@@ -31,7 +31,7 @@ namespace Antmicro.Renode.Peripherals.Bus.Wrappers
 
         public override void Write(long offset, T value)
         {
-            Peripheral.Log(LogLevel.Info, machine.SystemBus.DecorateWithCPUNameAndPC($"Write{Name} to 0x{offset:X} ({mapper.ToString(offset)}), value 0x{value:X}"));
+            Peripheral.Log(LogLevel.Info, machine.GetSystemBus(Peripheral).DecorateWithCPUNameAndPC($"Write{Name} to 0x{offset:X} ({mapper.ToString(offset)}), value 0x{value:X}"));
             OriginalMethod(offset, value);
         }
 

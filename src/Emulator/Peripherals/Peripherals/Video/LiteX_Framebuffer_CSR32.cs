@@ -24,7 +24,6 @@ namespace Antmicro.Renode.Peripherals.Video
             this.resetOffset = offset;
             this.resetHres = hres;
             this.resetVres = vres;
-            sysbus = machine.GetSystemBus(this);
             this.format = format;
 
             DefineDMARegisters();
@@ -64,7 +63,7 @@ namespace Antmicro.Renode.Peripherals.Video
 
         protected override void Repaint()
         {
-            sysbus.ReadBytes(bufferAddress, buffer.Length, buffer, 0);
+            BusController.ReadBytes(bufferAddress, buffer.Length, buffer, 0);
         }
 
         private void DefineDMARegisters()
@@ -83,7 +82,7 @@ namespace Antmicro.Renode.Peripherals.Video
                         var width = (int)hres.Value;
                         bufferAddress = (uint)bufferRegister.Value;
 
-                        var memoryBase = (uint)sysbus.GetRegistrationPoints(memory).First().Range.StartAddress;
+                        var memoryBase = (uint)BusController.GetRegistrationPoints(memory).First().Range.StartAddress;
                         bufferAddress += memoryBase;
 
                         this.Log(LogLevel.Debug, "Reconfiguring screen to {0}x{1}", width, height);
@@ -119,7 +118,6 @@ namespace Antmicro.Renode.Peripherals.Video
         private uint bufferAddress;
 
         private readonly IBusPeripheral memory;
-        private readonly IBusController sysbus;
         private readonly PixelFormat format;
         private readonly uint resetOffset;
         private readonly uint resetHres;

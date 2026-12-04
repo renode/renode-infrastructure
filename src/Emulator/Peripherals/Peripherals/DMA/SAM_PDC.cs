@@ -17,7 +17,7 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public interface ISamPdcPeripheral : IProvidesRegisterCollection<DoubleWordRegisterCollection>, IBusPeripheral
+    public interface ISamPdcPeripheral : IProvidesRegisterCollection<DoubleWordRegisterCollection>, IHasBusController
     {
         TransferType DmaReadAccessWidth { get; }
 

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -17,8 +17,6 @@ namespace Antmicro.Renode.Peripherals.Video
         public VybridDCU(IMachine machine) : base(machine)
         {
             Reconfigure(format: PixelFormat.BGR888);
-
-            sysbus = machine.GetSystemBus(this);
             lock_obj = new object();
         }
 
@@ -91,14 +89,12 @@ namespace Antmicro.Renode.Peripherals.Video
                 {
                     return;
                 }
-                sysbus.ReadBytes(bufferAddress, buffer.Length, buffer, 0);
+                BusController.ReadBytes(bufferAddress, buffer.Length, buffer, 0);
             }
         }
 
         private uint bufferAddress = 0xFFFFFFFF;
 
         private readonly object lock_obj;
-
-        private readonly IBusController sysbus;
     }
 }

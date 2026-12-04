@@ -53,7 +53,7 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
                 manager.Machine.Reset();
                 if(!string.IsNullOrEmpty(filename))
                 {
-                    manager.Machine.SystemBus.LoadELF(filename);
+                    manager.Cpu.Bus.LoadELF(filename);
                 }
                 manager.Cpu.ExecutionMode = ExecutionMode.SingleStep; // Wait for gdb at the first instruction
             }

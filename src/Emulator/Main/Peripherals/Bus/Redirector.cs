@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -18,7 +18,7 @@ namespace Antmicro.Renode.Peripherals.Bus
     {
         public static void Redirect(this IBusController sysbus, ulong from, ulong to, ulong size)
         {
-            var redirector = new Redirector(sysbus.Machine, to);
+            var redirector = new Redirector(sysbus, to);
             var rangePoint = new BusRangeRegistration(from.By(size));
             sysbus.Register(redirector, rangePoint);
         }
@@ -26,10 +26,10 @@ namespace Antmicro.Renode.Peripherals.Bus
 
     public sealed class Redirector : IBytePeripheral, IWordPeripheral, IDoubleWordPeripheral, IMultibyteWritePeripheral, ICanLoadFiles
     {
-        public Redirector(IMachine machine, ulong redirectedAddress)
+        public Redirector(IBusController systemBus, ulong redirectedAddress)
         {
             this.redirectedAddress = redirectedAddress;
-            systemBus = machine.GetSystemBus(this);
+            this.systemBus = systemBus;
         }
 
         public byte ReadByte(long offset)

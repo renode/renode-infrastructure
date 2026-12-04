@@ -155,7 +155,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                             cpuWithRegisters.IsHalted = true;
                             machine.LocalTimeSource.ExecuteInNearestSyncedState((__) =>
                             {
-                                var systemBus = machine.SystemBus;
+                                var systemBus = machine.GetSystemBus(this);
 
                                 if(systemBus.WhatPeripheralIsAt(RomRemapAddress) != this.rom)
                                 {

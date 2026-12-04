@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -113,7 +113,7 @@ namespace Antmicro.Renode.Peripherals.Sound
 
             var activeChannels = dataChannels.Where(x => x.ChannelEnable.Value).Select(x => x.ChannelNumber);
             this.InfoLog("Starting receiver at sampling rate {0} Hz for active channels {1}", sampleRate, activeChannels.ToLazyString<byte>());
-            sampleThread = machine.ObtainManagedThread(InputFrame, sampleRate, name: $"micfil_rx_sampling");
+            sampleThread = Machine.ObtainManagedThread(InputFrame, sampleRate, name: $"micfil_rx_sampling");
             sampleThread.Start();
         }
 

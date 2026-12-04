@@ -74,7 +74,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             if(resetPeripherals)
             {
                 var cpu = CPU;
-                var exclude = new List<IPeripheral> { this, machine.SystemBus, cpu };
+                var exclude = new List<IPeripheral> { this, BusController, cpu };
                 if(!resetProcessor && Watchdog != null)
                 {
                     exclude.Add(Watchdog);
@@ -86,7 +86,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 }
 
                 var currentVectorBase = cpu?.VectorTableOffset ?? 0x0;
-                machine.RequestResetInSafeState(unresetable: exclude,
+                Machine.RequestResetInSafeState(unresetable: exclude,
                     postReset: () =>
                     {
                         FinishExternalReset();
@@ -103,7 +103,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             else if(resetProcessor)
             {
                 var cpu = CPU;
-                machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
+                Machine.LocalTimeSource.ExecuteInNearestSyncedState(_ =>
                 {
                     Watchdog?.Reset();
                     if(cpu != null)
@@ -265,7 +265,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 return;
             }
 
-            var icpu = machine.SystemBus.GetCPUs().SingleOrDefault();
+            var icpu = BusController.GetCPUs().SingleOrDefault();
             if(icpu == null)
             {
                 this.Log(LogLevel.Error, "Invalid configuration, a single-core platform is required");

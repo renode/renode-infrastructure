@@ -13,15 +13,14 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
-    public sealed class BitBanding : IBytePeripheral, IWordPeripheral, IDoubleWordPeripheral
+    public sealed class BitBanding : BasicBusPeripheral, IBytePeripheral, IWordPeripheral, IDoubleWordPeripheral
     {
-        public BitBanding(IMachine machine, ulong peripheralBase)
+        public BitBanding(IMachine machine, ulong peripheralBase) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             this.peripheralBase = peripheralBase;
         }
 
-        public void Reset()
+        public override void Reset()
         {
             // nothing happens
         }
@@ -29,7 +28,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public byte ReadByte(long offset)
         {
             var realAddress = GetBitBandAddress(offset) & ~0UL;
-            var readValue = sysbus.ReadByte(realAddress);
+            var readValue = BusController.ReadByte(realAddress);
             var bitNumber = (int)(offset >> 2) & 7;
             return (byte)((readValue >> bitNumber) & 1);
         }
@@ -37,7 +36,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public void WriteByte(long offset, byte value)
         {
             var realAddress = GetBitBandAddress(offset) & ~0UL;
-            var readValue = sysbus.ReadByte(realAddress);
+            var readValue = BusController.ReadByte(realAddress);
             var bitNumber = (int)(offset >> 2) & 7;
             var mask = (1 << bitNumber);
             if((value & 1) == 1)
@@ -48,13 +47,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 readValue &= (byte)~mask;
             }
-            sysbus.WriteByte(realAddress, readValue);
+            BusController.WriteByte(realAddress, readValue);
         }
 
         public ushort ReadWord(long offset)
         {
             var realAddress = GetBitBandAddress(offset) & ~1UL;
-            var readValue = sysbus.ReadWord(realAddress);
+            var readValue = BusController.ReadWord(realAddress);
             var bitNumber = (int)(offset >> 2) & 15;
             return (ushort)((readValue >> bitNumber) & 1);
         }
@@ -62,7 +61,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public void WriteWord(long offset, ushort value)
         {
             var realAddress = GetBitBandAddress(offset) & ~1UL;
-            var readValue = sysbus.ReadWord(realAddress);
+            var readValue = BusController.ReadWord(realAddress);
             var bitNumber = (int)(offset >> 2) & 15;
             var mask = (1 << bitNumber);
             if((value & 1) == 1)
@@ -73,13 +72,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 readValue &= (ushort)~mask;
             }
-            sysbus.WriteWord(realAddress, readValue);
+            BusController.WriteWord(realAddress, readValue);
         }
 
         public uint ReadDoubleWord(long offset)
         {
             var realAddress = GetBitBandAddress(offset) & ~3UL;
-            var readValue = sysbus.ReadDoubleWord(realAddress);
+            var readValue = BusController.ReadDoubleWord(realAddress);
             var bitNumber = (int)(offset >> 2) & 31;
             return (uint)((readValue >> bitNumber) & 1);
         }
@@ -87,7 +86,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public void WriteDoubleWord(long offset, uint value)
         {
             var realAddress = GetBitBandAddress(offset) & ~3UL;
-            var readValue = sysbus.ReadDoubleWord(realAddress);
+            var readValue = BusController.ReadDoubleWord(realAddress);
             var bitNumber = (int)(offset >> 2) & 31;
             var mask = (1 << bitNumber);
             if((value & 1) == 1)
@@ -98,7 +97,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 readValue &= (uint)~mask;
             }
-            sysbus.WriteDoubleWord(realAddress, readValue);
+            BusController.WriteDoubleWord(realAddress, readValue);
         }
 
         private ulong GetBitBandAddress(long from)
@@ -108,7 +107,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             return retval;
         }
 
-        private readonly IBusController sysbus;
         private readonly ulong peripheralBase;
     }
 }

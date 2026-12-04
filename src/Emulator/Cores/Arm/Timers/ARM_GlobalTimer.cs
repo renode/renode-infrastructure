@@ -171,7 +171,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 {
                     throw new RecoverableException($"CPU (connection #{cpu.MultiprocessingId}) attached to IRQ Controller after Global Timer's GPIO initialization");
                 }
-                var comparator = new PrivateComparator(machine.ClockSource, globalTimer, this, $"{cpu.MultiprocessingId}");
+                var comparator = new PrivateComparator(Machine.ClockSource, globalTimer, this, $"{cpu.MultiprocessingId}");
                 connections.Add((int)cpu.MultiprocessingId, comparator.IRQ);
                 comparators.Add(cpu, comparator);
             }
@@ -180,7 +180,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         private PrivateComparator GetComparator(ICPU cpu = null)
         {
             cpu = cpu ?? providedCpu;
-            if(cpu == null && !sysbus.TryGetCurrentCPU(out cpu))
+            if(cpu == null && !BusController.TryGetCurrentCPU(out cpu))
             {
                 throw new RecoverableException("Attempted to access a core specific feature, but no CPU is selected nor detected");
             }
@@ -188,7 +188,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             {
                 return cmp;
             }
-            throw new RecoverableException($"Detected CPU {machine.GetLocalName(cpu)} is not connected to this peripheral");
+            throw new RecoverableException($"Detected CPU {Machine.GetLocalName(cpu)} is not connected to this peripheral");
         }
 
         private ulong CounterLow
@@ -208,7 +208,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             get
             {
                 var cpu = providedCpu;
-                if(cpu != null || sysbus.TryGetCurrentCPU(out cpu))
+                if(cpu != null || BusController.TryGetCurrentCPU(out cpu))
                 {
                     cpu.SyncTime();
                 }

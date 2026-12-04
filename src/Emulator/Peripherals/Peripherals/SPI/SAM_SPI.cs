@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -91,6 +91,8 @@ namespace Antmicro.Renode.Peripherals.SPI
         public TransferType DmaWriteAccessWidth { get; private set; }
 
         public TransferType DmaReadAccessWidth { get; private set; }
+
+        public IBusController BusController => machine.GetSystemBus(this);
 
         private void DefineRegisters()
         {

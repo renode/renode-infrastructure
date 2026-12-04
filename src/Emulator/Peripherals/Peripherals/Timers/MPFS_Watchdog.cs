@@ -135,7 +135,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         private void TriggerReset()
         {
             this.Log(LogLevel.Warning, "Watchdog reset triggered!");
-            machine.RequestReset();
+            Machine.RequestReset();
         }
 
         private uint GetCurrentTimerValue()

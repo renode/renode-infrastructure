@@ -200,7 +200,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 defaultDestinationAddress = destinationAddress;
                 this.Direction = direction;
 
-                engine = new DmaEngine(owner.machine.GetSystemBus(owner));
+                engine = new DmaEngine(owner.BusController);
 
                 Reset();
             }

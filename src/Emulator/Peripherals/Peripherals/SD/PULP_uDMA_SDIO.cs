@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -19,7 +19,6 @@ namespace Antmicro.Renode.Peripherals.SD
     {
         public PULP_uDMA_SDIO(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             response = new IValueRegisterField[ResponseBytes / 4];
             DefineRegisters();
         }
@@ -263,7 +262,7 @@ namespace Antmicro.Renode.Peripherals.SD
                 data = data.Take((int)rxBufferSize.Value).ToArray();
             }
 
-            sysbus.WriteBytes(data, (ulong)rxBufferAddress.Value);
+            BusController.WriteBytes(data, (ulong)rxBufferAddress.Value);
             this.Log(LogLevel.Noisy, "Copied {0} bytes from the device to 0x{1:X}", data.Length, rxBufferAddress.Value);
         }
 
@@ -275,7 +274,7 @@ namespace Antmicro.Renode.Peripherals.SD
                 this.Log(LogLevel.Warning, "There seems to be an inconsistency between the number of bytes to write to the device ({0}) and the number of bytes to copy from the memory ({1})", bytesToWriteToDevice, txBufferSize.Value);
             }
 
-            var data = sysbus.ReadBytes((ulong)txBufferAddress.Value, (int)txBufferSize.Value);
+            var data = BusController.ReadBytes((ulong)txBufferAddress.Value, (int)txBufferSize.Value);
             if((int)bytesToWriteToDevice < data.Length)
             {
                 data = data.Take((int)txBufferSize.Value).ToArray();
@@ -305,7 +304,6 @@ namespace Antmicro.Renode.Peripherals.SD
         private IValueRegisterField commandOperation;
         private IValueRegisterField commandArgument;
 
-        private readonly IBusController sysbus;
         private readonly IValueRegisterField[] response;
 
         private const int ResponseBytes = 16;

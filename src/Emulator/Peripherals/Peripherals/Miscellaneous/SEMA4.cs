@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -12,11 +12,10 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
-    public sealed class SEMA4 : IBytePeripheral, IKnownSize, IDoubleWordPeripheral
+    public sealed class SEMA4 : BasicBusPeripheral, IBytePeripheral, IKnownSize, IDoubleWordPeripheral
     {
-        public SEMA4(IMachine machine)
+        public SEMA4(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             irqLock = new object();
             locks = new Lock[NumberOfEntries];
             for(var i = 0; i < locks.Length; i++)
@@ -97,7 +96,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
         }
 
-        public void Reset()
+        public override void Reset()
         {
             foreach(var @lock in locks)
             {
@@ -151,7 +150,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private ushort notifyCPU1;
 
         private readonly Lock[] locks;
-        private readonly IBusController sysbus;
         private readonly object irqLock;
         private const int NumberOfEntries = 16;
         private static readonly int[] VybridErrataIndices = { 12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3 };
@@ -180,7 +178,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     return;
                     // ignore such writes
                 }
-                if(!sema.sysbus.TryGetCurrentCPU(out var cpu))
+                if(!sema.BusController.TryGetCurrentCPU(out var cpu))
                 {
                     sema.Log(LogLevel.Warning, "Gate {0}: write outside the CPU thread.", number);
                     return;

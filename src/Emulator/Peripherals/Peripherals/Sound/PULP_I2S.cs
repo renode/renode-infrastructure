@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -97,7 +97,7 @@ namespace Antmicro.Renode.Peripherals.Sound
                     this.Log(LogLevel.Error, "Sampling frequency not set. Aborting continuous reception");
                     return;
                 }
-                rxThread = machine.ObtainManagedThread(InputFrames, RxSampleFrequency);
+                rxThread = Machine.ObtainManagedThread(InputFrames, RxSampleFrequency);
                 rxThread.Start();
             }
             else
@@ -139,7 +139,7 @@ namespace Antmicro.Renode.Peripherals.Sound
                     this.Log(LogLevel.Error, "Sampling frequency not set. Aborting continuous transmission");
                     return;
                 }
-                txThread = machine.ObtainManagedThread(OutputFrames, TxSampleFrequency);
+                txThread = Machine.ObtainManagedThread(OutputFrames, TxSampleFrequency);
                 txThread.Start();
             }
             else
@@ -172,13 +172,13 @@ namespace Antmicro.Renode.Peripherals.Sound
                 switch(txSampleWidth)
                 {
                 case 8:
-                    sample = sysbus.ReadByte(txBufferPointer.Value);
+                    sample = BusController.ReadByte(txBufferPointer.Value);
                     break;
                 case 16:
-                    sample = sysbus.ReadWord(txBufferPointer.Value);
+                    sample = BusController.ReadWord(txBufferPointer.Value);
                     break;
                 case 32:
-                    sample = sysbus.ReadDoubleWord(txBufferPointer.Value);
+                    sample = BusController.ReadDoubleWord(txBufferPointer.Value);
                     break;
                 default:
                     throw new ArgumentException(String.Format("Invalid TX sample width: {}", txSampleWidth));
@@ -218,9 +218,9 @@ namespace Antmicro.Renode.Peripherals.Sound
                 {
                     // Handle buffer unaligned to double word
                     var bitsLeft = (int)(8 * rxBufferSize.Value);
-                    BitHelper.ReplaceBits(ref temp, sysbus.ReadDoubleWord(rxBufferPointer.Value), 32 - bitsLeft, bitsLeft, bitsLeft);
+                    BitHelper.ReplaceBits(ref temp, BusController.ReadDoubleWord(rxBufferPointer.Value), 32 - bitsLeft, bitsLeft, bitsLeft);
                 }
-                sysbus.WriteDoubleWord(rxBufferPointer.Value, temp);
+                BusController.WriteDoubleWord(rxBufferPointer.Value, temp);
                 // In case of some interrupt with higher priority we make sure we have buffer pointer and remaining buffer size updated
                 rxBufferPointer.Value += 4;
                 rxBufferSize.Value -= 4;

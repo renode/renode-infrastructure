@@ -4,6 +4,7 @@
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using Antmicro.Renode.Core;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.CPU;
@@ -13,7 +14,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
     public class ARM_SMMUv3BusController : WindowMMUBusController, ISMMUv3StreamController
     {
         // TODO: Fault handling
-        public ARM_SMMUv3BusController(ARM_SMMUv3 smmu, IBusController parentController) : base(smmu, parentController)
+        public ARM_SMMUv3BusController(IMachine machine, ARM_SMMUv3 smmu) : base(smmu, machine)
         {
             this.smmu = smmu;
             locker = new object();

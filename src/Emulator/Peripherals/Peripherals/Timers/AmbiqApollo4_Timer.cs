@@ -292,7 +292,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                     .WithValueField(0, 32, name: $"TIMER{index}",
                         valueProviderCallback: _ =>
                         {
-                            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                            if(BusController.TryGetCurrentCPU(out var cpu))
                             {
                                 cpu.SyncTime();
                             }

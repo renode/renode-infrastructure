@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -22,7 +22,6 @@ namespace Antmicro.Renode.Peripherals.Network
     {
         public GaislerEth(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             IRQ = new GPIO();
             Reset();
         }
@@ -188,7 +187,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 return;
             }
 
-            var rd = new ReceiveDescriptor(sysbus);
+            var rd = new ReceiveDescriptor(this);
 
             if(!EthernetFrame.CheckCRC(frame.Bytes))
             {
@@ -204,7 +203,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 return;
             }
 
-            sysbus.WriteBytes(frame.Bytes, rd.PacketAddress);
+            BusController.WriteBytes(frame.Bytes, rd.PacketAddress);
             registers.Status = 1u << 2;
             if(rd.Wrap)
             {
@@ -258,7 +257,7 @@ namespace Antmicro.Renode.Peripherals.Network
 
         private void TransmitFrame()
         {
-            var td = new TransmitDescriptor(sysbus);
+            var td = new TransmitDescriptor(this);
             td.Fetch(transmitDescriptorBase | transmitDescriptorOffset);
 
             if(!td.Enable)
@@ -266,7 +265,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 return; //if decriptor is disabled there is nothing to send (just return)
             }
 
-            var packetBytes = sysbus.ReadBytes(td.PacketAddress, (int)td.Length);
+            var packetBytes = BusController.ReadBytes(td.PacketAddress, (int)td.Length);
             if(!Misc.TryCreateFrameOrLogWarning(this, packetBytes, out var packet, addCrc: true))
             {
                 return;
@@ -330,21 +329,19 @@ namespace Antmicro.Renode.Peripherals.Network
 
         #endregion
 
-        private readonly IBusController sysbus;
-
         private class TransmitDescriptor
         {
-            public TransmitDescriptor(IBusController sysbus)
+            public TransmitDescriptor(GaislerEth parent)
             {
-                sbus = sysbus;
+                this.parent = parent;
             }
 
             public void Fetch(uint address)
             {
                 ramAddress = address;
 
-                word0 = sbus.ReadDoubleWord(ramAddress);
-                word1 = sbus.ReadDoubleWord(ramAddress + 4);
+                word0 = parent.BusController.ReadDoubleWord(ramAddress);
+                word1 = parent.BusController.ReadDoubleWord(ramAddress + 4);
 
                 AttemptLimitError = (word0 & (1u << 15)) != 0;
                 UnderrunError = (word0 & (1u << 14)) != 0;
@@ -363,8 +360,8 @@ namespace Antmicro.Renode.Peripherals.Network
 
                 word1 = PacketAddress & ~(0x03u);
 
-                sbus.WriteDoubleWord(ramAddress, word0);
-                sbus.WriteDoubleWord(ramAddress + 4, word1);
+                parent.BusController.WriteDoubleWord(ramAddress, word0);
+                parent.BusController.WriteDoubleWord(ramAddress + 4, word1);
             }
 
             public bool AttemptLimitError;
@@ -379,21 +376,21 @@ namespace Antmicro.Renode.Peripherals.Network
             private uint word1;
             private uint ramAddress;
 
-            private readonly IBusController sbus;
+            private readonly GaislerEth parent;
         }
 
         private class ReceiveDescriptor
         {
-            public ReceiveDescriptor(IBusController sysbus)
+            public ReceiveDescriptor(GaislerEth parent)
             {
-                sbus = sysbus;
+                this.parent = parent;
             }
 
             public void Fetch(uint address)
             {
                 ramAddress = address;
-                word0 = sbus.ReadDoubleWord(ramAddress);
-                word1 = sbus.ReadDoubleWord(ramAddress + 4);
+                word0 = parent.BusController.ReadDoubleWord(ramAddress);
+                word1 = parent.BusController.ReadDoubleWord(ramAddress + 4);
 
                 MulticastAddress = (word0 & (1u << 26)) != 0;
                 LengthError = (word0 & (1u << 18)) != 0;
@@ -417,8 +414,8 @@ namespace Antmicro.Renode.Peripherals.Network
 
                 word1 = PacketAddress & ~(0x03u);
 
-                sbus.WriteDoubleWord(ramAddress, word0);
-                sbus.WriteDoubleWord(ramAddress + 4, word1);
+                parent.BusController.WriteDoubleWord(ramAddress, word0);
+                parent.BusController.WriteDoubleWord(ramAddress + 4, word1);
             }
 
             public bool MulticastAddress;
@@ -437,7 +434,7 @@ namespace Antmicro.Renode.Peripherals.Network
             private uint word1;
             private uint ramAddress;
 
-            private readonly IBusController sbus;
+            private readonly GaislerEth parent;
         }
 
         private class RegsValues

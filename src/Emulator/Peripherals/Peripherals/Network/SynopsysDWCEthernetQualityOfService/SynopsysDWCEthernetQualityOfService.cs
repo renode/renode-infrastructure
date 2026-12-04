@@ -56,7 +56,6 @@ namespace Antmicro.Renode.Peripherals.Network
             IRQ = new GPIO();
             MAC = EmulationManager.Instance.CurrentEmulation.MACRepository.GenerateUniqueMAC();
             MAC1 = EmulationManager.Instance.CurrentEmulation.MACRepository.GenerateUniqueMAC();
-            Bus = machine.GetSystemBus(this);
             if(cpuContext != null)
             {
                 this.WarningLog("Providing {0} to instances of {1} is deprecated and has no effect", nameof(cpuContext), nameof(SynopsysDWCEthernetQualityOfService));
@@ -463,7 +462,7 @@ namespace Antmicro.Renode.Peripherals.Network
             (rxByteCounterInterrupt.Value && rxByteCounterInterruptEnable.Value) ||
             (rxPacketCounterInterrupt.Value && rxPacketCounterInterruptEnable.Value);
 
-        private IBusController Bus { get; }
+        private IBusController Bus => BusController;
 
         private IPeripheral BusContext => this;
 

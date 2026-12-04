@@ -139,7 +139,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         [Export]
         public override uint CheckExternalPermissions(ulong address)
         {
-            var target = machine.SystemBus.WhatIsAt(address, this);
+            var target = machine.GetSystemBus(this).WhatIsAt(address, this);
             foreach(var tcm in defaultTCMConfiguration)
             {
                 if(target?.Peripheral == tcm.Memory)
@@ -295,7 +295,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     return;
                 }
 
-                var registrationPoint = machine.SystemBus
+                var registrationPoint = machine.GetSystemBus(this)
                     .GetRegistrationPoints(tcmConfig.Memory)
                     .Where(x => x.Initiator == this)
                     .SingleOrDefault()
@@ -304,7 +304,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 registrationPoint = registrationPoint.Clone();
                 registrationPoint.StartingPoint = newAddress;
 
-                machine.SystemBus
+                machine.GetSystemBus(this)
                     .MoveRegistrationWithinContext(tcmConfig.Memory, registrationPoint, this)
                 ;
 

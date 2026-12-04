@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2014 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -10,12 +10,13 @@ using System.Linq;
 
 using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Peripherals;
+using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Core.Structure
 {
     public abstract class NullRegistrationPointPeripheralContainer<TPeripheral> :
         IPeripheralContainer<TPeripheral, NullRegistrationPoint>,
-        IPeripheral
+        IPeripheral, IHasBusController
         where TPeripheral : class, IPeripheral
     {
         public virtual void Register(TPeripheral peripheral, NullRegistrationPoint registrationPoint)
@@ -35,7 +36,11 @@ namespace Antmicro.Renode.Core.Structure
 
         public abstract void Reset();
 
+        public IBusController BusController => Machine.GetSystemBus(this);
+
         public IEnumerable<IRegistered<TPeripheral, NullRegistrationPoint>> Children => container.Children;
+
+        public IMachine Machine { get; }
 
         protected NullRegistrationPointPeripheralContainer(IMachine machine)
         {
@@ -44,8 +49,6 @@ namespace Antmicro.Renode.Core.Structure
         }
 
         protected TPeripheral RegisteredPeripheral => container.RegisteredPeripheral;
-
-        protected readonly IMachine Machine;
 
         private readonly NullRegistrationPointContainerHelper<TPeripheral> container;
     }

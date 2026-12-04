@@ -99,11 +99,11 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
         public GPIO EvenIRQ { get; }
 
-        private TimeInterval GetTime() => machine.LocalTimeSource.ElapsedVirtualTime;
+        private TimeInterval GetTime() => Machine.LocalTimeSource.ElapsedVirtualTime;
 
         private void UpdateInterrupts()
         {
-            machine.ClockSource.ExecuteInLock(delegate
+            Machine.ClockSource.ExecuteInLock(delegate
             {
                 // Each external interrupt selects its own pin through EXTIPSEL/EXTIPINSEL. Several external
                 // interrupts can select the same pin (e.g. each group of four does out of reset), so the pin is looked
@@ -192,7 +192,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
         private bool TrySyncTime()
         {
-            if(machine.TryGetCurrentCPU(out var cpu))
+            if(Machine.TryGetCurrentCPU(out var cpu))
             {
                 cpu.SyncTime();
                 return true;

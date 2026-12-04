@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -93,7 +93,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                         // to read MasterID from AHB bus, which is a constant value dependent
                         // on the CPU type. There are 2 possible values: 0x3 for Cortex-M7
                         // and 0x1 for Cortex-M4
-                        if(!machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                        if(!BusController.TryGetCurrentCPU(out var cpu))
                         {
                             this.Log(LogLevel.Warning, "Failed getting current CPU");
                             return;

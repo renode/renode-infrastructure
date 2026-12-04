@@ -93,7 +93,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                     .WithValueField(0, 32, FieldMode.Read, name: "LifetimerValue",
                         valueProviderCallback: _ =>
                         {
-                            if(machine.GetSystemBus(this).TryGetCurrentCPU(out var cpu))
+                            if(BusController.TryGetCurrentCPU(out var cpu))
                             {
                                 cpu.SyncTime();
                             }
@@ -129,7 +129,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         private void DefineChannelRegisters(Registers? chainedTo, Registers control, Registers flag, Registers load, Registers currentValue)
         {
             // The default frequency is not used, it will be overwritten by the clock generation module once it is constructed
-            var clockChannel = new ClockChannel(machine.ClockSource, this, 1, Enum.GetName(typeof(Registers), control));
+            var clockChannel = new ClockChannel(Machine.ClockSource, this, 1, Enum.GetName(typeof(Registers), control));
             clockChannel.OnInterrupt += () =>
             {
                 this.NoisyLog("Clock channel {0} limit reached", control);
@@ -188,7 +188,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 .WithValueField(0, 32, FieldMode.Read, name: "CurrentValue",
                     valueProviderCallback: _ =>
                     {
-                        if(machine.GetSystemBus(this).TryGetCurrentCPU(out var cpu))
+                        if(BusController.TryGetCurrentCPU(out var cpu))
                         {
                             cpu.SyncTime();
                         }

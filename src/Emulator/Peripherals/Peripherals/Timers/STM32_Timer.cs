@@ -26,7 +26,6 @@ namespace Antmicro.Renode.Peripherals.Timers
         public STM32_Timer(IMachine machine, ulong frequency, uint initialLimit) : base(machine.ClockSource, frequency, limit: initialLimit, direction: Direction.Ascending, enabled: false, eventEnabled: true, autoUpdate: false)
         {
             this.machine = machine;
-            sysbus = machine.GetSystemBus(this);
             this.initialLimit = initialLimit;
             // If initialLimit is 0, throw an error - this is an invalid state for us, since we would not be able to infer the counter's width
             if(initialLimit == 0)
@@ -193,7 +192,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                         if(IsTriggerMode || IsEncoderMode)
                         {
                             Enabled = false;
-                            if(sysbus.TryGetCurrentCPU(out var cpu))
+                            if(machine.TryGetCurrentCPU(out var cpu))
                             {
                                 cpu.SyncTime();
                             }
@@ -326,7 +325,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                         writeCallback: (_, val) => Value = val,
                         valueProviderCallback: _ =>
                         {
-                            if(sysbus.TryGetCurrentCPU(out var cpu))
+                            if(machine.TryGetCurrentCPU(out var cpu))
                             {
                                 cpu.SyncTime();
                             }
@@ -791,7 +790,6 @@ namespace Antmicro.Renode.Peripherals.Timers
         private readonly DoubleWordRegisterCollection registers;
         private readonly CaptureCompareChannel[] channels = new CaptureCompareChannel[NumberOfCCChannels];
         private readonly IMachine machine;
-        private readonly IBusController sysbus;
         private readonly Dictionary<int, IGPIO> connections;
         private const int NumberOfCCChannels = 4;
 
@@ -891,7 +889,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 }
                 EdgeCounter = 0;
 
-                if(parent.sysbus.TryGetCurrentCPU(out var cpu))
+                if(parent.machine.TryGetCurrentCPU(out var cpu))
                 {
                     cpu.SyncTime();
                 }

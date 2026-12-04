@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -20,7 +20,6 @@ namespace Antmicro.Renode.Peripherals.I2C
     {
         public PULP_uDMA_I2C(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             outputBuffer = new Queue<byte>();
             RegistersCollection = new DoubleWordRegisterCollection(this);
 
@@ -59,6 +58,8 @@ namespace Antmicro.Renode.Peripherals.I2C
         public GPIO TxEvent { get; }
 
         public GPIO RxEvent { get; }
+
+        public virtual IBusController BusController => machine.GetSystemBus(this);
 
         private void DefineRegisters()
         {
@@ -108,7 +109,7 @@ namespace Antmicro.Renode.Peripherals.I2C
                         }
 
                         this.Log(LogLevel.Debug, "Starting a DMA TX transaction");
-                        var data = sysbus.ReadBytes(txBufferAddress.Value, (int)txBufferSize.Value);
+                        var data = BusController.ReadBytes(txBufferAddress.Value, (int)txBufferSize.Value);
 #if DEBUG_PACKETS
                         this.Log(LogLevel.Noisy, "Read data from the memory @ 0x{0:X}: {1}", txBufferAddress.Value, Misc.PrettyPrintCollectionHex(data));
 #endif
@@ -368,7 +369,7 @@ namespace Antmicro.Renode.Peripherals.I2C
                     this.Log(LogLevel.Warning, "Received {0} bytes from the device, but RX DMA stream is configured for {1} bytes. This might indicate problems in the driver", data.Length, rxBufferSize.Value);
                 }
 
-                sysbus.WriteBytes(data, rxBufferAddress.Value);
+                BusController.WriteBytes(data, rxBufferAddress.Value);
                 RxEvent.Blink();
 
                 rxStreamEnabled.Value = false;
@@ -395,7 +396,6 @@ namespace Antmicro.Renode.Peripherals.I2C
         private IValueRegisterField rxBufferSize;
         private IFlagRegisterField rxStreamEnabled;
 
-        private readonly IBusController sysbus;
         private readonly Queue<byte> outputBuffer;
 
         private enum State

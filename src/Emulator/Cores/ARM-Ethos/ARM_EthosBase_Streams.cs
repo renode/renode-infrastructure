@@ -291,7 +291,7 @@ public partial class ARM_EthosBase
             return false;
         }
 
-        var encodedBuffer = sysbus.ReadBytes(address, (int)CommonRegisters.ScaleLength);
+        var encodedBuffer = BusController.ReadBytes(address, (int)CommonRegisters.ScaleLength);
         if(!TryParseBiasScaleShiftStream(new BitStreamReader(encodedBuffer)))
         {
             this.ErrorLog("Bias, scale, shift stream decoding aborted");

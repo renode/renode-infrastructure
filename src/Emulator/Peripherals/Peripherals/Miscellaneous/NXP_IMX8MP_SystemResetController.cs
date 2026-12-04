@@ -112,7 +112,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 return;
             }
             pendingWdogSource = source;
-            machine.RequestReset();
+            Machine.RequestReset();
         }
 
         private void DefineRegisters()

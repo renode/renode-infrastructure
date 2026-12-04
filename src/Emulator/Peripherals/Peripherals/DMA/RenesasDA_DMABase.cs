@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -15,11 +15,10 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public abstract class RenesasDA_DMABase : IProvidesRegisterCollection<DoubleWordRegisterCollection>, IDoubleWordPeripheral, IGPIOReceiver
+    public abstract class RenesasDA_DMABase : BasicBusPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IDoubleWordPeripheral, IGPIOReceiver
     {
-        public RenesasDA_DMABase(IMachine machine, int channelCount, int peripheralSelectCount)
+        public RenesasDA_DMABase(IMachine machine, int channelCount, int peripheralSelectCount) : base(machine)
         {
-            this.machine = machine;
             interruptsManager = new InterruptManager<Interrupt>(this, IRQ);
             this.channelCount = channelCount;
             channels = new Channel[channelCount];
@@ -31,7 +30,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             peripheralSelect = new IValueRegisterField[peripheralSelectCount];
         }
 
-        public void Reset()
+        public override void Reset()
         {
             RegistersCollection.Reset();
             interruptsManager.Reset();
@@ -164,7 +163,6 @@ namespace Antmicro.Renode.Peripherals.DMA
             return registerMap;
         }
 
-        private readonly IMachine machine;
         private readonly int channelCount;
 
         protected class Channel
@@ -173,7 +171,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             {
                 this.parent = parent;
                 this.channelNumber = channelNumber;
-                engine = new DmaEngine(parent.machine.GetSystemBus(parent));
+                engine = new DmaEngine(parent.BusController);
             }
 
             public void Reset()

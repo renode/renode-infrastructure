@@ -13,11 +13,12 @@ using System.Linq;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Logging;
+using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.GPIOPort
 {
-    public abstract class BaseGPIOPort : INumberedGPIOOutput, IRegisterablePeripheral<IGPIOReceiver, NullRegistrationPoint>,
+    public abstract class BaseGPIOPort : BasicBusPeripheral, INumberedGPIOOutput, IRegisterablePeripheral<IGPIOReceiver, NullRegistrationPoint>,
         IRegisterablePeripheral<IGPIOSender, NullRegistrationPoint>, IRegisterablePeripheral<IGPIOReceiver, NumberRegistrationPoint<int>>,
         IPeripheral, IGPIOReceiver, IRegisterablePeripheral<IGPIOSender, NumberRegistrationPoint<int>>
     {
@@ -33,27 +34,27 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
         public void Register(IGPIOSender peripheral, NumberRegistrationPoint<int> registrationPoint)
         {
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
         }
 
         public void Unregister(IGPIOSender peripheral)
         {
-            machine.UnregisterAsAChildOf(this, peripheral);
+            Machine.UnregisterAsAChildOf(this, peripheral);
         }
 
         public void Register(IGPIOSender peripheral, NullRegistrationPoint registrationPoint)
         {
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
         }
 
         public void Register(IGPIOReceiver peripheral, NullRegistrationPoint registrationPoint)
         {
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
         }
 
         public void Unregister(IGPIOReceiver peripheral)
         {
-            machine.UnregisterAsAChildOf(this, peripheral);
+            Machine.UnregisterAsAChildOf(this, peripheral);
             foreach(var gpio in Connections.Values)
             {
                 var endpoints = gpio.Endpoints;
@@ -69,10 +70,10 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
         public void Register(IGPIOReceiver peripheral, NumberRegistrationPoint<int> registrationPoint)
         {
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
         }
 
-        public virtual void Reset()
+        public override void Reset()
         {
             foreach(var connection in Connections.Values)
             {
@@ -86,7 +87,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
         public IReadOnlyDictionary<int, IGPIO> Connections { get; }
 
-        protected BaseGPIOPort(IMachine machine, int numberOfConnections)
+        protected BaseGPIOPort(IMachine machine, int numberOfConnections) : base(machine)
         {
             var innerConnections = new Dictionary<int, IGPIO>();
             this.NumberOfConnections = numberOfConnections;
@@ -95,7 +96,6 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             {
                 innerConnections[i] = new GPIO();
             }
-            this.machine = machine;
             Connections = new ReadOnlyDictionary<int, IGPIO>(innerConnections);
         }
 
@@ -149,6 +149,5 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         protected bool[] State;
 
         protected readonly int NumberOfConnections;
-        protected readonly IMachine machine;
     }
 }

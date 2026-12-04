@@ -232,7 +232,7 @@ public partial class ARM_EthosU85
         }
 
         var (signed, byteLength) = GetElementType(map);
-        var bytes = sysbus.ReadBytes(address, byteLength);
+        var bytes = BusController.ReadBytes(address, byteLength);
         return ReadValue(bytes, 0, byteLength, signed) - GetZeroPoint(map);
     }
 
@@ -282,7 +282,7 @@ public partial class ARM_EthosU85
         var byteLength = GetElementByteLength(FeatureMap.Ofm);
         var bytes = new byte[byteLength];
         WriteValue(bytes, 0, value, byteLength);
-        sysbus.WriteBytes(bytes, address);
+        BusController.WriteBytes(bytes, address);
         return true;
     }
 
@@ -556,7 +556,7 @@ public partial class ARM_EthosU85
         }
 
         var (signed, byteLength) = GetElementType(map);
-        var bytes = sysbus.ReadBytes(address, byteLength);
+        var bytes = BusController.ReadBytes(address, byteLength);
         value = ReadValue(bytes, 0, byteLength, signed) - GetZeroPoint(map);
         return true;
     }

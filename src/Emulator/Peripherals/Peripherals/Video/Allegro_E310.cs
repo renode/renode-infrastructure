@@ -74,7 +74,7 @@ namespace Antmicro.Renode.Peripherals.Video
 
         protected void ExecuteWithDelay(Action action, ulong milliseconds = 50)
         {
-            machine.ScheduleAction(TimeInterval.FromMilliseconds(milliseconds), _ => action());
+            Machine.ScheduleAction(TimeInterval.FromMilliseconds(milliseconds), _ => action());
         }
 
         private static ChannelBuffers GetBuffersNeeded(Channel channel)
@@ -310,7 +310,7 @@ namespace Antmicro.Renode.Peripherals.Video
         private void WriteStruct<T>(ulong baseAddress, T obj)
         {
             var bytes = Packet.Encode(obj);
-            sysbus.WriteBytes(bytes, baseAddress, context: this);
+            BusController.WriteBytes(bytes, baseAddress, context: this);
         }
 
         private ulong DMABase => axiAddrOffsetIp.Value << 32;
@@ -345,7 +345,7 @@ namespace Antmicro.Renode.Peripherals.Video
             {
                 this.owner = owner;
                 Uid = uid;
-                var param = owner.sysbus.ReadStruct<EncodeChannelParameters>(owner.TranslateICacheAddress(msg.ParamPointer), context: owner);
+                var param = owner.BusController.ReadStruct<EncodeChannelParameters>(owner.TranslateICacheAddress(msg.ParamPointer), context: owner);
                 owner.DebugLog("[ch{0}] Encoding parameters: {1}", Uid, param);
                 EncodedWidth = param.EncodedWidth;
                 EncodedHeight = param.EncodedHeight;
@@ -387,12 +387,12 @@ namespace Antmicro.Renode.Peripherals.Video
             public EncodeOneFrameFeedback EncodeFrame(EncodeOneFrameMsg msg)
             {
                 var pitch = msg.BufferAddresses.Pitch;
-                var luma = owner.sysbus.ReadBytes(owner.TranslateDMAAddress(msg.BufferAddresses.YPointer), (int)pitch * EncodedHeight);
+                var luma = owner.BusController.ReadBytes(owner.TranslateDMAAddress(msg.BufferAddresses.YPointer), (int)pitch * EncodedHeight);
                 // TODO: Use selected format (PictureFormat), assumes 4:2:0 NV12
                 // TODO: Source cropping
                 // TODO: Bit depth other than 8
                 // TODO: SourceMode other than Raster
-                var chroma = msg.BufferAddresses.C1Pointer != 0 ? owner.sysbus.ReadBytes(owner.TranslateDMAAddress(msg.BufferAddresses.C1Pointer), (int)pitch * EncodedHeight / 2) : null;
+                var chroma = msg.BufferAddresses.C1Pointer != 0 ? owner.BusController.ReadBytes(owner.TranslateDMAAddress(msg.BufferAddresses.C1Pointer), (int)pitch * EncodedHeight / 2) : null;
                 var rawData = chroma?.Prepend(luma).ToArray() ?? luma;
                 var encodeResult = EncodeFrame(rawData, pitch);
                 var encodedData = encodeResult.Buffer;
@@ -469,7 +469,7 @@ namespace Antmicro.Renode.Peripherals.Video
                         Offset = streamBuf.Offset,
                         Size = encodedData.Length,
                     };
-                    owner.sysbus.WriteBytes(encodedData, addr + streamBuf.Offset); // skip space reserved for header and SEI
+                    owner.BusController.WriteBytes(encodedData, addr + streamBuf.Offset); // skip space reserved for header and SEI
                     owner.WriteStruct(addr + feedback.StreamPartOffset, part);
                 }
                 else

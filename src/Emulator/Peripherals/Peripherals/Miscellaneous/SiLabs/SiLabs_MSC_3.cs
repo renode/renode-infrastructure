@@ -175,7 +175,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             {
                 for(var addr = startAddress; addr < startAddress + flashPageSize; addr += 4)
                 {
-                    machine.SystemBus.WriteDoubleWord(addr, 0xFFFFFFFF);
+                    machine.GetSystemBus(this).WriteDoubleWord(addr, 0xFFFFFFFF);
                 }
                 busy.Value = false;
                 eraseDoneInterrupt.Value = true;
@@ -214,10 +214,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     writeDataReady.Value = false;
                     busy.Value = true;
-                    uint currentValue = machine.SystemBus.ReadDoubleWord(pageEraseOrWriteAddress);
+                    uint currentValue = machine.GetSystemBus(this).ReadDoubleWord(pageEraseOrWriteAddress);
                     // 0s in currentValue stays 0s. 1s in currentValue are flipped to 0s if the corresponding bit in value is 0.
                     uint newValue = currentValue & (~currentValue | value);
-                    machine.SystemBus.WriteDoubleWord(pageEraseOrWriteAddress, newValue);
+                    machine.GetSystemBus(this).WriteDoubleWord(pageEraseOrWriteAddress, newValue);
                     pageEraseOrWriteAddress += 4;
                     busy.Value = false;
                     writeDataReady.Value = true;

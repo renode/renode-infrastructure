@@ -614,7 +614,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             set
             {
                 vtorInitialized = true;
-                if(machine.SystemBus.WhatPeripheralIsAt(value, this, secureState) == null)
+                if(Bus.WhatPeripheralIsAt(value, this, secureState) == null)
                 {
                     this.Log(LogLevel.Warning, "Tried to set VTOR address at 0x{0:X} which is not mapped on the system bus. Aborted.", value);
                     return;
@@ -643,7 +643,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     throw new RecoverableException("You need to enable TrustZone to use VTOR_NS");
                 }
                 vtorInitialized = true;
-                if(machine.SystemBus.WhatPeripheralIsAt(value, this) == null)
+                if(Bus.WhatPeripheralIsAt(value, this) == null)
                 {
                     this.Log(LogLevel.Warning, "Tried to set VTOR_NS address at 0x{0:X} which is not mapped on the system bus. Aborted.", value);
                     return;
@@ -1077,7 +1077,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private void InitPCAndSP()
         {
-            var firstNotNullSection = machine.SystemBus.GetLookup(this).FirstNotNullSectionAddress;
+            var firstNotNullSection = Bus.GetLookup(this).FirstNotNullSectionAddress;
             if(!vtorInitialized && firstNotNullSection.HasValue)
             {
                 if((firstNotNullSection.Value & (2 << 6 - 1)) > 0)
@@ -1100,13 +1100,12 @@ namespace Antmicro.Renode.Peripherals.CPU
             {
                 // stack pointer and program counter are being sent according
                 // to VTOR (vector table offset register)
-                var sysbus = machine.SystemBus;
                 uint pc;
                 uint sp;
                 try
                 {
-                    pc = sysbus.ReadDoubleWordWithState(VectorTableOffset + 4, this, secureState);
-                    sp = sysbus.ReadDoubleWordWithState(VectorTableOffset, this, secureState);
+                    pc = Bus.ReadDoubleWordWithState(VectorTableOffset + 4, this, secureState);
+                    sp = Bus.ReadDoubleWordWithState(VectorTableOffset, this, secureState);
                 }
                 catch(BusAccessException)
                 {
@@ -1151,7 +1150,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         [Export]
         private uint IsSTIRAddress(uint address)
         {
-            return machine.SystemBus.GetRegistrationPoints(NVIC)
+            return Bus.GetRegistrationPoints(NVIC)
                 .Where(p => address == p.Range.StartAddress + NVIC.STIROffset)
                 .Any() ? 1u : 0u;
         }

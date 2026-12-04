@@ -259,7 +259,7 @@ namespace Antmicro.Renode.Peripherals.MTD
             }
 
             // Only accesses to our underlying flash or EEPROM peripheral can be used to erase
-            var registered = machine.SystemBus.WhatIsAt(physicalAddress);
+            var registered = BusController.WhatIsAt(physicalAddress);
             if(registered == null)
             {
                 return;
@@ -298,7 +298,7 @@ namespace Antmicro.Renode.Peripherals.MTD
 
         private void SetEraseMode(bool enabled)
         {
-            if(!machine.SystemBus.TryGetCurrentCPU(out var icpu))
+            if(!BusController.TryGetCurrentCPU(out var icpu))
             {
                 this.Log(LogLevel.Error, "Failed to get CPU");
                 return;

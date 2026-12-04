@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -19,7 +19,6 @@ namespace Antmicro.Renode.Peripherals.SPI
         public AndesATCSPI200(IMachine machine) : base(machine)
         {
             this.machine = machine;
-            sysbus = machine.GetSystemBus(this);
 
             IRQ = new GPIO();
             rxBuffer = new Queue<byte>();
@@ -365,7 +364,7 @@ namespace Antmicro.Renode.Peripherals.SPI
         {
             // Transmit command byte to the slave
             RegisteredPeripheral.Transmit(data);
-            foreach(var b in sysbus.ReadBytes(spiAddress.Value, (int)txTransferDataCount.Value))
+            foreach(var b in BusController.ReadBytes(spiAddress.Value, (int)txTransferDataCount.Value))
             {
                 RegisteredPeripheral.Transmit(b);
             }
@@ -380,7 +379,7 @@ namespace Antmicro.Renode.Peripherals.SPI
             {
                 rxBuffer.Enqueue(RegisteredPeripheral.Transmit(0));
             }
-            sysbus.WriteBytes(rxBuffer.ToArray(), spiAddress.Value);
+            BusController.WriteBytes(rxBuffer.ToArray(), spiAddress.Value);
             transactionEndInterrupt.Value = (IsReadOnlyTransaction && IsRxCountTransferred) || (rxBuffer.Count == 0);
         }
 
@@ -454,7 +453,6 @@ namespace Antmicro.Renode.Peripherals.SPI
         private bool isSpiAddressAssigned;
 
         private readonly DoubleWordRegisterCollection registers;
-        private readonly IBusController sysbus;
         private readonly IMachine machine;
         private readonly Queue<byte> rxBuffer;
         private readonly Queue<byte> txBuffer;

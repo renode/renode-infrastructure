@@ -17,7 +17,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
     {
         partial void SiLabs_EMU_3_Constructor()
         {
-            emuBase = new SiLabs_EMU_Base(machine, this);
+            emuBase = new SiLabs_EMU_Base(Machine, this);
         }
 
         partial void EMU_Reset()

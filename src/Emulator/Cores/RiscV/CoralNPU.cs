@@ -18,12 +18,12 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.CPU
 {
-    public class CoralNPU : IProvidesRegisterCollection<DoubleWordRegisterCollection>, IDoubleWordPeripheral,
+    public class CoralNPU : BasicBusPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IDoubleWordPeripheral,
         IBytePeripheral, IWordPeripheral, IQuadWordPeripheral, IMultibyteWritePeripheral, IKnownSize, ICanLoadFiles
     {
         public CoralNPU(IMachine machine, string coreName = nameof(CoralNPU_RVV))
+            : base(machine)
         {
-            this.machine = machine;
             RegistersCollection = new DoubleWordRegisterCollection(this);
 
             memoryItcm = new MappedMemory(machine, InstructionMemorySize);
@@ -34,15 +34,29 @@ namespace Antmicro.Renode.Peripherals.CPU
             DefineRegisters();
             Reset();
 
-            machine.GetSystemBus(this).Register(Core, new CPURegistrationPoint());
-            machine.SetLocalName(Core, coreName);
-            machine.GetSystemBus(this).Register(memoryItcm, new BusRangeRegistration(new Range(InstructionMemoryStart, InstructionMemorySize), 0, Core));
-            machine.SetLocalName(memoryItcm, coreName + "_ITCM");
-            machine.GetSystemBus(this).Register(memoryDtcm, new BusRangeRegistration(new Range(DataMemoryStart, DataMemorySize), 0, Core));
-            machine.SetLocalName(memoryDtcm, coreName + "_DTCM");
+            // Registrations below have to be deferred because `BusController` should never be called for unregistered
+            // peripherals which is the case for calls from the constructor
+            void RegisterCoreAndTCMs(IMachine machine, PeripheralsChangedEventArgs eventArgs)
+            {
+                if(eventArgs.Peripheral != this || eventArgs is not PeripheralsAddedEventArgs)
+                {
+                    return;
+                }
+                machine.PeripheralsChanged -= RegisterCoreAndTCMs;
+
+                BusController.Register(Core, new CPURegistrationPoint());
+                machine.SetLocalName(Core, coreName);
+                var itcmRegistration = new BusRangeRegistration(new Range(InstructionMemoryStart, InstructionMemorySize), 0, Core);
+                BusController.Register(memoryItcm, itcmRegistration);
+                machine.SetLocalName(memoryItcm, coreName + "_ITCM");
+                var dtcmRegistration = new BusRangeRegistration(new Range(DataMemoryStart, DataMemorySize), 0, Core);
+                BusController.Register(memoryDtcm, dtcmRegistration);
+                machine.SetLocalName(memoryDtcm, coreName + "_DTCM");
+            }
+            machine.PeripheralsChanged += RegisterCoreAndTCMs;
         }
 
-        public void Reset()
+        public override void Reset()
         {
             RegistersCollection.Reset();
             memoryDtcm.ZeroAll();
@@ -383,8 +397,6 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private readonly MappedMemory memoryItcm, memoryDtcm;
 
-        private readonly IMachine machine;
-
         private const long InstructionMemoryStart = 0x0;
         private const long InstructionMemorySize = 0x2000;
         private const long InstructionMemoryEnd = InstructionMemoryStart + InstructionMemorySize - 1;
@@ -457,7 +469,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     // Only signal the fault if the memory access that caused it originated
                     // from Coral itself. This logic prevents raising faults on accesses that
                     // were initiated by e.g. GDB during debugging.
-                    if(!machine.GetSystemBus(parent).TryGetCurrentCPU(out var cpu) || cpu != this)
+                    if(!parent.BusController.TryGetCurrentCPU(out var cpu) || cpu != this)
                     {
                         return ExternalMmuResult.NoFault;
                     }

@@ -6070,8 +6070,8 @@ namespace Antmicro.Renode.Peripherals.Wireless
                 return;
             }
             sequencer.VectorTableOffset = SequencerMemoryBaseAddress;
-            sequencer.SP = machine.SystemBus.ReadDoubleWord(0x0, sequencer);
-            sequencer.PC = machine.SystemBus.ReadDoubleWord(0x4, sequencer);
+            sequencer.SP = machine.GetSystemBus(this).ReadDoubleWord(0x0, sequencer);
+            sequencer.PC = machine.GetSystemBus(this).ReadDoubleWord(0x4, sequencer);
             RAC_SeqTimerStart();
             sequencer.CpuWaitSignal.Set(false);
             this.Log(LogLevel.Noisy, "Sequencer resumed, isHalted={0} VTOR={1:X} SP={2:X} PC={3:X} CPUWAIT={4}.", sequencer.IsHalted, sequencer.VectorTableOffset, sequencer.SP, sequencer.PC, sequencer.CpuWaitSignal.IsSet);

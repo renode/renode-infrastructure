@@ -24,9 +24,9 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 {
     // NOTE: Memory mapped Virtual CPU Interface is currently not supported.
     //       It can be accesses only through system registers.
-    public class ARM_GenericInterruptController : IARMCPUsConnectionsProvider, IBusPeripheral, ILocalGPIOReceiver, INumberedGPIOOutput, IIRQController, IHasAutomaticallyConnectedGPIOOutputs
+    public class ARM_GenericInterruptController : BasicBusPeripheral, IARMCPUsConnectionsProvider, IBusPeripheral, ILocalGPIOReceiver, INumberedGPIOOutput, IIRQController, IHasAutomaticallyConnectedGPIOOutputs
     {
-        public ARM_GenericInterruptController(IMachine machine, bool supportsTwoSecurityStates = true, ARM_GenericInterruptControllerVersion architectureVersion = ARM_GenericInterruptControllerVersion.Default, uint sharedPeripheralCount = 960)
+        public ARM_GenericInterruptController(IMachine machine, bool supportsTwoSecurityStates = true, ARM_GenericInterruptControllerVersion architectureVersion = ARM_GenericInterruptControllerVersion.Default, uint sharedPeripheralCount = 960) : base(machine)
         {
             if(architectureVersion == ARM_GenericInterruptControllerVersion.GICv1)
             {
@@ -37,7 +37,6 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             {
                 affinityToIdMask = uint.MaxValue;
             }
-            busController = machine.GetSystemBus(this);
 
             if(sharedPeripheralCount > InterruptsDecoder.MaximumSharedPeripheralCount)
             {
@@ -100,7 +99,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             Reset();
         }
 
-        public void Reset()
+        public override void Reset()
         {
             LockExecuteAndUpdate(() =>
                 {
@@ -1992,9 +1991,12 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
         private CPUEntry GetAskingCPUEntry()
         {
-            var cpu = busController.GetCurrentCPU();
-            var armCPU = cpu as IARMSingleSecurityStateCPU;
-            if(armCPU == null || !cpuEntries.ContainsKey(armCPU))
+            if(!BusController.TryGetCurrentCPU(out var cpu))
+            {
+                // If we can't find CPU then it's most probably called through a Monitor command hence the recoverable exception.
+                throw new RecoverableException("Can't verify current CPU in the given context.");
+            }
+            if(!(cpu is IARMSingleSecurityStateCPU armCPU) || !cpuEntries.ContainsKey(armCPU))
             {
                 throw new InvalidOperationException($"Non-Arm CPU or one that isn't attached to the GIC tried to access the GIC: {cpu.GetName()}");
             }
@@ -2126,7 +2128,6 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
         private uint legacyCpusAttachedMask;
         private CPUEntry forcedTargettedCpuForAffinityRouting;
 
-        private readonly IBusController busController;
         private readonly Object locker = new Object();
         private readonly Dictionary<uint, IARMSingleSecurityStateCPU> cpusByProcessorNumberCache = new Dictionary<uint, IARMSingleSecurityStateCPU>();
         private readonly Dictionary<IARMSingleSecurityStateCPU, CPUEntry> cpuEntries = new Dictionary<IARMSingleSecurityStateCPU, CPUEntry>();

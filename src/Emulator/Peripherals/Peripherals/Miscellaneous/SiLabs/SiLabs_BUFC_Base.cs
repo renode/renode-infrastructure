@@ -148,7 +148,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             {
                 var offset = (ulong)(Address + ((ReadOffset + index) % Size));
 
-                return machine.SystemBus.ReadByte(offset);
+                return machine.GetSystemBus(parent).ReadByte(offset);
             }
 
             public bool TryReadBytes(uint length, out byte[] data)
@@ -288,7 +288,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     }
 
                     var offset = (ulong)(Address + (ReadOffset % Size));
-                    var value = machine.SystemBus.ReadByte(offset);
+                    var value = machine.GetSystemBus(parent).ReadByte(offset);
                     var newOffset = (ReadOffset + 1) % (2 * Size);
                     ReadOffset = newOffset;
                     return value;
@@ -309,13 +309,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                         var bytesRead = BytesNumber;
                         for(uint i = 0; i < bytesRead; i++)
                         {
-                            value = value | ((uint)machine.SystemBus.ReadByte(offset + i) << 8 * (int)i);
+                            value = value | ((uint)machine.GetSystemBus(parent).ReadByte(offset + i) << 8 * (int)i);
                         }
                         parent.UpdateInterrupts();
                     }
                     else
                     {
-                        value = machine.SystemBus.ReadDoubleWord(offset);
+                        value = machine.GetSystemBus(parent).ReadDoubleWord(offset);
                         var newOffset = (ReadOffset + 4) % (2 * Size);
                         ReadOffset = newOffset;
                     }
@@ -337,7 +337,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     }
 
                     var offset = (ulong)(Address + (WriteOffset % Size));
-                    machine.SystemBus.WriteByte(offset, (byte)value);
+                    machine.GetSystemBus(parent).WriteByte(offset, (byte)value);
                     var newOffset = (WriteOffset + 1) % (2 * Size);
                     WriteOffset = newOffset;
                 }
@@ -356,7 +356,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     }
 
                     var offset = (ulong)(Address + (WriteOffset % Size));
-                    machine.SystemBus.WriteDoubleWord(offset, value);
+                    machine.GetSystemBus(parent).WriteDoubleWord(offset, value);
                     var newOffset = (WriteOffset + 4) % (2 * Size);
                     WriteOffset = newOffset;
                 }
@@ -375,9 +375,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     }
 
                     var offset = (ulong)(Address + (WriteOffset % Size));
-                    var oldData = machine.SystemBus.ReadByte(offset);
+                    var oldData = machine.GetSystemBus(parent).ReadByte(offset);
                     var newData = (byte)(oldData ^ (byte)value);
-                    machine.SystemBus.WriteByte(offset, newData);
+                    machine.GetSystemBus(parent).WriteByte(offset, newData);
                     var newOffset = (WriteOffset + 1) % (2* Size);
                     WriteOffset = newOffset;
                 }
@@ -396,9 +396,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     }
 
                     var offset = (ulong)(Address + (WriteOffset % Size));
-                    var oldData = machine.SystemBus.ReadDoubleWord(offset);
+                    var oldData = machine.GetSystemBus(parent).ReadDoubleWord(offset);
                     var newData = oldData ^ value;
-                    machine.SystemBus.WriteDoubleWord(offset, newData);
+                    machine.GetSystemBus(parent).WriteDoubleWord(offset, newData);
                     var newOffset = (WriteOffset + 4) % (2 * Size);
                     WriteOffset = newOffset;
                 }

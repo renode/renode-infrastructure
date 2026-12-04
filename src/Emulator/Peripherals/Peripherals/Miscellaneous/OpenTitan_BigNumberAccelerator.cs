@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -197,7 +197,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     // enter the busy state now, but execute the command (and clear the busy state later)
                     // this is required by some tests
                     EnterState(command);
-                    machine.LocalTimeSource.ExecuteInNearestSyncedState(__ =>
+                    Machine.LocalTimeSource.ExecuteInNearestSyncedState(__ =>
                     {
                         HandleCommand(command);
                     });

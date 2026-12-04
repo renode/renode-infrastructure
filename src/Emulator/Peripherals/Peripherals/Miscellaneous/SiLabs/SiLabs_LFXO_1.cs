@@ -29,7 +29,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             this.Log(LogLevel.Error, "LFXO is locked, BusFault!!");
             if(
-                machine.SystemBus.TryGetCurrentCPU(out var cpu)
+                BusController.TryGetCurrentCPU(out var cpu)
                 && cpu is TranslationCPU translationCPU
             )
             {

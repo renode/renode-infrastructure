@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -78,7 +78,7 @@ namespace Antmicro.Renode.Peripherals.Bus
 
         private uint? GetBusAddress(IBusPeripheral peripheral)
         {
-            var registrationPoint = machine.SystemBus.GetRegistrationPoints(peripheral).SingleOrDefault();
+            var registrationPoint = machine.GetSystemBus(this).GetRegistrationPoints(peripheral).SingleOrDefault();
             if(registrationPoint == null)
             {
                 return null;
@@ -89,7 +89,7 @@ namespace Antmicro.Renode.Peripherals.Bus
         private void CacheRecords()
         {
             var busAddress = GetBusAddress(this) ?? throw new RecoverableException("Failed to get the controller's bus address");
-            var recordsFound = machine.SystemBus.Children
+            var recordsFound = machine.GetSystemBus(this).Children
                 .Where(x => x.Peripheral is IGaislerAPB && GetBusAddress(x.Peripheral) == busAddress);
             foreach(var record in recordsFound)
             {

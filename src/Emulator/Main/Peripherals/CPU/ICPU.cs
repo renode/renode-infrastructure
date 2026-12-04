@@ -11,11 +11,10 @@ using System;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Time;
-using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.CPU
 {
-    public interface ICPU : IPeripheral, IHasOwnLife, IHaltable, IIdentifiable
+    public interface ICPU : IPeripheral, IHasOwnLife, IHaltable, IIdentifiable, IHasBusController
     {
         string Architecture { get; }
 
@@ -61,12 +60,11 @@ namespace Antmicro.Renode.Peripherals.CPU
     {
         public static string GetCPUThreadName(this ICPU cpu, IMachine machine)
         {
-            string machineName;
-            if(EmulationManager.Instance.CurrentEmulation.TryGetMachineName(machine, out machineName))
+            if(EmulationManager.Instance.CurrentEmulation.TryGetMachineName(machine, out var machineName))
             {
                 machineName += ".";
             }
-            return "{0}{1}[{2}]".FormatWith(machineName, machine.GetLocalName(cpu), machine.SystemBus.GetCPUSlot(cpu));
+            return $"{machineName ?? string.Empty}{machine.GetLocalName(cpu)}[{cpu.Bus.GetCPUSlot(cpu)}]";
         }
     }
 }

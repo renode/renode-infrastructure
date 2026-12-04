@@ -13,7 +13,7 @@ using System.Reflection;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
-using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Exceptions;
 
 using Endianess = ELFSharp.ELF.Endianess;
 
@@ -124,11 +124,10 @@ namespace Antmicro.Renode.Peripherals
             {
                 return defaultEndianness.Value;
             }
-            if(@this is IBusPeripheral busPeripheral)
-            {
-                return @this.GetMachine().GetSystemBus(busPeripheral).Endianess;
-            }
-            return @this.GetMachine().SystemBus.Endianess;
+
+            return @this.GetMachine().TryGetBusController(@this, out var controller)
+                ? controller.Endianess
+                : throw new RecoverableException($"Establishing endianness isn't possible for '{@this}'");
         }
 
         public static bool IsHostEndian(this IPeripheral @this)

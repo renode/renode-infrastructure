@@ -37,7 +37,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
     // * 2-level stream table
     // * MSI interrupts
     // * Stall fault model
-    public partial class ARM_SMMUv3 : IPeripheralContainer<IPeripheral, ARM_SMMUv3RegistrationPoint>, IDoubleWordPeripheral, IQuadWordPeripheral,
+    public partial class ARM_SMMUv3 : BasicBusPeripheral, IPeripheralContainer<IPeripheral, ARM_SMMUv3RegistrationPoint>, IDoubleWordPeripheral, IQuadWordPeripheral,
         IProvidesRegisterCollection<DoubleWordRegisterCollection>, IProvidesRegisterCollection<QuadWordRegisterCollection>, IKnownSize
     {
         static ARM_SMMUv3()
@@ -51,11 +51,9 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             registeredCommands = commands;
         }
 
-        public ARM_SMMUv3(IMachine machine, IPeripheral context = null)
+        public ARM_SMMUv3(IMachine machine, IPeripheral context = null) : base(machine)
         {
             this.Context = context ?? this; // Context used to read descriptors and tables from memory
-            this.machine = machine;
-            sysbus = machine.GetSystemBus(this);
             RegistersCollection = new DoubleWordRegisterCollection(this);
             QuadWordRegisters = new QuadWordRegisterCollection(this);
             nonSecureDomain = new Domain(this, SecurityState.NonSecure);
@@ -117,7 +115,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             ((IProvidesRegisterCollection<QuadWordRegisterCollection>)this).RegistersCollection.Write(offset, value);
         }
 
-        public void Reset()
+        public override void Reset()
         {
             RegistersCollection.Reset();
             QuadWordRegisters.Reset();
@@ -139,9 +137,10 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
 
             if(peripheral is IBusPeripheral busPeripheral)
             {
-                var busController = new ARM_SMMUv3BusController(this, sysbus);
+                var busController = new ARM_SMMUv3BusController(Machine, this);
                 streamControllers.Add(registrationPoint, busController);
-                machine.RegisterBusController(busPeripheral, busController);
+                Machine.RegisterBusController(busPeripheral, busController);
+                Machine.RegisterAsAChildOf(this, busController, NullRegistrationPoint.Instance);
             }
             else if(peripheral is ICPUWithExternalMmu cpu)
             {
@@ -153,7 +152,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
                 throw new RecoverableException($"Don't know how to register a {peripheral?.GetType()?.Name ?? "(null)"}");
             }
             streams.Add(registrationPoint, peripheral);
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
         }
 
         public void Unregister(IPeripheral peripheral)
@@ -161,7 +160,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             var registration = streams[peripheral];
             if(peripheral is IBusPeripheral busPeripheral)
             {
-                machine.RegisterBusController(busPeripheral, sysbus); // Explicitly register sysbus as the controller to remove the SMMU bus controller
+                Machine.RegisterBusController(busPeripheral, BusController); // Explicitly register sysbus as the controller to remove the SMMU bus controller
             }
             if(streamControllers[registration] is IDisposable disposable)
             {
@@ -169,7 +168,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             }
             streamControllers.Remove(registration);
             streams.Remove(peripheral);
-            machine.UnregisterAsAChildOf(this, peripheral);
+            Machine.UnregisterAsAChildOf(this, peripheral);
         }
 
         public MMUWindow GetWindowFromPageTable(ulong address, IPeripheral initiator, AccessType accessType)
@@ -222,7 +221,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
                 win.AssertIsValid();
                 return win;
             }
-            var cd = sysbus.ReadStruct<ContextDescriptor>(ste.S1ContextPtr, context: Context);
+            var cd = BusController.ReadStruct<ContextDescriptor>(ste.S1ContextPtr, context: Context);
             if(!cd.V)
             {
                 this.WarningLog("Context descriptor for stream #{0} ({1}) loaded from 0x{2:X} is invalid", streamId, domain.SecurityState, ste.S1ContextPtr);
@@ -1277,7 +1276,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             // this register is exposed for use by Non-secure initialization software.
             if(secureOffset && register != (long)Registers.SMMU_S_INIT)
             {
-                if(!sysbus.TryGetTransactionInitiator(out var initiator))
+                if(!BusController.TryGetTransactionInitiator(out var initiator))
                 {
                     this.ErrorLog("Could not obtain an initiator for an access to a secure register at 0x{0:X}, ignoring access", register);
                     return false;
@@ -1308,9 +1307,6 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
         private readonly Domain secureDomain;
         private readonly TwoWayDictionary<ARM_SMMUv3RegistrationPoint, IPeripheral> streams = new TwoWayDictionary<ARM_SMMUv3RegistrationPoint, IPeripheral>();
         private readonly Dictionary<ARM_SMMUv3RegistrationPoint, ISMMUv3StreamController> streamControllers = new Dictionary<ARM_SMMUv3RegistrationPoint, ISMMUv3StreamController>(); // TODO: Index by (ASID, VMID, StreamWorld)
-
-        private readonly IMachine machine;
-        private readonly IBusController sysbus;
 
         private const int MaxPageTableLevel = 3;
         private const int MaxCommandQueueShift = 7; // 128 bytes

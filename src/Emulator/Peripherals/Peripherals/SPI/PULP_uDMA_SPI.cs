@@ -1,5 +1,5 @@
 ﻿//
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -19,7 +19,6 @@ namespace Antmicro.Renode.Peripherals.SPI
     {
         public PULP_uDMA_SPI(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             RxIRQ = new GPIO();
             TxIRQ = new GPIO();
             CmdIRQ = new GPIO();
@@ -152,7 +151,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 receiveQueue.Enqueue(RegisteredPeripheral.Transmit(0));
             }
             RegisteredPeripheral.FinishTransmission();
-            sysbus.WriteBytes(receiveQueue.ToArray(), rxTransferAddress.Value);
+            BusController.WriteBytes(receiveQueue.ToArray(), rxTransferAddress.Value);
             receiveQueue.Clear();
             command = Commands.None;
             RxIRQ.Blink();
@@ -170,7 +169,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 this.Log(LogLevel.Warning, "Trying to issue a transaction to a slave peripheral, but nothing is connected");
                 return;
             }
-            foreach(var b in sysbus.ReadBytes(txTransferAddress.Value, (int)txTransferBufferSize.Value))
+            foreach(var b in BusController.ReadBytes(txTransferAddress.Value, (int)txTransferBufferSize.Value))
             {
                 RegisteredPeripheral.Transmit(b);
             }
@@ -182,7 +181,7 @@ namespace Antmicro.Renode.Peripherals.SPI
         private Commands ReadCommand()
         {
             // The command is the third element of an array stored in memory, hence the addition
-            var cmd = (Commands)(sysbus.ReadDoubleWord(commandTransferAddress.Value + 8) >> 28);
+            var cmd = (Commands)(BusController.ReadDoubleWord(commandTransferAddress.Value + 8) >> 28);
             if(!Enum.IsDefined(typeof(Commands), cmd))
             {
                 this.Log(LogLevel.Warning, "Invalid command has been issued: {0}", cmd);
@@ -192,7 +191,6 @@ namespace Antmicro.Renode.Peripherals.SPI
 
         private Commands command;
 
-        private readonly IBusController sysbus;
         private readonly DoubleWordRegisterCollection registersCollection;
         private readonly IFlagRegisterField commandEnable;
         private readonly IFlagRegisterField rxEnable;

@@ -11,11 +11,12 @@ using Antmicro.Migrant;
 using Antmicro.Renode.Backends.Display;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Exceptions;
+using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.Video
 {
-    public abstract class AutoRepaintingVideo : IVideo, IDisposable
+    public abstract class AutoRepaintingVideo : BasicBusPeripheral, IVideo, IDisposable
     {
         public RawImageData TakeScreenshot()
         {
@@ -35,8 +36,6 @@ namespace Antmicro.Renode.Peripherals.Video
         {
             repainter.Dispose();
         }
-
-        public abstract void Reset();
 
         public uint FramesPerVirtualSecond
         {
@@ -71,7 +70,7 @@ namespace Antmicro.Renode.Peripherals.Video
         [field: Transient]
         public event Action<byte[]> FrameRendered;
 
-        protected AutoRepaintingVideo(IMachine machine)
+        protected AutoRepaintingVideo(IMachine machine) : base(machine)
         {
             innerLock = new object();
             // we use synchronized thread since some deriving classes can generate interrupt on repainting

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -20,10 +20,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
 {
     public class MessageAuthenticationServiceProvider
     {
-        public MessageAuthenticationServiceProvider(InternalMemoryManager manager, IBusController bus)
+        public MessageAuthenticationServiceProvider(InternalMemoryManager manager, IHasBusController owner)
         {
             this.manager = manager;
-            this.bus = bus;
+            this.owner = owner;
         }
 
         public void PerformSHA()
@@ -37,10 +37,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
         {
             manager.TryReadDoubleWord((long)MsgAuthRegisters.SHADataBytesToProcess, out var hashInputLength);
             manager.TryReadDoubleWord((long)MsgAuthRegisters.SHAExternalDataLocation, out var hashInputAddr);
-            var bytes = bus.ReadBytes(hashInputAddr, (int)hashInputLength);
+            var bytes = owner.BusController.ReadBytes(hashInputAddr, (int)hashInputLength);
 
             manager.TryReadDoubleWord((long)MsgAuthRegisters.SHAExternalDataResultLocation, out var hashResultLocation);
-            bus.WriteBytes(GetHashedBytes((int)hashInputLength, bytes), hashResultLocation);
+            owner.BusController.WriteBytes(GetHashedBytes((int)hashInputLength, bytes), hashResultLocation);
         }
 
         public void PerformHMACSHA()
@@ -107,14 +107,14 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
 
             manager.TryReadDoubleWord((long)MsgAuthRegisters.SHADataBytesToProcess, out var hashInputLength);
             manager.TryReadDoubleWord((long)MsgAuthRegisters.SHAExternalDataLocation, out var hashInputAddr);
-            var inputBytes = bus.ReadBytes(hashInputAddr, (int)hashInputLength);
+            var inputBytes = owner.BusController.ReadBytes(hashInputAddr, (int)hashInputLength);
 
             var myhmacsha256 = new HMACSHA256(hashKey);
             using(var stream = new MemoryStream(inputBytes))
             {
                 var result = myhmacsha256.ComputeHash(stream);
                 manager.TryReadDoubleWord((long)MsgAuthRegisters.SHAExternalDataResultLocation, out var hashResultLocation);
-                bus.WriteBytes(result, hashResultLocation);
+                owner.BusController.WriteBytes(result, hashResultLocation);
             }
         }
 
@@ -151,18 +151,18 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
         {
             manager.TryReadDoubleWord((long)MsgAuthRegisters.KeyWordCount, out var msgByteCount);
             manager.TryReadDoubleWord((long)MsgAuthRegisters.PointerToExternalData, out var inputDataAddr);
-            var msgBytes = bus.ReadBytes(inputDataAddr, (int)msgByteCount);
+            var msgBytes = owner.BusController.ReadBytes(inputDataAddr, (int)msgByteCount);
 
             manager.TryReadDoubleWord((long)MsgAuthRegisters.AuthDataByteCount, out var authByteCount);
             manager.TryReadDoubleWord((long)MsgAuthRegisters.PointerToExternalAuthData, out var authDataAddr);
-            var authBytes = bus.ReadBytes(authDataAddr, (int)authByteCount);
+            var authBytes = owner.BusController.ReadBytes(authDataAddr, (int)authByteCount);
 
             CalculateGCM(msgBytes, authBytes, MsgAuthRegisters.InitVectorDMA, out var ciphertext, out var tag);
 
             manager.TryReadDoubleWord((long)MsgAuthRegisters.PointerToExternalResultLocation, out var resultAddr);
-            bus.WriteBytes(ciphertext, resultAddr);
+            owner.BusController.WriteBytes(ciphertext, resultAddr);
             manager.TryReadDoubleWord((long)MsgAuthRegisters.PointerToExternalMACLocation, out var macAddr);
-            bus.WriteBytes(tag, macAddr);
+            owner.BusController.WriteBytes(tag, macAddr);
         }
 
         private void CalculateGCM(byte[] msgBytesSwapped, byte[] authBytesSwapped, MsgAuthRegisters initVector, out byte[] ciphertext, out byte[] tag)
@@ -199,8 +199,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
             Buffer.BlockCopy(encryptedBytes, msgBytesSwapped.Length, tag, 0, initVectorSize);
         }
 
-        private readonly IBusController bus;
         private readonly InternalMemoryManager manager;
+        private readonly IHasBusController owner;
 
         private const int GCMInitVectorSize128 = 16;
         private const int GCMInitVectorSize96 = 12;

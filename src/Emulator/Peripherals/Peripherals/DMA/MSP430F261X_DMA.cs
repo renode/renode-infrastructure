@@ -72,14 +72,14 @@ namespace Antmicro.Renode.Peripherals.Memory
 
             while(toTransfer-- > 0)
             {
-                var sourceValue = sourceByteTransfer[channelIndex].Value ? machine.SystemBus.ReadByte((ulong)sourceAddress[channelIndex]) : machine.SystemBus.ReadWord((ulong)sourceAddress[channelIndex]);
+                var sourceValue = sourceByteTransfer[channelIndex].Value ? BusController.ReadByte((ulong)sourceAddress[channelIndex]) : BusController.ReadWord((ulong)sourceAddress[channelIndex]);
                 if(destinationByteTransfer[channelIndex].Value)
                 {
-                    machine.SystemBus.WriteByte((ulong)destinationAddress[channelIndex], (byte)sourceValue);
+                    BusController.WriteByte((ulong)destinationAddress[channelIndex], (byte)sourceValue);
                 }
                 else
                 {
-                    machine.SystemBus.WriteWord((ulong)destinationAddress[channelIndex], sourceValue);
+                    BusController.WriteWord((ulong)destinationAddress[channelIndex], sourceValue);
                 }
 
                 sourceAddress[channelIndex] = sourceAddress[channelIndex] + sourceIncrement;

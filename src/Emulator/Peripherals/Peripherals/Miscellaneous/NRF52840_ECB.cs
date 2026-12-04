@@ -77,8 +77,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         {
             this.Log(LogLevel.Debug, "Running the encryption process; key at 0x{0:X}, cleartext at 0x{1:X}", dataPointer.Value, dataPointer.Value + KeySize);
 
-            var key = sysbus.ReadBytes(dataPointer.Value, KeySize);
-            var encryptionBuffer = sysbus.ReadBytes(dataPointer.Value + KeySize, ClearTextSize);
+            var key = BusController.ReadBytes(dataPointer.Value, KeySize);
+            var encryptionBuffer = BusController.ReadBytes(dataPointer.Value + KeySize, ClearTextSize);
 
             using(var aes = Aes.Create())
             {
@@ -86,7 +86,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 aes.EncryptEcb(encryptionBuffer, encryptionBuffer, PaddingMode.None);
             }
 
-            sysbus.WriteBytes(encryptionBuffer, dataPointer.Value + KeySize + ClearTextSize);
+            BusController.WriteBytes(encryptionBuffer, dataPointer.Value + KeySize + ClearTextSize);
         }
 
         private void UpdateInterrupts()

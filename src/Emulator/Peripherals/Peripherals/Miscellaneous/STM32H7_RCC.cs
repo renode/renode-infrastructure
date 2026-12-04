@@ -1370,7 +1370,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             var what = value ? "Enabling" : "Disabling";
             this.Log(LogLevel.Debug, "{0} {1}", what, peripheral);
 
-            sysbus.SetPeripheralEnabled(peri, value);
+            BusController.SetPeripheralEnabled(peri, value);
         }
 
         private bool IsPeripheralEnabled(RegistrationPeripheralAlias peripheral)
@@ -1380,7 +1380,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 return false;
             }
 
-            return sysbus.IsPeripheralEnabled(peri);
+            return BusController.IsPeripheralEnabled(peri);
         }
 
         private void ResetRegisteredPeripheral(RegistrationPeripheralAlias peripheral)

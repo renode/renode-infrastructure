@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2021 Google LLC
 //
 // This file is licensed under the MIT License.
@@ -154,7 +154,7 @@ namespace Antmicro.Renode.Peripherals.MTD
                     // This is required as the tests use full address or just flash offset
                     this.address.Value = address & flashAddressMask;
                     flashAddress = null;
-                    var addresses = machine.SystemBus.GetRegistrationPoints(dataFlash)
+                    var addresses = machine.GetSystemBus(this).GetRegistrationPoints(dataFlash)
                         .Select(pint => pint.Range.StartAddress);
 
                     if(!addresses.Any())

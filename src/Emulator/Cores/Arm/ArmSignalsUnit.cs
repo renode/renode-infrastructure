@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -383,7 +383,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             // The name is lost when the peripheral gets unregistered. It's unregistered because there
             // are no SCU registrations in `peripherals` command with `NullRegistrationPoint` left.
             var scuName = machine.GetLocalName(snoopControlUnit);
-            machine.SystemBus.Unregister(snoopControlUnit);
+            snoopControlUnit.BusController.Unregister(snoopControlUnit);
 
             foreach(var registeredCPU in registeredCPUs.Values)
             {
@@ -503,7 +503,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 var address = signalsUnit.GetAddress(ArmSignals.PeripheralsBase) + (ulong)PeriphbaseOffsets.SnoopControlUnit;
                 var registrationPoint = new BusRangeRegistration(address.By(checked((ulong)scu.Size)), cpu: cpu);
-                machine.SystemBus.Register(scu, registrationPoint);
+                cpu.Bus.Register(scu, registrationPoint);
             }
 
             public byte Index { get; }
@@ -556,16 +556,16 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 {
                     if(newRegistration is BusMultiRegistration newMultiRP)
                     {
-                        machine.SystemBus.MoveBusMultiRegistrationWithinContext(peripheral, newMultiRP, cpu);
+                        cpu.Bus.MoveBusMultiRegistrationWithinContext(peripheral, newMultiRP, cpu);
                     }
                     else
                     {
-                        machine.SystemBus.MoveRegistrationWithinContext(peripheral, newRegistration, cpu);
+                        cpu.Bus.MoveRegistrationWithinContext(peripheral, newRegistration, cpu);
                     }
                 }
                 else
                 {
-                    machine.SystemBus.Register(peripheral, newRegistration);
+                    cpu.Bus.Register(peripheral, newRegistration);
                 }
             }
 
@@ -573,7 +573,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             private bool TryGetSingleBusRegistered<T>(string region, out IBusRegistered<IBusPeripheral> busRegistered) where T : IBusPeripheral
             {
                 busRegistered = null;
-                var busRegisteredEnumerable = machine.SystemBus.GetRegisteredPeripherals(cpu).Where(registered => registered.Peripheral is T);
+                var busRegisteredEnumerable = cpu.Bus.GetRegisteredPeripherals(cpu).Where(registered => registered.Peripheral is T);
 
                 if(busRegisteredEnumerable.Any() && !string.IsNullOrEmpty(region))
                 {

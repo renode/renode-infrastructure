@@ -91,7 +91,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 throw new RegistrationException("The specified endpoint is already registered.");
             }
             endpoints.Add(peripheral);
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
             peripheral.RegisterInFlexIO(this);
         }
 
@@ -102,7 +102,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 throw new RegistrationException("The specified endpoint was never registered.");
             }
             endpoints.Remove(peripheral);
-            machine.UnregisterAsAChildOf(this, peripheral);
+            Machine.UnregisterAsAChildOf(this, peripheral);
         }
 
         public IEnumerable<IRegistered<IEndpoint, NullRegistrationPoint>> Children => endpoints.Select(x => Registered.Create(x, NullRegistrationPoint.Instance));

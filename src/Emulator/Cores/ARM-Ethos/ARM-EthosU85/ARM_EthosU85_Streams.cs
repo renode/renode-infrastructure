@@ -38,7 +38,7 @@ public partial class ARM_EthosU85
                 return false;
             }
 
-            var encodedBuffer = sysbus.ReadBytes(address, (int)commandRegisters.WeightLength);
+            var encodedBuffer = BusController.ReadBytes(address, (int)commandRegisters.WeightLength);
 
             if(!TryParseFastWeightStream(new BitStreamReader(encodedBuffer), out var combinedStream))
             {
@@ -71,7 +71,7 @@ public partial class ARM_EthosU85
                     return false;
                 }
 
-                var encodedBuffer = sysbus.ReadBytes(address, (int)weightLength);
+                var encodedBuffer = BusController.ReadBytes(address, (int)weightLength);
 
                 if(!TryParseWeightStream(new BitStreamReader(encodedBuffer), out weightStreams[i]))
                 {

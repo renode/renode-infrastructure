@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -19,7 +19,6 @@ namespace Antmicro.Renode.Peripherals.Sensors
         public PULP_uDMA_Camera(IMachine machine) : base(machine)
         {
             IRQ = new GPIO();
-            sysbus = machine.GetSystemBus(this);
 
             RegistersCollection = new DoubleWordRegisterCollection(this);
             DefineRegisters();
@@ -108,7 +107,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
                         this.Log(LogLevel.Warning, "Received {0} bytes from the device, but RX DMA stream is configured for {1} bytes. This might indicate problems in the driver", data.Length, rxBufferSize.Value);
                     }
 
-                    sysbus.WriteBytes(data, rxBufferAddress.Value);
+                    BusController.WriteBytes(data, rxBufferAddress.Value);
                     rxStreamEnabled.Value = false;
                     IRQ.Blink();
                 })
@@ -145,8 +144,6 @@ namespace Antmicro.Renode.Peripherals.Sensors
         private IValueRegisterField rxBufferAddress;
         private IValueRegisterField rxBufferSize;
         private IFlagRegisterField rxStreamEnabled;
-
-        private readonly IBusController sysbus;
 
         private enum Registers
         {

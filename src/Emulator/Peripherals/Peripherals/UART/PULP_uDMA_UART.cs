@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -17,7 +17,6 @@ namespace Antmicro.Renode.Peripherals.UART
     {
         public PULP_uDMA_UART(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             TxIRQ = new GPIO();
             RxIRQ = new GPIO();
 
@@ -71,7 +70,7 @@ namespace Antmicro.Renode.Peripherals.UART
                                       return;
                                   }
 
-                                  var data = sysbus.ReadBytes(txBufferAddress.Value, (int)txBufferSize.Value);
+                                  var data = Machine.GetSystemBus(this).ReadBytes(txBufferAddress.Value, (int)txBufferSize.Value);
                                   foreach(var c in data)
                                   {
                                       TransmitCharacter(c);
@@ -149,7 +148,7 @@ namespace Antmicro.Renode.Peripherals.UART
                 return;
             }
 
-            sysbus.WriteByte(rxBufferAddress.Value + rxIdx, c);
+            Machine.GetSystemBus(this).WriteByte(rxBufferAddress.Value + rxIdx, c);
             rxIdx++;
 
             if(rxIdx == rxBufferSize.Value)
@@ -174,7 +173,6 @@ namespace Antmicro.Renode.Peripherals.UART
         private readonly IValueRegisterField rxBufferAddress;
         private readonly IValueRegisterField rxBufferSize;
 
-        private readonly IBusController sysbus;
         private readonly DoubleWordRegisterCollection registers;
 
         private enum Registers : long

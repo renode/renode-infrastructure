@@ -1,5 +1,5 @@
 ﻿//
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -13,31 +13,15 @@ using Antmicro.Renode.Peripherals.Bus;
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
     [AllowedTranslations(AllowedTranslation.ByteToDoubleWord)]
-    public class MPFS_SystemServices : IDoubleWordPeripheral, IKnownSize, IProvidesRegisterCollection<DoubleWordRegisterCollection>
+    public class MPFS_SystemServices : BasicDoubleWordPeripheral, IKnownSize, IProvidesRegisterCollection<DoubleWordRegisterCollection>
     {
         public MPFS_SystemServices(IMachine machine, IMultibyteWritePeripheral flashMemory, IQuadWordPeripheral mailboxMemory)
+            : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             flash = flashMemory;
             mailbox = mailboxMemory;
-            registers = new DoubleWordRegisterCollection(this);
             IRQ = new GPIO();
             DefineRegisters();
-        }
-
-        public uint ReadDoubleWord(long offset)
-        {
-            return registers.Read(offset);
-        }
-
-        public void WriteDoubleWord(long offset, uint value)
-        {
-            registers.Write(offset, value);
-        }
-
-        public void Reset()
-        {
-            registers.Reset();
         }
 
         public GPIO IRQ { get; }
@@ -47,8 +31,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public ulong SerialNumberLower { get; set; }
 
         public ulong SerialNumberUpper { get; set; }
-
-        public DoubleWordRegisterCollection RegistersCollection => registers;
 
         private void DefineRegisters()
         {
@@ -113,7 +95,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             var srcAddr = mailbox.ReadDoubleWordUsingQuadWord(offset + 8);
             var nBytes = mailbox.ReadDoubleWordUsingQuadWord(offset + 12);
             var bytes = flash.ReadBytes(srcAddr, (int)nBytes);
-            sysbus.WriteBytes(bytes, destAddr);
+            BusController.WriteBytes(bytes, destAddr);
         }
 
         private RequestResult status;
@@ -123,8 +105,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         private readonly IMultibyteWritePeripheral flash;
         private readonly IQuadWordPeripheral mailbox;
-        private readonly IBusController sysbus;
-        private readonly DoubleWordRegisterCollection registers;
 
         private enum Registers
         {

@@ -28,7 +28,7 @@ public partial class ARM_EthosU55
             return false;
         }
 
-        var encodedBuffer = sysbus.ReadBytes(address, (int)length);
+        var encodedBuffer = BusController.ReadBytes(address, (int)length);
         // OPTIMIZATION: Reuse decoded weights after checking bytes in memory and every register used by tensor layout.
         // Input/output dimensions do not affect weight stream format.
         var key = new WeightCacheKey(address, length, isDepthwise, commandRegisters.KernelHeightM1,

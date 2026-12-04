@@ -23,7 +23,6 @@ namespace Antmicro.Renode.Peripherals.SD
         public NXP_uSDHC(IMachine machine) : base(machine)
         {
             IRQ = new GPIO();
-            sysbus = machine.GetSystemBus(this);
             RegistersCollection = new DoubleWordRegisterCollection(this);
             InitializeRegisters();
         }
@@ -299,7 +298,7 @@ namespace Antmicro.Renode.Peripherals.SD
             if(dmaEnable.Value)
             {
                 var data = sdCard.ReadData(size);
-                sysbus.WriteBytes(data, (ulong)dsAddr.Value);
+                BusController.WriteBytes(data, (ulong)dsAddr.Value);
                 transferCompleteStatus.Value = true;
                 dmaInterruptStatus.Value = true;
             }
@@ -315,7 +314,7 @@ namespace Antmicro.Renode.Peripherals.SD
             if(dmaEnable.Value)
             {
                 var buf = new byte[size];
-                sysbus.ReadBytes((ulong)dsAddr.Value, (int)size, buf, 0);
+                BusController.ReadBytes((ulong)dsAddr.Value, (int)size, buf, 0);
                 sdCard.WriteData(buf);
                 transferCompleteStatus.Value = true;
                 dmaInterruptStatus.Value = true;
@@ -427,7 +426,6 @@ namespace Antmicro.Renode.Peripherals.SD
         private IFlagRegisterField forceSDCardClockEnable;
         private IFlagRegisterField sdClockEnable;
 
-        private readonly IBusController sysbus;
         private readonly IValueRegisterField[] responseFields = new IValueRegisterField[4];
 
         private enum ResponseType

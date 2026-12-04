@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -19,7 +19,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
     {
         public AmbiqApollo4_Security(IMachine machine) : base(machine)
         {
-            systemBus = machine.GetSystemBus(this);
             DefineRegisters();
         }
 
@@ -47,7 +46,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             byte[] data;
             try
             {
-                data = systemBus.ReadBytes(address.Value, byteLength, onlyMemory: true);
+                data = BusController.ReadBytes(address.Value, byteLength, onlyMemory: true);
                 if(LogDataRead)
                 {
                     this.Log(LogLevel.Noisy, "Data for CRC32 calculation:\n{0}", data.Select(b => "0x" + b.ToString("X2")).Stringify(limitPerLine: 8));
@@ -143,8 +142,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private IFlagRegisterField calculationEnabled;
         private IEnumRegisterField<Functions> functionSelect;
         private IValueRegisterField wordLength;
-
-        private readonly IBusController systemBus;
 
         private const uint ValidCrcSeed = 0xFFFFFFFF;
 

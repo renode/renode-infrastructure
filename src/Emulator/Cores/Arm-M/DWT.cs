@@ -74,7 +74,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 .WithValueField(0, 32, writeCallback: (_, val) => { cycleCounter.Value = val; },
                     valueProviderCallback: _ =>
                     {
-                        if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                        if(BusController.TryGetCurrentCPU(out var cpu))
                         {
                             cpu.SyncTime();
                         }

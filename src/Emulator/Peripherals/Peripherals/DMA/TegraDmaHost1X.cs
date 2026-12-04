@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -11,12 +11,11 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public sealed class TegraDmaHost1X : IDoubleWordPeripheral, IKnownSize
+    public sealed class TegraDmaHost1X : BasicBusPeripheral, IDoubleWordPeripheral, IKnownSize
     {
-        public TegraDmaHost1X(IMachine machine)
+        public TegraDmaHost1X(IMachine machine) : base(machine)
         {
             dmaEngine = new DmaEngine(machine.GetSystemBus(this));
-            sysbus = machine.GetSystemBus(this);
         }
 
         public uint ReadDoubleWord(long offset)
@@ -28,7 +27,7 @@ namespace Antmicro.Renode.Peripherals.DMA
         public uint Execute_DMA(ulong offset)
         {
             uint result = 4;
-            uint vl = sysbus.ReadDoubleWord(offset);
+            uint vl = BusController.ReadDoubleWord(offset);
             var opcode = ((vl >> 28) & 0xF);
             uint count, addr;
             switch(opcode)
@@ -44,12 +43,12 @@ namespace Antmicro.Renode.Peripherals.DMA
                 if(ClassId == 0x30)
                 {
                     // VIP module
-                    this.DebugLog("Write to VI @ 0x{0:X} count {1} bytes, first_val = {2:X}", 0x54080000 + addr, count * 4, sysbus.ReadDoubleWord(offset + 4));
+                    this.DebugLog("Write to VI @ 0x{0:X} count {1} bytes, first_val = {2:X}", 0x54080000 + addr, count * 4, BusController.ReadDoubleWord(offset + 4));
                     dmaEngine.IssueCopy(new Request(offset + 4, 0x54080000 + addr, (int)(count * 4), TransferType.DoubleWord, TransferType.DoubleWord));
                 }
                 else if(ClassId == 0x01)
                 {
-                    this.DebugLog("class nvhost 0x01 - syncpt control. next_val = {0:X} at addr {1:X}. not implemented yet.", sysbus.ReadDoubleWord(offset + 4), addr);
+                    this.DebugLog("class nvhost 0x01 - syncpt control. next_val = {0:X} at addr {1:X}. not implemented yet.", BusController.ReadDoubleWord(offset + 4), addr);
                 }
                 else
                 {
@@ -91,13 +90,13 @@ namespace Antmicro.Renode.Peripherals.DMA
                 }
                 /*      } else if ((Register)offset == Register.HOST1X_CHANNEL_DMACTRL) {
                             if (value == 0x7) {*/
-                uint opc = (sysbus.ReadDoubleWord(this.command_addr) >>  28) & 0xF;
+                uint opc = (BusController.ReadDoubleWord(this.command_addr) >>  28) & 0xF;
                 Execute_DMA(this.command_addr);
                 if(opc == 6)
                 {
                     // gather
-                    uint cmd_l = 4 * (sysbus.ReadDoubleWord(this.command_addr) & 0x3FFF);
-                    uint cmd_ad = (sysbus.ReadDoubleWord(this.command_addr + 4) >> 2) * 4;
+                    uint cmd_l = 4 * (BusController.ReadDoubleWord(this.command_addr) & 0x3FFF);
+                    uint cmd_ad = (BusController.ReadDoubleWord(this.command_addr + 4) >> 2) * 4;
                     uint ptr = 0;
                     this.Log(LogLevel.Warning, ">>> Executing gather list of size {0} >>> ", cmd_l);
                     while(ptr < cmd_l)
@@ -212,7 +211,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             }
         }
 
-        public void Reset()
+        public override void Reset()
         {
             command_addr = 0;
             ClassId = 0xFFFFFFFF;
@@ -230,7 +229,6 @@ namespace Antmicro.Renode.Peripherals.DMA
 
         private uint command_addr = 0x0;
         private readonly DmaEngine dmaEngine;
-        private readonly IBusController sysbus;
 
         private enum Register
         {

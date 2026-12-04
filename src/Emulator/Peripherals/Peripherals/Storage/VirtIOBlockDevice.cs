@@ -74,7 +74,7 @@ namespace Antmicro.Renode.Peripherals.Storage
         public void WriteStatus(Virtqueue vqueue)
         {
             vqueue.ReadDescriptorMetadata();
-            SystemBus.WriteByte(vqueue.Descriptor.BufferAddress, status);
+            BusController.WriteByte(vqueue.Descriptor.BufferAddress, status);
         }
 
         public void Flush()

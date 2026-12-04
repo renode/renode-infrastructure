@@ -630,7 +630,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             {
                 if(cpuWfiState == null)
                 {
-                    cpuWfiState = machine.SystemBus.GetCPUs().Where(cpu => cpu is CortexM).ToDictionary(cpu => cpu as CortexM, wfiState => false);
+                    cpuWfiState = machine.GetSystemBus(parent).GetCPUs().Where(cpu => cpu is CortexM).ToDictionary(cpu => cpu as CortexM, wfiState => false);
                 }
                 return cpuWfiState;
             }

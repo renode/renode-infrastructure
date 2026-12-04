@@ -17,11 +17,10 @@ using Antmicro.Renode.Peripherals.CPU;
 namespace Antmicro.Renode.Peripherals.DMA
 {
     // Currently only memory to memory transfers are supported.
-    public class RenesasRZG_DMAC : IDoubleWordPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IKnownSize, INumberedGPIOOutput
+    public class RenesasRZG_DMAC : BasicBusPeripheral, IDoubleWordPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IKnownSize, INumberedGPIOOutput
     {
-        public RenesasRZG_DMAC(IMachine machine)
+        public RenesasRZG_DMAC(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             ErrorIRQ = new GPIO();
             channels = new Channel[ChannelCount];
             RegistersCollection = new DoubleWordRegisterCollection(this, DefineRegisters());
@@ -30,7 +29,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 .ToDictionary(x => x.Key, x => x.Value);
         }
 
-        public void Reset()
+        public override void Reset()
         {
             RegistersCollection.Reset();
             ErrorIRQ.Unset();
@@ -123,7 +122,6 @@ namespace Antmicro.Renode.Peripherals.DMA
             ErrorIRQ.Set(status);
         }
 
-        private readonly IBusController sysbus;
         private readonly Channel[] channels;
 
         private const int BlockCount = 2;
@@ -137,7 +135,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 this.parent = parent;
                 IRQ = new GPIO();
                 logPrefix = $"DMA Channel {channelId}";
-                dma = new DmaEngine(parent.sysbus);
+                dma = new DmaEngine(parent.BusController);
                 nextSourceAddresses = new IValueRegisterField[AddressRegisterBanks];
                 nextDestinationAddresses = new IValueRegisterField[AddressRegisterBanks];
                 nextTransactionBytes = new IValueRegisterField[AddressRegisterBanks];
@@ -419,7 +417,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             {
                 if(setRequestingCpu)
                 {
-                    if(!parent.sysbus.TryGetCurrentCPU(out requestingCpu))
+                    if(!parent.BusController.TryGetCurrentCPU(out requestingCpu))
                     {
                         parent.WarningLog("{0}: Could not obtain a CPU context when starting a transaction", logPrefix);
                     }

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -14,11 +14,10 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.IRQControllers
 {
-    public sealed class MSCM : IIRQController, INumberedGPIOOutput, IWordPeripheral, IDoubleWordPeripheral, IKnownSize
+    public sealed class MSCM : BasicBusPeripheral, IIRQController, INumberedGPIOOutput, IWordPeripheral, IDoubleWordPeripheral, IKnownSize
     {
-        public MSCM(IMachine machine)
+        public MSCM(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             routingTable = new bool[NumberOfInterrupts * 2];
             destinations = new Destination[NumberOfInterrupts * 2];
             interProcessorInterrupts = new GPIO[8];
@@ -105,7 +104,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             }
         }
 
-        public void Reset()
+        public override void Reset()
         {
             Array.Clear(routingTable, 0, routingTable.Length);
         }
@@ -156,7 +155,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             var interruptId = (int)value & 3;
             var targetListField = (value >> 24) & 3;
             var cpuTargetList = (uint)((value >> 16) & 3);
-            if(!sysbus.TryGetCurrentCPU(out var askingCpu))
+            if(!BusController.TryGetCurrentCPU(out var askingCpu))
             {
                 this.Log(LogLevel.Warning, "Generate interrupt write by not a CPU - ignoring.");
                 return;
@@ -216,7 +215,6 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
         private readonly Destination[] destinations;
         private readonly bool[] routingTable;
         private readonly GPIO[] interProcessorInterrupts;
-        private readonly IBusController sysbus;
 
         private const int NumberOfInterrupts = 112;
         private const int RoutingControlStart = 0x880;

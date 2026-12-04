@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -118,7 +118,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         {
             // Normally the warning is logged if the millisecond value isn't a multiple of 10 since that's an RTC
             // precision. It doesn't make sense to log such a warning for the value taken from the machine.
-            SetDateTimeInternal(machine.RealTimeClockDateTime, hushPrecisionWarning: true);
+            SetDateTimeInternal(Machine.RealTimeClockDateTime, hushPrecisionWarning: true);
         }
 
         public DateTime CurrentDateTime => internalTimer.GetCurrentDateTime();
@@ -423,8 +423,8 @@ namespace Antmicro.Renode.Peripherals.Timers
             {
                 this.alarmAction = alarmAction;
                 baseDateTimeTicks = baseDateTime.Ticks;
+                this.machine = machine;
                 this.owner = owner;
-                systemBus = machine.GetSystemBus(owner);
 
                 // It can be reached only after setting up the alarm.
                 LimitReached += AlarmHandler;
@@ -545,7 +545,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             {
                 get
                 {
-                    if(systemBus.TryGetCurrentCPU(out var cpu))
+                    if(machine.TryGetCurrentCPU(out var cpu))
                     {
                         // being here means we are on the CPU thread
                         cpu.SyncTime();
@@ -604,7 +604,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             private readonly Action alarmAction;
             private readonly long baseDateTimeTicks;
             private readonly IPeripheral owner;
-            private readonly IBusController systemBus;
+            private readonly IMachine machine;
 
             private new const long Frequency = 100;
         }

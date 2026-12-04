@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -169,16 +169,16 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private void ExecuteResetWithSkipped(ICollection<IPeripheral> toSkip)
         {
             // This method is intended to run only as a result of memory access from translated code.
-            if(!machine.TryRestartTranslationBlockOnCurrentCpu())
+            if(!Machine.TryRestartTranslationBlockOnCurrentCpu())
             {
                 this.Log(LogLevel.Error, "Software reset failed.");
                 return;
             }
 
             // If the translation block restart succeeded, we know GetCurrentCPU is safe
-            var cpu = machine.SystemBus.GetCurrentCPU();
+            var cpu = BusController.GetCurrentCPU();
 
-            machine.RequestResetInSafeState(() =>
+            Machine.RequestResetInSafeState(() =>
             {
                 cpu.PC = resetPC;
                 this.Log(LogLevel.Info, "Software reset complete.");
@@ -187,13 +187,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         private void ExecutePeripheralInitiatedResetWithSkipped(ICollection<IPeripheral> toSkip)
         {
-            if(!machine.SystemBus.TryGetCurrentCPU(out var cpu))
+            if(!BusController.TryGetCurrentCPU(out var cpu))
             {
                 this.Log(LogLevel.Error, "Couldn't find the cpu to reset.");
                 return;
             }
 
-            machine.RequestResetInSafeState(() =>
+            Machine.RequestResetInSafeState(() =>
             {
                 cpu.PC = resetPC;
                 this.Log(LogLevel.Info, "Hardware reset complete.");

@@ -22,7 +22,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
         {
             var length = Packet.CalculateLength<T>();
             var elementAddress = baseAddress + (ulong)length * index;
-            return Packet.DecodeSubclass<T>(sysbus.ReadBytes(elementAddress, length, context: Context), typeSelector);
+            return Packet.DecodeSubclass<T>(BusController.ReadBytes(elementAddress, length, context: Context), typeSelector);
         }
 
         private const int CommandLength = 16; // bytes

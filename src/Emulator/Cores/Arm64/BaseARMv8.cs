@@ -46,7 +46,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             ValidateSystemRegisterAccess(name, isWrite: false);
 
             // The CPU context is necessary for accessing GIC registers.
-            using(machine.SystemBus.SetLocalContext(this))
+            using(machine.GetSystemBus(this).SetLocalContext(this))
             {
                 return TlibGetSystemRegister(name, 1u /* log_unhandled_access: true */);
             }
@@ -237,7 +237,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 try
                 {
                     // The CPU context is necessary for accessing GIC registers.
-                    using(machine.SystemBus.SetLocalContext(this))
+                    using(machine.GetSystemBus(this).SetLocalContext(this))
                     {
                         // ValidateSystemRegisterAccess isn't used because most of its checks aren't needed.
                         // The register must exist at this point cause it's in the dictionary built based on tlib
@@ -329,7 +329,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private void UnhaltCpu(uint cpuId, ulong entryPoint)
         {
-            var cpu = machine.SystemBus.GetCPUs().Where(x => x.MultiprocessingId == cpuId).SingleOrDefault();
+            var cpu = machine.GetSystemBus(this).GetCPUs().Where(x => x.MultiprocessingId == cpuId).SingleOrDefault();
             if(cpu == null)
             {
                 this.Log(LogLevel.Error, "Could not find CPU with given ID: 0x{0:X}", cpuId);

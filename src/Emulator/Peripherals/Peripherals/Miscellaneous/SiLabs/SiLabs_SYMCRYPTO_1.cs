@@ -812,7 +812,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
 
                 for(uint i = 0; i < pusherDescriptorList[outputTextDescriptorIndex].Length; i++)
                 {
-                    machine.SystemBus.WriteByte(pusherDescriptorList[outputTextDescriptorIndex].FirstDataAddress + i, pusherDescriptorList[outputTextDescriptorIndex].Data[i], cpu);
+                    machine.GetSystemBus(this).WriteByte(pusherDescriptorList[outputTextDescriptorIndex].FirstDataAddress + i, pusherDescriptorList[outputTextDescriptorIndex].Data[i], cpu);
                 }
 
                 this.Log(LogLevel.Noisy, "RunAesEngine(): Output Data:[{0}]", BitConverter.ToString(pusherDescriptorList[outputTextDescriptorIndex].Data));
@@ -824,7 +824,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     for(uint i = 0; i < pusherDescriptorList[outputIvDescriptorIndex].Length; i++)
                     {
                         pusherDescriptorList[outputIvDescriptorIndex].Data[i] = (byte)(fetcherDescriptorList[ivDescriptorIndex].Data[i] + 1);
-                        machine.SystemBus.WriteByte(pusherDescriptorList[outputIvDescriptorIndex].FirstDataAddress + i, pusherDescriptorList[outputIvDescriptorIndex].Data[i], cpu);
+                        machine.GetSystemBus(this).WriteByte(pusherDescriptorList[outputIvDescriptorIndex].FirstDataAddress + i, pusherDescriptorList[outputIvDescriptorIndex].Data[i], cpu);
                     }
                     this.Log(LogLevel.Noisy, "RunAesEngine(): Output IV:[{0}]", BitConverter.ToString(pusherDescriptorList[outputIvDescriptorIndex].Data));
                 }
@@ -879,7 +879,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     uint bytesToWrite = Math.Min((uint)macResult.Length - outDataOffset, pusherDescriptorList[descIndex].Length);
                     for(uint i = 0; i < bytesToWrite; i++)
                     {
-                        machine.SystemBus.WriteByte(pusherDescriptorList[descIndex].FirstDataAddress + i, macResult[outDataOffset + i], cpu);
+                        machine.GetSystemBus(this).WriteByte(pusherDescriptorList[descIndex].FirstDataAddress + i, macResult[outDataOffset + i], cpu);
                     }
                     outDataOffset += bytesToWrite;
                     if(outDataOffset >= macResult.Length)
@@ -1034,7 +1034,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     uint bytesToWrite = Math.Min((uint)payloadLength - bytesWritten, pusherDescriptorList[descIndex].Length);
                     for(uint i = 0; i < bytesToWrite; i++)
                     {
-                        machine.SystemBus.WriteByte(pusherDescriptorList[descIndex].FirstDataAddress + i, outputDataAndTag[bytesWritten + i], cpu);
+                        machine.GetSystemBus(this).WriteByte(pusherDescriptorList[descIndex].FirstDataAddress + i, outputDataAndTag[bytesWritten + i], cpu);
                     }
                     usedOutputDescriptors.Add(descIndex);
                     bytesWritten += bytesToWrite;
@@ -1101,7 +1101,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 uint tagBytesToWrite = Math.Min((uint)tagLength, pusherDescriptorList[tagDescriptorIndex].Length);
                 for(uint i = 0; i < tagBytesToWrite; i++)
                 {
-                    machine.SystemBus.WriteByte(pusherDescriptorList[tagDescriptorIndex].FirstDataAddress + i, tag[i], cpu);
+                    machine.GetSystemBus(this).WriteByte(pusherDescriptorList[tagDescriptorIndex].FirstDataAddress + i, tag[i], cpu);
                 }
                 break;
             }
@@ -1389,7 +1389,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     uint bytesToWrite = Math.Min((uint)hmacResult.Length - outDataOffset, pusherDescriptorList[descIndex].Length);
                     for(uint i = 0; i < bytesToWrite; i++)
                     {
-                        machine.SystemBus.WriteByte(pusherDescriptorList[descIndex].FirstDataAddress + i, hmacResult[outDataOffset + i], cpu);
+                        machine.GetSystemBus(this).WriteByte(pusherDescriptorList[descIndex].FirstDataAddress + i, hmacResult[outDataOffset + i], cpu);
                     }
                     outDataOffset += bytesToWrite;
                 }
@@ -1518,7 +1518,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 uint bytesToWrite = Math.Min((uint)outData.Length - outDataOffset, pusherDescriptorList[descIndex].Length);
                 for(uint i = 0; i < bytesToWrite; i++)
                 {
-                    machine.SystemBus.WriteByte(pusherDescriptorList[descIndex].FirstDataAddress + i, outData[outDataOffset + i], cpu);
+                    machine.GetSystemBus(this).WriteByte(pusherDescriptorList[descIndex].FirstDataAddress + i, outData[outDataOffset + i], cpu);
                 }
                 outDataOffset += bytesToWrite;
             }
@@ -1579,11 +1579,11 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             while(moreDescriptors)
             {
                 var descriptor = new DmaDescriptor();
-                descriptor.FirstDataAddress = machine.SystemBus.ReadDoubleWord(currentDescriptorAddress, cpu);
-                descriptor.NextDescriptorAddress = machine.SystemBus.ReadDoubleWord(currentDescriptorAddress + 0x4, cpu);
+                descriptor.FirstDataAddress = machine.GetSystemBus(this).ReadDoubleWord(currentDescriptorAddress, cpu);
+                descriptor.NextDescriptorAddress = machine.GetSystemBus(this).ReadDoubleWord(currentDescriptorAddress + 0x4, cpu);
                 descriptor.LastDescriptor = ((descriptor.NextDescriptorAddress & 0x1) > 0);
                 descriptor.NextDescriptorAddress &= ~0x3U;
-                descriptor.Length = machine.SystemBus.ReadDoubleWord(currentDescriptorAddress + 0x8, cpu);
+                descriptor.Length = machine.GetSystemBus(this).ReadDoubleWord(currentDescriptorAddress + 0x8, cpu);
                 descriptor.ConstantAddress = ((descriptor.Length & 0x10000000) > 0);
                 descriptor.Realign = ((descriptor.Length & 0x20000000) > 0);
                 if(parseFetcher)
@@ -1596,7 +1596,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 }
                 descriptor.InterruptEnable = ((descriptor.Length & 0x80000000) > 0);
                 descriptor.Length &= 0x0FFFFFFF;
-                descriptor.Tag = (parseFetcher) ? machine.SystemBus.ReadDoubleWord(currentDescriptorAddress + 0xC, cpu) : 0;
+                descriptor.Tag = (parseFetcher) ? machine.GetSystemBus(this).ReadDoubleWord(currentDescriptorAddress + 0xC, cpu) : 0;
                 descriptor.Data = ReadDescriptorData(descriptor, parseFetcher);
                 list.Add(descriptor);
 
@@ -1707,16 +1707,16 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 switch(fetcherTransferWidth)
                 {
                 case TransferType.Byte:
-                    transferData[0] = machine.SystemBus.ReadByte(currentAddress, cpu);
+                    transferData[0] = machine.GetSystemBus(this).ReadByte(currentAddress, cpu);
                     break;
                 case TransferType.Word:
-                    BitConverter.GetBytes(machine.SystemBus.ReadWord(currentAddress, cpu)).CopyTo(transferData, 0);
+                    BitConverter.GetBytes(machine.GetSystemBus(this).ReadWord(currentAddress, cpu)).CopyTo(transferData, 0);
                     break;
                 case TransferType.DoubleWord:
-                    BitConverter.GetBytes(machine.SystemBus.ReadDoubleWord(currentAddress, cpu)).CopyTo(transferData, 0);
+                    BitConverter.GetBytes(machine.GetSystemBus(this).ReadDoubleWord(currentAddress, cpu)).CopyTo(transferData, 0);
                     break;
                 case TransferType.QuadWord:
-                    BitConverter.GetBytes(machine.SystemBus.ReadQuadWord(currentAddress, cpu)).CopyTo(transferData, 0);
+                    BitConverter.GetBytes(machine.GetSystemBus(this).ReadQuadWord(currentAddress, cpu)).CopyTo(transferData, 0);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException($"Fetcher transfer width {fetcherTransferWidth} is not supported");
@@ -1882,7 +1882,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 uint writeLength = (uint)Math.Min(pusherDescriptorList[currentPusherDescriptorIndex].Length, (finalOutput.Length - writtenBytesCount));
                 for(uint i = 0; i < writeLength; i++)
                 {
-                    machine.SystemBus.WriteByte(pusherDescriptorList[currentPusherDescriptorIndex].FirstDataAddress + i,
+                    machine.GetSystemBus(this).WriteByte(pusherDescriptorList[currentPusherDescriptorIndex].FirstDataAddress + i,
                                                 finalOutput[writtenBytesCount + i], cpu);
                 }
 

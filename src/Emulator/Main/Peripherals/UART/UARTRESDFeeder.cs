@@ -45,7 +45,7 @@ namespace Antmicro.Renode.Peripherals.UART
         /// </summary>
         public UARTRESDFeeder(IMachine machine) : base(machine)
         {
-            this.machine = machine;
+            // Intentionally left blank.
         }
 
         /// <summary>
@@ -151,7 +151,7 @@ namespace Antmicro.Renode.Peripherals.UART
                 samples = null;
             }
 
-            machine.ScheduleAction(sample.Key, _ => WriteSample(sample.Value));
+            Machine.ScheduleAction(sample.Key, _ => WriteSample(sample.Value));
             return true;
         }
 
@@ -321,8 +321,6 @@ namespace Antmicro.Renode.Peripherals.UART
         private FeedingMode mode;
         private RESDStream<BinaryDataSample> dataStream;
         private IEnumerator<KeyValuePair<TimeInterval, BinaryDataSample>> samples;
-
-        private readonly IMachine machine;
 
         public enum FeedingMode
         {

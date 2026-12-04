@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -12,11 +12,10 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
-    public sealed class BitAccess : IBytePeripheral, IWordPeripheral, IDoubleWordPeripheral
+    public sealed class BitAccess : BasicBusPeripheral, IBytePeripheral, IWordPeripheral, IDoubleWordPeripheral
     {
-        public BitAccess(IMachine machine, ulong address, BitAccessMode mode)
+        public BitAccess(IMachine machine, ulong address, BitAccessMode mode) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             this.address = address;
             switch(mode)
             {
@@ -29,7 +28,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
         }
 
-        public void Reset()
+        public override void Reset()
         {
             // intentionally left empty
         }
@@ -42,7 +41,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public void WriteByte(long offset, byte mask)
         {
-            sysbus.WriteByte(address + (ulong)offset, (byte)operation(sysbus.ReadByte(address + (ulong)offset), mask));
+            BusController.WriteByte(address + (ulong)offset, (byte)operation(BusController.ReadByte(address + (ulong)offset), mask));
         }
 
         public ushort ReadWord(long offset)
@@ -53,7 +52,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public void WriteWord(long offset, ushort mask)
         {
-            sysbus.WriteWord(address + (ulong)offset, (ushort)operation(sysbus.ReadWord(address + (ulong)offset), mask));
+            BusController.WriteWord(address + (ulong)offset, (ushort)operation(BusController.ReadWord(address + (ulong)offset), mask));
         }
 
         public uint ReadDoubleWord(long offset)
@@ -64,10 +63,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public void WriteDoubleWord(long offset, uint mask)
         {
-            sysbus.WriteDoubleWord(address + (ulong)offset, (uint)operation(sysbus.ReadDoubleWord(address + (ulong)offset), mask));
+            BusController.WriteDoubleWord(address + (ulong)offset, (uint)operation(BusController.ReadDoubleWord(address + (ulong)offset), mask));
         }
 
-        private readonly IBusController sysbus;
         private readonly ulong address;
         private readonly Func<uint, uint, uint> operation;
 

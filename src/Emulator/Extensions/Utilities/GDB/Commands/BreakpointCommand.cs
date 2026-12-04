@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -102,7 +102,7 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
             case BreakpointType.AccessWatchpoint:
             case BreakpointType.ReadWatchpoint:
             case BreakpointType.WriteWatchpoint:
-                manager.Machine.SystemBus.AddWatchpointHook(descriptor.Address, descriptor.Width, descriptor.Access, descriptor.Hook);
+                manager.Cpu.Bus.AddWatchpointHook(descriptor.Address, descriptor.Width, descriptor.Access, descriptor.Hook);
                 watchpoints.Add(descriptor, counter.Value);
                 break;
             default:
@@ -163,7 +163,7 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
         {
             foreach(var watchpoint in watchpoints.Keys)
             {
-                manager.Machine.SystemBus.RemoveWatchpointHook(watchpoint.Address, watchpoint.Hook);
+                manager.Cpu.Bus.RemoveWatchpointHook(watchpoint.Address, watchpoint.Hook);
             }
             watchpoints.Clear();
         }
@@ -226,7 +226,7 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
                     else
                     {
                         watchpoints.Add(descriptor, 1);
-                        manager.Machine.SystemBus.AddWatchpointHook(descriptor.Address, descriptor.Width, access, hook);
+                        manager.Cpu.Bus.AddWatchpointHook(descriptor.Address, descriptor.Width, access, hook);
                     }
                 }
             }
@@ -247,7 +247,7 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
                     else
                     {
                         watchpoints.Remove(descriptor);
-                        manager.Machine.SystemBus.RemoveWatchpointHook(descriptor.Address, hook);
+                        manager.Cpu.Bus.RemoveWatchpointHook(descriptor.Address, hook);
                     }
                 }
             }

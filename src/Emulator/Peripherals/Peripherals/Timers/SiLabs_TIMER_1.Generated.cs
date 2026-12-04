@@ -2969,7 +2969,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             {
                 if (Object.ReferenceEquals(_cmu, null))
                 {
-                    foreach(var cmu in machine.GetPeripheralsOfType<ISiLabs_CMU>())
+                    foreach(var cmu in Machine.GetPeripheralsOfType<ISiLabs_CMU>())
                     {
                         _cmu = cmu;
                     }

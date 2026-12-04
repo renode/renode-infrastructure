@@ -15,9 +15,9 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public class STM32G0DMA : IDoubleWordPeripheral, IKnownSize, IGPIOReceiver, INumberedGPIOOutput, IDMA
+    public class STM32G0DMA : BasicBusPeripheral, IDoubleWordPeripheral, IKnownSize, IGPIOReceiver, INumberedGPIOOutput, IDMA
     {
-        public STM32G0DMA(IMachine machine, int numberOfChannels)
+        public STM32G0DMA(IMachine machine, int numberOfChannels) : base(machine)
         {
             this.machine = machine;
             engine = new DmaEngine(machine.GetSystemBus(this));
@@ -107,7 +107,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             registers = new DoubleWordRegisterCollection(this, registerMap);
         }
 
-        public void Reset()
+        public override void Reset()
         {
             registers.Reset();
             foreach(var channel in channels)

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -14,17 +14,15 @@ using Antmicro.Renode.Peripherals.Bus.Wrappers;
 
 namespace Antmicro.Renode.Peripherals
 {
-    public abstract class BasicDoubleWordPeripheral : IDoubleWordPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IHasMappedRegisters
+    public abstract class BasicDoubleWordPeripheral : BasicBusPeripheral, IDoubleWordPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IHasMappedRegisters
     {
-        public BasicDoubleWordPeripheral(IMachine machine)
+        public BasicDoubleWordPeripheral(IMachine machine) : base(machine)
         {
-            this.machine = machine;
-            sysbus = machine.GetSystemBus(this);
             RegistersCollection = new DoubleWordRegisterCollection(this);
             mapper = new RegisterMapper(this.GetType());
         }
 
-        public virtual void Reset()
+        public override void Reset()
         {
             RegistersCollection.Reset();
         }
@@ -43,8 +41,6 @@ namespace Antmicro.Renode.Peripherals
 
         public DoubleWordRegisterCollection RegistersCollection { get; private set; }
 
-        protected readonly IMachine machine;
-        protected readonly IBusController sysbus;
         protected readonly RegisterMapper mapper;
     }
 

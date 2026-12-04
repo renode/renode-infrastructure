@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -81,7 +81,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public override void WriteDoubleWord(long offset, uint value)
         {
-            if(machine.GetSystemBus(this).TryGetCurrentCPU(out var cpu))
+            if(BusController.TryGetCurrentCPU(out var cpu))
             {
                 CheckRegisteredCPUs();
                 var idx = registeredCPUs.IndexOf(cpu);
@@ -210,7 +210,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         {
             if(registeredCPUs.Count == 0)
             {
-                var cpus = sysbus.GetCPUs();
+                var cpus = BusController.GetCPUs();
                 var numberOfCPUs = cpus.Count();
 
                 // Cap Number of CPUs

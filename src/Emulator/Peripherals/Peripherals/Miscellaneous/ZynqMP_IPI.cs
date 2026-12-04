@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -98,13 +98,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
             pmu = peripheral;
             pmu.RegisterIPI(this);
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
         }
 
         public void Unregister(ZynqMP_PlatformManagementUnit peripheral)
         {
             pmu = null;
-            machine.UnregisterAsAChildOf(this, peripheral);
+            Machine.UnregisterAsAChildOf(this, peripheral);
         }
 
         public long Size => 0x80000;

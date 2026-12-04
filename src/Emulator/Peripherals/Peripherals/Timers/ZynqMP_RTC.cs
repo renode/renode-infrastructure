@@ -142,7 +142,7 @@ namespace Antmicro.Renode.Peripherals.Timers
 
         private void SetTimeFromMachine()
         {
-            SetTime(machine.RealTimeClockDateTime);
+            SetTime(Machine.RealTimeClockDateTime);
         }
 
         private void SetTimeFromUnixTimestamp(ulong timestamp)

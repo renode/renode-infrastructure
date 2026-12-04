@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -65,7 +65,7 @@ namespace Antmicro.Renode.Peripherals.Bus
         private void CacheRecords()
         {
             //this.cacheMemory();
-            var recordsFound = machine.SystemBus.Children.Where(x => x.Peripheral is IGaislerAHB);
+            var recordsFound = machine.GetSystemBus(this).Children.Where(x => x.Peripheral is IGaislerAHB);
             //.Cast<IRegistered<IGaislerAHB, IRegistrationPoint>>();
             foreach(var record in recordsFound)
             {

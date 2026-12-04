@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -74,7 +74,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         {
             if(!generateInterrupt.Value || pendingReset)
             {
-                machine.RequestReset();
+                Machine.RequestReset();
                 return;
             }
 
@@ -98,7 +98,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 this.Log(LogLevel.Warning, "Tried to write service key while window mode is enabled and before window period");
                 if(resetOnInvalidAccess.Value)
                 {
-                    machine.RequestReset();
+                    Machine.RequestReset();
                 }
                 return;
             }

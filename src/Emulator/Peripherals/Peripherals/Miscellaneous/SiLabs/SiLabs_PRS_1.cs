@@ -64,7 +64,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
 
                 if(sigsel == (uint)ProRtcSignalSelect.CompareMatchChannel0)
                 {
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         prortc.CompareMatchChannel[0] += asyncSignalHandlers[index];
@@ -72,7 +72,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 }
                 else if(sigsel == (uint)ProRtcSignalSelect.CompareMatchChannel1)
                 {
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         prortc.CompareMatchChannel[1] += asyncSignalHandlers[index];
@@ -90,7 +90,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     uint cc = sigsel - (uint)ProtimerLSignalSelect.Cc0;
                     this.Log(LogLevel.Debug, "Subscribing to PROTIMERL Cc{0} event on channel {1}", cc, index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         lpw.PROTIMER_CaptureComparePrsEvent[cc] += asyncSignalHandlers[index];

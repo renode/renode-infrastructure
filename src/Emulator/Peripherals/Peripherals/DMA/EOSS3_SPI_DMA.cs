@@ -19,7 +19,6 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public EOSS3_SPI_DMA(IMachine machine, DesignWare_SPI spi) : base(machine, 1)
         {
-            sysbus = machine.GetSystemBus(this);
             this.spi = spi;
             innerLock = new object();
             RegistersCollection = new DoubleWordRegisterCollection(this);
@@ -95,12 +94,12 @@ namespace Antmicro.Renode.Peripherals.DMA
                     {
                     case 1:
                         this.Log(LogLevel.Noisy, "DMA transfer: writing byte 0x{0:X} at offset 0x{1:X}", data, destinationAddress.Value);
-                        sysbus.WriteByte(destinationAddress.Value, (byte)data);
+                        BusController.WriteByte(destinationAddress.Value, (byte)data);
                         break;
 
                     case 2:
                         this.Log(LogLevel.Noisy, "DMA transfer: writing ushort 0x{0:X} at offset 0x{1:X}", data, destinationAddress.Value);
-                        sysbus.WriteWord(destinationAddress.Value, (ushort)data);
+                        BusController.WriteWord(destinationAddress.Value, (ushort)data);
                         break;
                     }
 
@@ -218,7 +217,6 @@ namespace Antmicro.Renode.Peripherals.DMA
         private IFlagRegisterField dmaDataAvailableEnable;
         private bool enabled;
 
-        private readonly IBusController sysbus;
         private readonly DesignWare_SPI spi;
         private readonly object innerLock;
 

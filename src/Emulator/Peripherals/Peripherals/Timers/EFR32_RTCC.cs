@@ -279,7 +279,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         private void UpdateInterrupts()
         {
             // Executed in lock as a precaution against the gpio/BaseClockSource deadlock until a proper fix is ready
-            machine.ClockSource.ExecuteInLock(delegate
+            Machine.ClockSource.ExecuteInLock(delegate
             {
                 var value = false;
                 value |= overflowInterrupt.Value && overflowInterruptEnabled.Value;

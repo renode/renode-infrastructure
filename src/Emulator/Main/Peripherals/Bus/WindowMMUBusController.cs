@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2022 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -8,13 +8,14 @@
 using System;
 using System.Collections.Generic;
 
+using Antmicro.Renode.Core;
 using Antmicro.Renode.Logging;
 
 namespace Antmicro.Renode.Peripherals.Bus
 {
     public class WindowMMUBusController : BusControllerProxy
     {
-        public WindowMMUBusController(IEmulationElement emulationParent, IBusController parentController) : base(parentController)
+        public WindowMMUBusController(IEmulationElement emulationParent, IMachine machine) : base(machine)
         {
             this.emulationParent = emulationParent;
             Windows = new List<MMUWindow>();

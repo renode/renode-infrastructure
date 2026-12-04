@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -15,12 +15,11 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public class UDMA : IDoubleWordPeripheral, IKnownSize
+    public class UDMA : BasicBusPeripheral, IDoubleWordPeripheral, IKnownSize
     {
-        public UDMA(IMachine machine, int numberOfChannels = 32)
+        public UDMA(IMachine machine, int numberOfChannels = 32) : base(machine)
         {
             engine = new DmaEngine(machine.GetSystemBus(this));
-            SystemBus = machine.GetSystemBus(this);
             channels = new Channel[numberOfChannels];
             IRQ = new GPIO();
             Reset();
@@ -144,7 +143,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             channels[channel].InitTransfer();
         }
 
-        public void Reset()
+        public override void Reset()
         {
             basePointer = 0;
             busErrorStatus = 0;
@@ -199,7 +198,6 @@ namespace Antmicro.Renode.Peripherals.DMA
         private uint busErrorStatus;
         private readonly Channel[] channels;
         private readonly DmaEngine engine;
-        private readonly IBusController SystemBus;
 
         private readonly uint[] peripheralIdentification = new uint[]{ 0x30, 0xB2, 0xB, 0x0, 0x4 };
         private readonly uint[] primeCellIdentification = new uint[]{ 0xD, 0xF0, 0x5, 0xB1 };
@@ -215,7 +213,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             public void InitTransfer()
             {
                 var dataSource = (ulong)((UseAlternateControlData ? parent.basePointer + 0x200 : parent.basePointer) + 0x10 * channelNumber);
-                var controlStructure = new ControlStructure(parent.SystemBus.ReadBytes(dataSource, 0x10));
+                var controlStructure = new ControlStructure(parent.BusController.ReadBytes(dataSource, 0x10));
                 var request = new Request(controlStructure.SourcePointer, controlStructure.DestinationPointer, (int)controlStructure.TransferSize,
                                   (TransferType)controlStructure.SourceSize, (TransferType)controlStructure.DestinationSize,
                                   controlStructure.SourceIncrement, controlStructure.DestinationIncrement,
@@ -223,7 +221,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 parent.engine.IssueCopy(request);
 
                 controlStructure.ControlWord &= ~0x3FF7u; //zero request type and length
-                parent.SystemBus.WriteBytes(controlStructure.GetBytes(), dataSource, true);
+                parent.BusController.WriteBytes(controlStructure.GetBytes(), dataSource, true);
                 ChannelEnabled = false;
                 InterruptStatus = true;
                 parent.IRQ.Set();

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -31,7 +31,7 @@ namespace Antmicro.Renode.Logging.Profiling
 
             foreach(var cpu in cpus)
             {
-                buffer.AddRange(BitConverter.GetBytes(machine.SystemBus.GetCPUSlot(cpu.Peripheral as ICPU)));
+                buffer.AddRange(BitConverter.GetBytes(machine.GetSystemBus(cpu.Peripheral).GetCPUSlot(cpu.Peripheral as ICPU)));
                 buffer.AddRange(BitConverter.GetBytes(cpu.Name.Length));
                 buffer.AddRange(Encoding.ASCII.GetBytes(cpu.Name));
             }

@@ -10,7 +10,6 @@ using System.Reflection;
 
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
-using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Utilities.Packets;
 
 namespace Antmicro.Renode.Peripherals.MemoryControllers
@@ -19,7 +18,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
     {
         private class WrappingQueue<T>
         {
-            public WrappingQueue(ARM_SMMUv3 smmu, IBusController sysbus, Role smmuRole,
+            public WrappingQueue(ARM_SMMUv3 smmu, Role smmuRole,
                 IValueRegisterField baseAddr, IValueRegisterField sizeShift,
                 IValueRegisterField produce, IValueRegisterField consume,
                 Func<IList<byte>, Type> typeSelector = null)
@@ -30,7 +29,6 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
                 }
 
                 this.smmu = smmu;
-                this.sysbus = sysbus;
                 this.smmuRole = smmuRole;
                 this.baseAddr = baseAddr;
                 this.sizeShift = sizeShift;
@@ -94,7 +92,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
 
                 var producerIndex = ProducerIndex;
                 var address = BaseAddress + producerIndex * elementSize;
-                sysbus.WriteBytes(Packet.Encode(element), address, context: smmu.Context);
+                smmu.BusController.WriteBytes(Packet.Encode(element), address, context: smmu.Context);
                 smmu.DebugLog("Writing: {0} at 0x{1:X}", element, address);
 
                 var newIndex = (producerIndex + 1) & Mask;
@@ -126,7 +124,6 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             private bool ConsumerWrap => ((uint)consume.Value & Size) != 0;
 
             private readonly ARM_SMMUv3 smmu;
-            private readonly IBusController sysbus;
             private readonly Role smmuRole;
             private readonly Func<IList<byte>, Type> typeSelector;
             private readonly ulong elementSize;

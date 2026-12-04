@@ -38,7 +38,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             StartDelayTimer();
 
             // Notify subscribers that the Hfxo is enabled and de-assert the PRSHWREQ bit
-            this.Log(LogLevel.Debug, "Start-up delay timer began at: {0}", machine.ElapsedVirtualTime);
+            this.Log(LogLevel.Debug, "Start-up delay timer began at: {0}", Machine.ElapsedVirtualTime);
             HfxoEnabled?.Invoke();
             status_prshwreq_bit.Value = false;
         }
@@ -73,7 +73,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         partial void SiLabs_HFXO_3_Constructor()
         {
             // This limit timer is used to emulate the HFXO startup delay
-            timer = new LimitTimer(machine.ClockSource, 32768, this, "hfxodelay", 0xFFFFFFFFUL, direction: Direction.Ascending,
+            timer = new LimitTimer(Machine.ClockSource, 32768, this, "hfxodelay", 0xFFFFFFFFUL, direction: Direction.Ascending,
                                    enabled: false, workMode: WorkMode.OneShot, eventEnabled: true, autoUpdate: true);
             timer.LimitReached += OnStartUpTimerExpired;
 
@@ -191,7 +191,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
 
         private void OnStartUpTimerExpired()
         {
-            this.Log(LogLevel.Debug, "Start-up delay timer expired at: {0}", machine.ElapsedVirtualTime);
+            this.Log(LogLevel.Debug, "Start-up delay timer expired at: {0}", Machine.ElapsedVirtualTime);
             this.Log(LogLevel.Debug, "Wakeup Requester = {0}", wakeUpRequester);
 
             if(wakeUpRequester == WakeupSource.PRS)
@@ -218,7 +218,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
 
         private void UpdateInterrupts()
         {
-            machine.ClockSource.ExecuteInLock(delegate
+            Machine.ClockSource.ExecuteInLock(delegate
             {
                 var irq = ((ien_rdy_bit.Value && if_rdy_bit.Value)
                             ||(ien_prsrdy_bit.Value && if_prsrdy_bit.Value)

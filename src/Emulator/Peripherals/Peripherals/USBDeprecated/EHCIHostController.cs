@@ -16,12 +16,10 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.USBDeprecated
 {
-    public class EHCIHostController : IDoubleWordPeripheral, IRegisterablePeripheral<IUSBHub, USBRegistrationPoint>, IPeripheralContainer<IUSBPeripheral, USBRegistrationPoint>, IDisposable
+    public class EHCIHostController : BasicBusPeripheral, IDoubleWordPeripheral, IRegisterablePeripheral<IUSBHub, USBRegistrationPoint>, IPeripheralContainer<IUSBPeripheral, USBRegistrationPoint>, IDisposable
     {
-        public EHCIHostController(IMachine machine, uint ehciBaseAddress = 0x100, uint capabilityRegistersLength = 0x40, uint numberOfPorts = 1, uint? ulpiBaseAddress = 0x170)
+        public EHCIHostController(IMachine machine, uint ehciBaseAddress = 0x100, uint capabilityRegistersLength = 0x40, uint numberOfPorts = 1, uint? ulpiBaseAddress = 0x170) : base(machine)
         {
-            this.machine = machine;
-            sysbus = machine.GetSystemBus(this);
             this.numberOfPorts = numberOfPorts;
 
             this.ehciBaseAddress = ehciBaseAddress;
@@ -322,7 +320,7 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
             }
         }
 
-        public virtual void Reset()
+        public override void Reset()
         {
             SoftReset();
             activeDevice = defaultDevice; // TODO: why ?
@@ -336,13 +334,13 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
 
         public void Register(IUSBPeripheral peripheral, USBRegistrationPoint registrationPoint)
         {
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
             AttachDevice(peripheral, registrationPoint.Address.Value);
         }
 
         public void Register(IUSBHub peripheral, USBRegistrationPoint registrationPoint)
         {
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
             AttachDevice(peripheral, registrationPoint.Address.Value);
             RegisterHub(peripheral);
             return;
@@ -352,7 +350,7 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
         {
             byte port = registeredDevices.FirstOrDefault(x => x.Value == peripheral).Key;
             DetachDevice(port);
-            machine.UnregisterAsAChildOf(this, peripheral);
+            Machine.UnregisterAsAChildOf(this, peripheral);
             registeredDevices.Remove(port);
             registeredHubs.Remove(peripheral);
         }
@@ -361,7 +359,7 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
         {
             byte port = registeredDevices.FirstOrDefault(x => x.Value == peripheral).Key;
             DetachDevice(port);
-            machine.UnregisterAsAChildOf(this, peripheral);
+            Machine.UnregisterAsAChildOf(this, peripheral);
             registeredDevices.Remove(port);
             // TODO: why do we remove from hubs here?
             registeredHubs.RemoveAt(port);
@@ -439,8 +437,8 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
 
             mode = ControllerMode.Idle;
             interruptEnableRegister.Clear();
-            periodic_qh = new QueueHead(sysbus);
-            async_qh = new QueueHead(sysbus);
+            periodic_qh = new QueueHead(this);
+            async_qh = new QueueHead(this);
         }
 
         private uint GetFrs()
@@ -594,7 +592,7 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
                             Array.Copy(inData, inputSourceArray, dataToSend, 0, dataAmount);
                             bytesToTransfer -= dataAmount;
                             inputSourceArray += dataAmount;
-                            sysbus.WriteBytes(dataToSend, qh.Overlay.BufferPointer[i] | qh.Overlay.CurrentOffset, (int)dataAmount);
+                            BusController.WriteBytes(dataToSend, qh.Overlay.BufferPointer[i] | qh.Overlay.CurrentOffset, (int)dataAmount);
                             qh.UpdateTotalBytesToTransfer(Math.Min(dataAmount, qh.Overlay.TotalBytesToTransfer));
                         }
                     }
@@ -604,11 +602,11 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
                     this.NoisyLog("[async] Device {0:d} [{1}]", qh.DeviceAddress, targetDevice);
 
                     setupData = new USBSetupPacket();
-                    setupData.RequestType = sysbus.ReadByte(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset);
-                    setupData.Request = sysbus.ReadByte(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset + 1);
-                    setupData.Value = sysbus.ReadWord(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset + 2);
-                    setupData.Index = sysbus.ReadWord(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset + 4);
-                    setupData.Length = sysbus.ReadWord(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset + 6);
+                    setupData.RequestType = BusController.ReadByte(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset);
+                    setupData.Request = BusController.ReadByte(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset + 1);
+                    setupData.Value = BusController.ReadWord(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset + 2);
+                    setupData.Index = BusController.ReadWord(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset + 4);
+                    setupData.Length = BusController.ReadWord(qh.Overlay.BufferPointer[0] | qh.Overlay.CurrentOffset + 6);
 
                     if(((setupData.RequestType & 0x80u) >> 7) == (uint)DataDirection.DeviceToHost)//if device to host transfer
                     {
@@ -701,7 +699,7 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
                             var transferredThisTurn = Math.Min(4096, (int)qh.Overlay.TotalBytesToTransfer);
 
                             //get data
-                            sysbus.ReadBytes(qh.Overlay.BufferPointer[i] | qh.Overlay.CurrentOffset, transferredThisTurn, data, bytesTransferred);
+                            BusController.ReadBytes(qh.Overlay.BufferPointer[i] | qh.Overlay.CurrentOffset, transferredThisTurn, data, bytesTransferred);
                             bytesTransferred += transferredThisTurn;
                             qh.UpdateTotalBytesToTransfer((uint)transferredThisTurn);
                         }
@@ -866,8 +864,6 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
         private readonly Object thisLock;
         private readonly IManagedThread asyncThread;
         private readonly IManagedThread periodicThread;
-        private readonly IMachine machine;
-        private readonly IBusController sysbus;
 
         private const int UlpiRdWrMask = (1 << 29);
         private const int UlpiRegAddrOffset = 16;
@@ -928,9 +924,9 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
 
         private class QueueTransferDescriptor
         {
-            public QueueTransferDescriptor(IBusController bus)
+            public QueueTransferDescriptor(EHCIHostController owner)
             {
-                systemBus = bus;
+                this.owner = owner;
                 Buffer = new uint[5];
             }
 
@@ -941,13 +937,13 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
                 memoryAddress = address;
 
                 //get data from memory
-                PhysNext = systemBus.ReadDoubleWord(address);
-                PhysAlternativeNext = systemBus.ReadDoubleWord(address + 0x04);
-                Token = systemBus.ReadDoubleWord(address + 0x08);
+                PhysNext = owner.BusController.ReadDoubleWord(address);
+                PhysAlternativeNext = owner.BusController.ReadDoubleWord(address + 0x04);
+                Token = owner.BusController.ReadDoubleWord(address + 0x08);
 
                 for(var i = 0u; i < Buffer.Length; i++)
                 {
-                    Buffer[i] = systemBus.ReadDoubleWord(address + 0x0C + i * 4);
+                    Buffer[i] = owner.BusController.ReadDoubleWord(address + 0x0C + i * 4);
                 }
 
                 //extract fields
@@ -993,13 +989,13 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
                     | (uint)(ErrorCount << 10) | ((uint)PID << 8) | (uint)Status;
 
                 //write memory
-                systemBus.WriteDoubleWord(memoryAddress, PhysNext);
-                systemBus.WriteDoubleWord(memoryAddress + 0x04, PhysAlternativeNext | 0x08);
-                systemBus.WriteDoubleWord(memoryAddress + 0x08, Token);
-                systemBus.WriteDoubleWord(memoryAddress + 0x0C, Buffer[0] | CurrentOffset);
+                owner.BusController.WriteDoubleWord(memoryAddress, PhysNext);
+                owner.BusController.WriteDoubleWord(memoryAddress + 0x04, PhysAlternativeNext | 0x08);
+                owner.BusController.WriteDoubleWord(memoryAddress + 0x08, Token);
+                owner.BusController.WriteDoubleWord(memoryAddress + 0x0C, Buffer[0] | CurrentOffset);
                 for(var i = 1u; i < Buffer.Length; i++)
                 {
-                    systemBus.WriteDoubleWord(memoryAddress + 0x0C + i * 4, Buffer[i]);
+                    owner.BusController.WriteDoubleWord(memoryAddress + 0x0C + i * 4, Buffer[i]);
                 }
             }
 
@@ -1060,7 +1056,7 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
 
             private ulong memoryAddress;
 
-            private readonly IBusController systemBus;
+            private readonly EHCIHostController owner;
         }
 
         private class InterruptEnable
@@ -1108,18 +1104,18 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
         //
         private class QueueHead
         {
-            public QueueHead(IBusController bus)
+            public QueueHead(EHCIHostController owner)
             {
-                Overlay = new QueueHeadOverlay(bus);
-                TransferDescriptor = new QueueTransferDescriptor(bus);
-                systemBus = bus;
+                this.owner = owner;
+                Overlay = new QueueHeadOverlay(owner);
+                TransferDescriptor = new QueueTransferDescriptor(owner);
             }
 
             public void Fetch()
             {
-                link = systemBus.ReadDoubleWord(Address);
-                staticEndpointState1 = systemBus.ReadDoubleWord(Address + 0x04);
-                staticEndpointState2 = systemBus.ReadDoubleWord(Address + 0x08);
+                link = owner.BusController.ReadDoubleWord(Address);
+                staticEndpointState1 = owner.BusController.ReadDoubleWord(Address + 0x04);
+                staticEndpointState2 = owner.BusController.ReadDoubleWord(Address + 0x08);
                 CurrentTransferDescriptor = (uint)Address + 0x10u;
 
                 linkPointer = (uint)(link & ~(0x1f));
@@ -1139,7 +1135,7 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
 
             public bool GoToNextLink()
             {
-                var val = (uint)(systemBus.ReadDoubleWord(Address) & ~(0x1f));
+                var val = (uint)(owner.BusController.ReadDoubleWord(Address) & ~(0x1f));
                 if((val != Address) && (val != 0))
                 {
                     Address = val;
@@ -1171,15 +1167,15 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
                 link = linkPointer | ((uint)type << 1) | (terminate ? 1u : 0u);
 
                 //update RAM
-                systemBus.WriteDoubleWord(Address + 0x0C, CurrentTransferDescriptor);
-                systemBus.WriteDoubleWord(Address + 0x10, TransferDescriptor.PhysNext);
-                systemBus.WriteDoubleWord(Address + 0x14, TransferDescriptor.PhysAlternativeNext | 0x08);
-                systemBus.WriteDoubleWord(Address + 0x18, TransferDescriptor.Token);
-                systemBus.WriteDoubleWord(Address + 0x1c, TransferDescriptor.Buffer[0] | TransferDescriptor.CurrentOffset);
-                systemBus.WriteDoubleWord(Address + 0x20, TransferDescriptor.Buffer[1]);
-                systemBus.WriteDoubleWord(Address + 0x24, TransferDescriptor.Buffer[2]);
-                systemBus.WriteDoubleWord(Address + 0x28, TransferDescriptor.Buffer[3]);
-                systemBus.WriteDoubleWord(Address + 0x2c, TransferDescriptor.Buffer[4]);
+                owner.BusController.WriteDoubleWord(Address + 0x0C, CurrentTransferDescriptor);
+                owner.BusController.WriteDoubleWord(Address + 0x10, TransferDescriptor.PhysNext);
+                owner.BusController.WriteDoubleWord(Address + 0x14, TransferDescriptor.PhysAlternativeNext | 0x08);
+                owner.BusController.WriteDoubleWord(Address + 0x18, TransferDescriptor.Token);
+                owner.BusController.WriteDoubleWord(Address + 0x1c, TransferDescriptor.Buffer[0] | TransferDescriptor.CurrentOffset);
+                owner.BusController.WriteDoubleWord(Address + 0x20, TransferDescriptor.Buffer[1]);
+                owner.BusController.WriteDoubleWord(Address + 0x24, TransferDescriptor.Buffer[2]);
+                owner.BusController.WriteDoubleWord(Address + 0x28, TransferDescriptor.Buffer[3]);
+                owner.BusController.WriteDoubleWord(Address + 0x2c, TransferDescriptor.Buffer[4]);
             }
 
             public void UpdateTotalBytesToTransfer(uint trasferredBytes)
@@ -1190,9 +1186,9 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
 
             public ulong Address { get; set; }
 
-            public bool IsValid { get { return ((systemBus.ReadDoubleWord(Address) & 0x1) == 0); } }
+            public bool IsValid { get { return ((owner.BusController.ReadDoubleWord(Address) & 0x1) == 0); } }
 
-            public byte ElementName { get { return (byte)((systemBus.ReadDoubleWord(Address) & 0x6) >> 1); } }
+            public byte ElementName { get { return (byte)((owner.BusController.ReadDoubleWord(Address) & 0x6) >> 1); } }
 
             public QueueHeadOverlay Overlay { get; private set; }
 
@@ -1219,14 +1215,14 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
             private uint staticEndpointState1;
             private uint staticEndpointState2;
 
-            private readonly IBusController systemBus;
+            private readonly EHCIHostController owner;
         }
 
         private class QueueHeadOverlay
         {
-            public QueueHeadOverlay(IBusController bus)
+            public QueueHeadOverlay(EHCIHostController owner)
             {
-                systemBus = bus;
+                this.owner = owner;
                 BufferPointer = new uint[5];
             }
 
@@ -1268,15 +1264,15 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
                 CurrentOffset += TotalBytesToTransfer;
 
                 //write memory
-                systemBus.WriteDoubleWord(memoryAddress, physNext);
-                systemBus.WriteDoubleWord(memoryAddress + 0x04, physAlternatNext);
-                systemBus.WriteDoubleWord(memoryAddress + 0x08, token);
-                systemBus.WriteDoubleWord(memoryAddress + 0x0C, BufferPointer[0] | CurrentOffset);
-                systemBus.WriteDoubleWord(memoryAddress + 0x10, BufferPointer[1]);
-                systemBus.WriteDoubleWord(memoryAddress + 0x14, BufferPointer[2]);
+                owner.BusController.WriteDoubleWord(memoryAddress, physNext);
+                owner.BusController.WriteDoubleWord(memoryAddress + 0x04, physAlternatNext);
+                owner.BusController.WriteDoubleWord(memoryAddress + 0x08, token);
+                owner.BusController.WriteDoubleWord(memoryAddress + 0x0C, BufferPointer[0] | CurrentOffset);
+                owner.BusController.WriteDoubleWord(memoryAddress + 0x10, BufferPointer[1]);
+                owner.BusController.WriteDoubleWord(memoryAddress + 0x14, BufferPointer[2]);
                 for(var i = 3u; i < BufferPointer.Length; i++)
                 {
-                    systemBus.WriteDoubleWord(memoryAddress + 0x0C + i * 4, BufferPointer[i]);
+                    owner.BusController.WriteDoubleWord(memoryAddress + 0x0C + i * 4, BufferPointer[i]);
                 }
             }
 
@@ -1314,7 +1310,7 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
             private uint physAlternatNext;
             private uint token;
 
-            private readonly IBusController systemBus;
+            private readonly EHCIHostController owner;
         }
 
         private enum EndpointSpeed

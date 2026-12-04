@@ -89,7 +89,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         {
             get
             {
-                if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                if(BusController.TryGetCurrentCPU(out var cpu))
                 {
                     // being here means we are on the CPU thread
                     cpu.SyncTime();
@@ -368,7 +368,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 var nameSuffix = (char)('A' + index);
                 name = $"COMPARE_{nameSuffix}";
 
-                innerTimer = new ComparingTimer(owner.machine.ClockSource, owner.Frequency, owner, name, direction: Direction.Ascending, limit: uint.MaxValue,
+                innerTimer = new ComparingTimer(owner.Machine.ClockSource, owner.Frequency, owner, name, direction: Direction.Ascending, limit: uint.MaxValue,
                         enabled: false, workMode: WorkMode.Periodic, eventEnabled: true, compare: 0, divider: 1);
                 innerTimer.CompareReached += () =>
                 {

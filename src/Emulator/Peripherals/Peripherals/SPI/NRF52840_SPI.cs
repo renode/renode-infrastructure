@@ -23,7 +23,6 @@ namespace Antmicro.Renode.Peripherals.SPI
         public NRF52840_SPI(IMachine machine, bool easyDMA = false) : base(machine)
         {
             this.machine = machine;
-            sysbus = machine.GetSystemBus(this);
             this.easyDMA = easyDMA;
 
             IRQ = new GPIO();
@@ -327,7 +326,7 @@ namespace Antmicro.Renode.Peripherals.SPI
             {
                 this.Log(LogLevel.Debug, "Starting SPI transaction using easyDMA interface");
 
-                var bytesToSend = sysbus.ReadBytes(txDataPointer.Value, (int)txMaxDataCount.Value);
+                var bytesToSend = BusController.ReadBytes(txDataPointer.Value, (int)txMaxDataCount.Value);
                 if(rxMaxDataCount.Value > txMaxDataCount.Value)
                 {
                     // fill the rest of bytes to transmit with the ORC byte
@@ -346,7 +345,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 }
             }
 
-            sysbus.WriteBytes(receivedBytes, rxDataPointer.Value);
+            BusController.WriteBytes(receivedBytes, rxDataPointer.Value);
 
             endTxPending.Value = true;
             EventTriggered?.Invoke((uint)Registers.EventsEndTx);
@@ -421,7 +420,6 @@ namespace Antmicro.Renode.Peripherals.SPI
         private IFlagRegisterField startedPending;
 
         private IFlagRegisterField endRxEnabled;
-        private readonly IBusController sysbus;
 
         private readonly Queue<byte> receiveFifo;
         private readonly IMachine machine;

@@ -161,7 +161,7 @@ namespace Antmicro.Renode.Peripherals.Timers
 
         private uint GetCounterRegister(int channel)
         {
-            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+            if(BusController.TryGetCurrentCPU(out var cpu))
             {
                 cpu.SyncTime();
             }

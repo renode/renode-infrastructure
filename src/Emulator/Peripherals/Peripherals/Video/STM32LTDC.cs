@@ -29,7 +29,6 @@ namespace Antmicro.Renode.Peripherals.Video
             RegistersCollection = new DoubleWordRegisterCollection(this);
             interruptManager = new InterruptManager<Events>(this);
 
-            sysbus = machine.GetSystemBus(this);
             internalLock = new object();
             localLayerBuffer = new byte[2][];
 
@@ -153,7 +152,7 @@ namespace Antmicro.Renode.Peripherals.Video
                         }
                         // Excess buffer data is discarded, no need to check
 
-                        sysbus.ReadBytes(layer[i].ColorFrameBufferAddressField.ShadowValue, bufferLength, layer[i].LayerBuffer, 0);
+                        BusController.ReadBytes(layer[i].ColorFrameBufferAddressField.ShadowValue, bufferLength, layer[i].LayerBuffer, 0);
                         localLayerBuffer[i] = layer[i].LayerBuffer;
                     }
                     else
@@ -238,7 +237,6 @@ namespace Antmicro.Renode.Peripherals.Video
         private readonly Layer[] layer;
 
         private readonly object internalLock;
-        private readonly IBusController sysbus;
 
         private class Layer
         {

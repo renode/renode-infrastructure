@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -153,8 +153,8 @@ namespace Antmicro.Renode.Peripherals.CRC
         {
             if(globalEnable)
             {
-                tcRegisters = TransferControlPacket.ReadFrom(this.descriptorAddress.Value << 9, this.sysbus);
-                var data = this.sysbus.ReadBytes(tcRegisters.TransferAddress, (int)tcRegisters.TransferSize * tcRegisters.ReadByteMultiplier);
+                tcRegisters = TransferControlPacket.ReadFrom(this.descriptorAddress.Value << 9, this.BusController);
+                var data = this.BusController.ReadBytes(tcRegisters.TransferAddress, (int)tcRegisters.TransferSize * tcRegisters.ReadByteMultiplier);
                 CRC.Calculate(data);
                 transferDone = true;
                 UpdateInterrupts();

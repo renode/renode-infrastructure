@@ -1,5 +1,5 @@
 ﻿//
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -96,7 +96,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             {
                 throw new RegistrationException("Cannot register more than one peripheral.");
             }
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
             eventController = peripheral;
         }
 
@@ -106,7 +106,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             {
                 throw new RegistrationException("The specified peripheral was never registered.");
             }
-            machine.UnregisterAsAChildOf(this, peripheral);
+            Machine.UnregisterAsAChildOf(this, peripheral);
             eventController = null;
         }
 

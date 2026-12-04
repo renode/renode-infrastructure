@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -60,19 +60,19 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
                 switch(access.Length)
                 {
                 case 1:
-                    manager.Machine.SystemBus.WriteByte(access.Address, (byte)val, context: manager.Cpu);
+                    manager.Cpu.Bus.WriteByte(access.Address, (byte)val, context: manager.Cpu);
                     break;
                 case 2:
-                    manager.Machine.SystemBus.WriteWord(access.Address, (ushort)val, context: manager.Cpu);
+                    manager.Cpu.Bus.WriteWord(access.Address, (ushort)val, context: manager.Cpu);
                     break;
                 case 4:
-                    manager.Machine.SystemBus.WriteDoubleWord(access.Address, (uint)val, context: manager.Cpu);
+                    manager.Cpu.Bus.WriteDoubleWord(access.Address, (uint)val, context: manager.Cpu);
                     break;
                 case 8:
-                    manager.Machine.SystemBus.WriteQuadWord(access.Address, (ulong)val, context: manager.Cpu);
+                    manager.Cpu.Bus.WriteQuadWord(access.Address, (ulong)val, context: manager.Cpu);
                     break;
                 default:
-                    manager.Machine.SystemBus.WriteBytes(data, access.Address, startingIndex, (long)access.Length, context: manager.Cpu);
+                    manager.Cpu.Bus.WriteBytes(data, access.Address, startingIndex, (long)access.Length, context: manager.Cpu);
                     break;
                 }
                 startingIndex += (int)access.Length;

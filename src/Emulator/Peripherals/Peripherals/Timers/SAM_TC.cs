@@ -115,7 +115,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             Registers.CounterValue0.DefineMany(this, NumberOfChannels, stepInBytes: ChannelSize, setup: (reg, id) => reg
                 .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ =>
                 {
-                    if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                    if(BusController.TryGetCurrentCPU(out var cpu))
                     {
                         cpu.SyncTime();
                     }

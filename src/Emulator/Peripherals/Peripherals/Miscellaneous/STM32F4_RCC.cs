@@ -1,5 +1,5 @@
 ﻿//
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -283,11 +283,11 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                         {
                             if(value)
                             {
-                                machine.SystemBus.EnablePeripheral(rtcPeripheral);
+                                machine.GetSystemBus(this).EnablePeripheral(rtcPeripheral);
                             }
                             else
                             {
-                                machine.SystemBus.DisablePeripheral(rtcPeripheral);
+                                machine.GetSystemBus(this).DisablePeripheral(rtcPeripheral);
                             }
                         })
                     .WithValueField(16, 1, name: "BDRST")

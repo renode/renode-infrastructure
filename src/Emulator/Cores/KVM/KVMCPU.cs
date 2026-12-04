@@ -369,49 +369,49 @@ namespace Antmicro.Renode.Peripherals.CPU
         [Export]
         protected ulong ReadByteFromBus(ulong offset)
         {
-            return (ulong)machine.SystemBus.ReadByte(offset, this);
+            return (ulong)machine.GetSystemBus(this).ReadByte(offset, this);
         }
 
         [Export]
         protected ulong ReadWordFromBus(ulong offset)
         {
-            return (ulong)machine.SystemBus.ReadWord(offset, this);
+            return (ulong)machine.GetSystemBus(this).ReadWord(offset, this);
         }
 
         [Export]
         protected ulong ReadDoubleWordFromBus(ulong offset)
         {
-            return (ulong)machine.SystemBus.ReadDoubleWord(offset, this);
+            return (ulong)machine.GetSystemBus(this).ReadDoubleWord(offset, this);
         }
 
         [Export]
         protected ulong ReadQuadWordFromBus(ulong offset)
         {
-            return machine.SystemBus.ReadQuadWord(offset, this);
+            return machine.GetSystemBus(this).ReadQuadWord(offset, this);
         }
 
         [Export]
         protected void WriteByteToBus(ulong offset, ulong value)
         {
-            machine.SystemBus.WriteByte(offset, unchecked((byte)value), this);
+            machine.GetSystemBus(this).WriteByte(offset, unchecked((byte)value), this);
         }
 
         [Export]
         protected void WriteWordToBus(ulong offset, ulong value)
         {
-            machine.SystemBus.WriteWord(offset, unchecked((ushort)value), this);
+            machine.GetSystemBus(this).WriteWord(offset, unchecked((ushort)value), this);
         }
 
         [Export]
         protected void WriteDoubleWordToBus(ulong offset, ulong value)
         {
-            machine.SystemBus.WriteDoubleWord(offset, unchecked((uint)value), this);
+            machine.GetSystemBus(this).WriteDoubleWord(offset, unchecked((uint)value), this);
         }
 
         [Export]
         protected void WriteQuadWordToBus(ulong offset, ulong value)
         {
-            machine.SystemBus.WriteQuadWord(offset, value, this);
+            machine.GetSystemBus(this).WriteQuadWord(offset, value, this);
         }
 
         [Export]

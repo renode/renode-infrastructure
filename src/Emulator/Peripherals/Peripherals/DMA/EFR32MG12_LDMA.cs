@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -21,7 +21,7 @@ namespace Antmicro.Renode.Peripherals.DMA
     {
         public EFR32MG12_LDMA(IMachine machine) : base(machine)
         {
-            engine = new DmaEngine(sysbus);
+            engine = new DmaEngine(BusController);
             signals = new HashSet<int>();
             IRQ = new GPIO();
             channels = new Channel[NumberOfChannels];
@@ -300,7 +300,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                         name: "LINKADDR")
                 ;
 
-                pullTimer = new LimitTimer(parent.machine.ClockSource, 1000000, null, $"pullTimer-{Index}", 15, Direction.Ascending, false, WorkMode.Periodic, true, true);
+                pullTimer = new LimitTimer(parent.Machine.ClockSource, 1000000, null, $"pullTimer-{Index}", 15, Direction.Ascending, false, WorkMode.Periodic, true, true);
                 pullTimer.LimitReached += delegate
                 {
                     if(!RequestDisable)
@@ -472,7 +472,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 {
                     address += descriptorAddress.Value;
                 }
-                var data = parent.sysbus.ReadBytes(address, DescriptorSize);
+                var data = parent.BusController.ReadBytes(address, DescriptorSize);
                 descriptorAddress = address;
                 descriptor = Packet.Decode<Descriptor>(data);
 #if DEBUG

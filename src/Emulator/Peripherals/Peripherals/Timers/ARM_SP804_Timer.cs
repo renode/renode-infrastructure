@@ -73,7 +73,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 reg.WithValueField(0, 32, FieldMode.Read, name: "Value",
                     valueProviderCallback: _ =>
                     {
-                        if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                        if(BusController.TryGetCurrentCPU(out var cpu))
                         {
                             // being here means we are on the CPU thread
                             cpu.SyncTime();

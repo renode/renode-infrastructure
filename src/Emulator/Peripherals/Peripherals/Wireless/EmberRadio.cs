@@ -17,13 +17,10 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.Wireless
 {
-    public class EmberRadio : IDoubleWordPeripheral, IRadio
+    public class EmberRadio : BasicBusPeripheral, IDoubleWordPeripheral, IRadio
     {
-        public EmberRadio(IMachine machine)
+        public EmberRadio(IMachine machine) : base(machine)
         {
-            this.machine = machine;
-            sysbus = machine.GetSystemBus(this);
-
             currentKey = new byte[16];
             currentData = new byte[16];
             currentValue = new byte[16];
@@ -34,7 +31,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
             Reset();
         }
 
-        public void Reset()
+        public override void Reset()
         {
             Array.Clear(currentKey, 0, currentKey.Length);
             Array.Clear(currentData, 0, currentData.Length);
@@ -120,7 +117,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
                 lastFlipVal = 1 - lastFlipVal;
                 return lastFlipVal * 0xFFFFFFFF;*/
             case 0x01C:
-                return (uint)((int)((machine.ElapsedVirtualTime.TimeElapsed).TotalMilliseconds * 1000) & 0xFFFFFFFF);
+                return (uint)((int)((Machine.ElapsedVirtualTime.TimeElapsed).TotalMilliseconds * 1000) & 0xFFFFFFFF);
             case 0x18:
                 return INT_MGMTFLAG;
             }
@@ -232,8 +229,8 @@ namespace Antmicro.Renode.Peripherals.Wireless
                 if((value & 0x1) > 0)
                 {
                     // TODO: we should deterimine which ADDR to use
-                    int packet_len = sysbus.ReadByte(MAC_TX_ST_ADDR_A);
-                    sysbus.WriteByte(MAC_TX_ST_ADDR_A, 0); // clear len
+                    int packet_len = BusController.ReadByte(MAC_TX_ST_ADDR_A);
+                    BusController.WriteByte(MAC_TX_ST_ADDR_A, 0); // clear len
                     if(packet_len == 0)
                     {
                         break;
@@ -243,7 +240,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
                     var dataToSend = new byte[packet_len];
                     for(uint j = 0; j < packet_len; j++)
                     {
-                        dataToSend[j] = sysbus.ReadByte(MAC_TX_ST_ADDR_A + j + 1);
+                        dataToSend[j] = BusController.ReadByte(MAC_TX_ST_ADDR_A + j + 1);
                         //    s = s + string.Format("{0:X2}", sysbus.ReadByte(MAC_TX_ST_ADDR_A + j + 1));
                     }
                     this.Log(LogLevel.Info, "data = {0}", dataToSend.Select(x => x.ToString("X")).Stringify());
@@ -256,7 +253,7 @@ namespace Antmicro.Renode.Peripherals.Wireless
 
                 if((value & 0x8) > 0)
                 {
-                    int packet_len = sysbus.ReadByte(MAC_TX_ST_ADDR_A);
+                    int packet_len = BusController.ReadByte(MAC_TX_ST_ADDR_A);
                     this.Log(LogLevel.Noisy, "Adding CRC.");
 
                     if(packet_len == 0)
@@ -267,13 +264,13 @@ namespace Antmicro.Renode.Peripherals.Wireless
 
                     var data = new byte[packet_len];
                     for(uint j = 0; j < packet_len; j++)
-                        data[j] = sysbus.ReadByte(MAC_TX_ST_ADDR_A + 1 + j);
+                        data[j] = BusController.ReadByte(MAC_TX_ST_ADDR_A + 1 + j);
 
                     ushort crc = CountCrc(data);
                     this.Log(LogLevel.Noisy, "Counted CRC = {0:X}", crc);
 
-                    sysbus.WriteByte((ulong)(MAC_TX_ST_ADDR_A + packet_len - 1), (byte)(crc & 0xFF));
-                    sysbus.WriteByte((ulong)(MAC_TX_ST_ADDR_A + packet_len), (byte)((crc >> 8) & 0xFF));
+                    BusController.WriteByte((ulong)(MAC_TX_ST_ADDR_A + packet_len - 1), (byte)(crc & 0xFF));
+                    BusController.WriteByte((ulong)(MAC_TX_ST_ADDR_A + packet_len), (byte)((crc >> 8) & 0xFF));
                 }
                 break;
             case 0x1084:
@@ -289,13 +286,13 @@ namespace Antmicro.Renode.Peripherals.Wireless
         {
             this.Log(LogLevel.Warning, "packet as bytes '{0}' of len {1}", frame.Select(x => String.Format("0x{0:X}", x)).Aggregate((x, y) => x + " " + y), frame.Length);
             packLength = (uint)frame.Length;
-            sysbus.WriteByte(MAC_RX_ST_ADDR_A, (byte)(frame.Length));
-            sysbus.WriteByte(MAC_RX_ST_ADDR_B, (byte)(frame.Length));
+            BusController.WriteByte(MAC_RX_ST_ADDR_A, (byte)(frame.Length));
+            BusController.WriteByte(MAC_RX_ST_ADDR_B, (byte)(frame.Length));
 
             for(int i = 0; i < frame.Length; ++i)
             {
-                sysbus.WriteByte((ulong)(MAC_RX_ST_ADDR_A + i + 1), frame[i]);
-                sysbus.WriteByte((ulong)(MAC_RX_ST_ADDR_B + i + 1), frame[i]);
+                BusController.WriteByte((ulong)(MAC_RX_ST_ADDR_A + i + 1), frame[i]);
+                BusController.WriteByte((ulong)(MAC_RX_ST_ADDR_B + i + 1), frame[i]);
             }
 
             Rx.Set();
@@ -383,9 +380,6 @@ namespace Antmicro.Renode.Peripherals.Wireless
         private readonly byte[] currentKey;
         private readonly byte[] currentData;
         private readonly byte[] currentValue;
-
-        private readonly IMachine machine;
-        private readonly IBusController sysbus;
 
         private const int EncryptorKeyRegisterBegin = 0x38;
         private const int EncryptorKeyRegisterEnd = 0x48;

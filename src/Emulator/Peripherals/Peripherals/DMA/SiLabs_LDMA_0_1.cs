@@ -22,11 +22,10 @@ using Antmicro.Renode.Utilities.Packets;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public class SiLabs_LDMA_0_1 : IBusPeripheral, IGPIOReceiver, IKnownSize
+    public class SiLabs_LDMA_0_1 : BasicBusPeripheral, IGPIOReceiver, IKnownSize
     {
-        public SiLabs_LDMA_0_1(Machine machine, IPeripheral context = null)
+        public SiLabs_LDMA_0_1(IMachine machine, IPeripheral context = null) : base(machine)
         {
-            this.machine = machine;
             this.context = context;
             engine = new DmaEngine(machine.GetSystemBus(this));
             signals = new HashSet<int>();
@@ -64,7 +63,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             return Read<LdmaXbarRegisters>(ldmaXbarRegistersCollection, "LdmaXbar", offset);
         }
 
-        public void Reset()
+        public override void Reset()
         {
             signals.Clear();
             syncTrigger = 0;
@@ -168,7 +167,7 @@ namespace Antmicro.Renode.Peripherals.DMA
         private void Write<T>(DoubleWordRegisterCollection registersCollection, string regionName, long offset, uint value)
         where T : struct, IComparable, IFormattable
         {
-            machine.ClockSource.ExecuteInLock(delegate
+            Machine.ClockSource.ExecuteInLock(delegate
             {
                 long internal_offset = offset;
                 uint internal_value = value;
@@ -420,7 +419,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             }
 
             hostClockHooksReady = true;
-            var emu = machine.GetPeripheralsOfType<ISiLabs_Emu>().FirstOrDefault();
+            var emu = Machine.GetPeripheralsOfType<ISiLabs_Emu>().FirstOrDefault();
             if(emu == null)
             {
                 return;
@@ -439,7 +438,7 @@ namespace Antmicro.Renode.Peripherals.DMA
 
         private void ExitHostClockGate()
         {
-            machine.ClockSource.ExecuteInLock(delegate
+            Machine.ClockSource.ExecuteInLock(delegate
             {
                 hostClocksGated = false;
                 this.Log(LogLevel.Noisy, "Host clocks running, starting held transfers");
@@ -450,7 +449,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             });
         }
 
-        private TimeInterval GetTime() => machine.LocalTimeSource.ElapsedVirtualTime;
+        private TimeInterval GetTime() => Machine.LocalTimeSource.ElapsedVirtualTime;
 
         // The LDMA is a bus master on the Host EM1P clock domain. A request that arrives while
         // that domain is gated is held and run once the clocks start again.
@@ -474,7 +473,6 @@ namespace Antmicro.Renode.Peripherals.DMA
 
         private readonly DoubleWordRegisterCollection ldmaRegistersCollection;
         private readonly DoubleWordRegisterCollection ldmaXbarRegistersCollection;
-        private readonly Machine machine;
         private readonly DmaEngine engine;
         private readonly IPeripheral context;
         private readonly HashSet<int> signals;
@@ -603,7 +601,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                         name: "LINKADDR")
                 ;
 
-                pullTimer = new LimitTimer(parent.machine.ClockSource, 1000000, null, $"pullTimer-{Index}", 15, Direction.Ascending, false, WorkMode.Periodic, true, true);
+                pullTimer = new LimitTimer(parent.Machine.ClockSource, 1000000, null, $"pullTimer-{Index}", 15, Direction.Ascending, false, WorkMode.Periodic, true, true);
                 pullTimer.LimitReached += delegate
                 {
                     if(!RequestDisable)
@@ -844,7 +842,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 {
                     address = (descriptorAddress.Value + (ulong)unchecked((int)LinkStructureAddress));
                 }
-                var data = parent.machine.SystemBus.ReadBytes(address, DescriptorSize);
+                var data = parent.BusController.ReadBytes(address, DescriptorSize);
                 descriptorAddress = address;
                 descriptor = Packet.Decode<Descriptor>(data);
 #if DEBUG
@@ -913,7 +911,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                     break;
                 case StructureType.Write:
                     parent.Log(LogLevel.Debug, "Channel #{0} Performing Write of 0x{1:X} to 0x{2:X}", Index, ImmediateValue, descriptor.DestinationAddress);
-                    parent.machine.GetSystemBus(parent).WriteDoubleWord(descriptor.DestinationAddress, ImmediateValue, parent.context);
+                    parent.BusController.WriteDoubleWord(descriptor.DestinationAddress, ImmediateValue, parent.context);
                     Done = true;
                     break;
                 default:

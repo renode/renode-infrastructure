@@ -27,9 +27,10 @@ using Antmicro.Renode.Utilities;
 namespace Antmicro.Renode.Peripherals.IRQControllers
 {
     [AllowedTranslations(AllowedTranslation.ByteToDoubleWord | AllowedTranslation.WordToDoubleWord)]
-    public class NVIC : IDoubleWordPeripheral, IHasDivisibleFrequency, IKnownSize, IIRQController, IHasMappedRegisters
+    public class NVIC : BasicBusPeripheral, IDoubleWordPeripheral, IHasDivisibleFrequency, IKnownSize, IIRQController, IHasMappedRegisters
     {
         public NVIC(IMachine machine, ulong systickFrequency = 50 * 0x800000, byte priorityMask = 0xFF, bool haltSystickOnDeepSleep = true)
+            : base(machine)
         {
             mapper = new RegisterMapper(this.GetType());
             priorities = new ExceptionSimpleArray<byte>();
@@ -148,7 +149,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
         public void SetSevOnPendingOnAllCPUs(bool value)
         {
-            foreach(var cpu in machine.SystemBus.GetCPUs().OfType<Arm>())
+            foreach(var cpu in BusController.GetCPUs().OfType<Arm>())
             {
                 cpu.SetSevOnPending(value);
             }
@@ -508,7 +509,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
         public void SetSleepOnExceptionExitOnAllCPUs(bool value)
         {
-            foreach(var cpu in machine.SystemBus.GetCPUs().OfType<CortexM>())
+            foreach(var cpu in BusController.GetCPUs().OfType<CortexM>())
             {
                 cpu.SetSleepOnExceptionExit(value);
             }
@@ -543,7 +544,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             }
             if(offset >= TargetNonSecureStart && offset < TargetNonSecureEnd)
             {
-                bool isCpu = machine.GetSystemBus(this).TryGetCurrentCPU(out var cpu);
+                bool isCpu = BusController.TryGetCurrentCPU(out var cpu);
                 // For convenience, if we access this from outside CPU context (e.g. Monitor) let's allow this access through
                 if(!isSecure && isCpu)
                 {
@@ -754,7 +755,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             }
             if(offset >= TargetNonSecureStart && offset < TargetNonSecureEnd)
             {
-                bool isCpu = machine.GetSystemBus(this).TryGetCurrentCPU(out var cpu);
+                bool isCpu = BusController.TryGetCurrentCPU(out var cpu);
                 // For convenience, if we access this from outside CPU context (e.g. Monitor) let's allow this access through
                 if(!isSecure && isCpu)
                 {
@@ -839,7 +840,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
         public string OffsetToString(long offset) => mapper.ToString(offset);
 
-        public void Reset()
+        public override void Reset()
         {
             RegisterCollection.Reset();
             InitInterrupts();
@@ -2335,7 +2336,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             // generate an event when entering the pending state
             if(before != irqs[i] && currentSevOnPending.Get(!IsInterruptTargetNonSecure(i)))
             {
-                foreach(var cpu in machine.SystemBus.GetCPUs().OfType<CortexM>())
+                foreach(var cpu in BusController.GetCPUs().OfType<CortexM>())
                 {
                     cpu.SetEventFlag();
                 }

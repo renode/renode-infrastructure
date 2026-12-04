@@ -261,7 +261,7 @@ namespace Antmicro.Renode.Peripherals.Timers
 
         private ulong GetTimerValue()
         {
-            if(machine.GetSystemBus(this).TryGetCurrentCPU(out var cpu))
+            if(BusController.TryGetCurrentCPU(out var cpu))
             {
                 cpu.SyncTime();
             }

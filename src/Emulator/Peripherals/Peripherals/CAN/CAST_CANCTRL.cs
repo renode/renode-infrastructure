@@ -144,7 +144,7 @@ public class CAST_CANCTRL : BasicBytePeripheral, IWordPeripheral, IDoubleWordPer
     [ConnectionRegion("counter")]
     public void WriteDoubleWordToCounter(long offset, uint value)
     {
-        if(sysbus.TryGetCurrentCPU(out var cpu))
+        if(BusController.TryGetCurrentCPU(out var cpu))
         {
             cpu.SyncTime();
         }
@@ -1015,7 +1015,7 @@ public class CAST_CANCTRL : BasicBytePeripheral, IWordPeripheral, IDoubleWordPer
     {
         get
         {
-            if(sysbus.TryGetCurrentCPU(out var cpu))
+            if(BusController.TryGetCurrentCPU(out var cpu))
             {
                 cpu.SyncTime();
             }

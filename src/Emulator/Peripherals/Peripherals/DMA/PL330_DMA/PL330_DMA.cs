@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -123,7 +123,7 @@ namespace Antmicro.Renode.Peripherals.DMA
         // Uses QuadWord accesses, so the target must support them.
         public string TryDecodeInstructionAtAddress(ulong address, bool fullDecode = false)
         {
-            ulong bytes = machine.GetSystemBus(this).ReadQuadWord(address);
+            ulong bytes = BusController.ReadQuadWord(address);
             if(!decoderRoot.TryParseOpcode((byte)bytes, out var instruction))
             {
                 throw new RecoverableException("Unrecognized instruction");
@@ -432,7 +432,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 // TODO: in case of infinite loop, this will hang the emulation.
                 // It's not ideal - separate thread will be good, but what about time flow?
                 // Still, it's enough in the beginning, for simple use cases
-                using(var invalidationCtx = sysbus.EnterDelayedInvalidationContext())
+                using(var invalidationCtx = BusController.EnterDelayedInvalidationContext())
                 {
                     var insnBuffer = new byte[7];
                     do
@@ -444,7 +444,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                             while(channelThread.Status == Channel.ChannelStatus.Executing)
                             {
                                 var address = channelThread.PC;
-                                sysbus.ReadBytes(address, insnBuffer.Length, insnBuffer, 0, context: Context);
+                                BusController.ReadBytes(address, insnBuffer.Length, insnBuffer, 0, context: Context);
 
                                 if(!decoderRoot.TryParseOpcode(insnBuffer[0], out var instruction))
                                 {

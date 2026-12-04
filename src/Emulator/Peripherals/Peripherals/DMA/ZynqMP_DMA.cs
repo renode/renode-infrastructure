@@ -70,7 +70,7 @@ namespace Antmicro.Renode.Peripherals.DMA
 
         private T ReadStruct<T>(ulong address) where T : struct
         {
-            return machine.GetSystemBus(this).ReadStruct<T>(address, context: this);
+            return BusController.ReadStruct<T>(address, context: this);
         }
 
         private readonly Channel[] channels;

@@ -131,7 +131,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         // Sampled only via TIME_UPDATE, so virtual time is enough
         private ulong CurrentRtcTicks()
         {
-            return (ulong)(machine.ElapsedVirtualTime.TimeElapsed.TotalMicroseconds * SlowClockFrequency / 1000000.0);
+            return (ulong)(Machine.ElapsedVirtualTime.TimeElapsed.TotalMicroseconds * SlowClockFrequency / 1000000.0);
         }
 
         private ulong latchedTime;

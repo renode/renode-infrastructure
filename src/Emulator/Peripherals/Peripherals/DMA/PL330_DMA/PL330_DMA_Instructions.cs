@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -395,7 +395,7 @@ namespace Antmicro.Renode.Peripherals.DMA
 
                 for(var burst = 0; burst < selectedChannel.DestinationBurstLength; ++burst)
                 {
-                    Parent.sysbus.WriteBytes(Enumerable.Repeat((byte)0, writeLength).ToArray(), selectedChannel.DestinationAddress, context: Parent.Context);
+                    Parent.BusController.WriteBytes(Enumerable.Repeat((byte)0, writeLength).ToArray(), selectedChannel.DestinationAddress, context: Parent.Context);
 
                     if(selectedChannel.DestinationIncrementingAddress)
                     {
@@ -431,7 +431,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                         selectedChannel.SignalChannelAbort(Channel.ChannelFaultReason.NotEnoughStoredDataInMFIFO);
                         return;
                     }
-                    Parent.machine.GetSystemBus(Parent).WriteBytes(byteArray, selectedChannel.DestinationAddress, context: Parent.Context);
+                    Parent.BusController.WriteBytes(byteArray, selectedChannel.DestinationAddress, context: Parent.Context);
 
                     if(selectedChannel.DestinationIncrementingAddress)
                     {
@@ -453,7 +453,7 @@ namespace Antmicro.Renode.Peripherals.DMA
 
                 for(var burst = 0; burst < (ignoreBurst ? 1 : selectedChannel.SourceBurstLength); ++burst)
                 {
-                    var byteArray = Parent.machine.GetSystemBus(Parent).ReadBytes(selectedChannel.SourceAddress, readLength, context: Parent.Context);
+                    var byteArray = Parent.BusController.ReadBytes(selectedChannel.SourceAddress, readLength, context: Parent.Context);
                     selectedChannel.LocalMFIFO.EnqueueRange(byteArray);
 
                     if(selectedChannel.SourceIncrementingAddress)
@@ -579,7 +579,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 }
                 selectedChannel.Peripheral = peripheral;
 
-                var dmaEngine = new DmaEngine(Parent.machine.GetSystemBus(Parent));
+                var dmaEngine = new DmaEngine(Parent.BusController);
                 var readLengthInBytes = selectedChannel.SourceBurstLength * selectedChannel.SourceReadSize;
 
                 var bufferPlace = new Place(new byte[readLengthInBytes], 0);
@@ -628,7 +628,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 }
                 selectedChannel.Peripheral = peripheral;
 
-                var dmaEngine = new DmaEngine(Parent.machine.GetSystemBus(Parent));
+                var dmaEngine = new DmaEngine(Parent.BusController);
                 var writeLengthInBytes = selectedChannel.DestinationBurstLength * selectedChannel.DestinationWriteSize;
 
                 // If requested, swap endianness of data in buffer, just before the transmission

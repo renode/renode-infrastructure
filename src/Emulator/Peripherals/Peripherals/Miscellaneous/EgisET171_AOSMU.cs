@@ -116,7 +116,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private void RequestWarmReset()
         {
             isWarmReset = true;
-            machine.RequestReset();
+            Machine.RequestReset();
         }
 
         private void UpdateFrequencies()
@@ -160,7 +160,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 .WithTaggedFlag("Core_clk_en", 4)
                 .WithTaggedFlag("Mcu_reset", 3)
                 .WithFlag(2, mode: FieldMode.Write, writeCallback: (_, val) => { if(val) RequestWarmReset(); }, name: "Warm Reset")
-                .WithFlag(1, mode: FieldMode.Write, writeCallback: (_, val) => { if(val) machine.RequestReset(); }, name: "Reset")
+                .WithFlag(1, mode: FieldMode.Write, writeCallback: (_, val) => { if(val) Machine.RequestReset(); }, name: "Reset")
                 .WithReservedBits(0, 1);
 
             Registers.ResetVector.Define(this, 0x70000000)

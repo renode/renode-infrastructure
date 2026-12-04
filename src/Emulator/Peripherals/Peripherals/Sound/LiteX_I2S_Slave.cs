@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -82,7 +82,7 @@ namespace Antmicro.Renode.Peripherals.Sound
             // stop a previous thread (if any)
             TryStopPusher();
 
-            pusher = machine.ObtainManagedThread(PushSamples, SamplesPushFrequency);
+            pusher = Machine.ObtainManagedThread(PushSamples, SamplesPushFrequency);
             pusher.Start();
 
             return true;
@@ -103,7 +103,7 @@ namespace Antmicro.Renode.Peripherals.Sound
 
         private void PushSamples()
         {
-            var currentTimestamp = machine.LocalTimeSource.ElapsedVirtualTime;
+            var currentTimestamp = Machine.LocalTimeSource.ElapsedVirtualTime;
             if(!previousPushTimestamp.HasValue)
             {
                 previousPushTimestamp = currentTimestamp;

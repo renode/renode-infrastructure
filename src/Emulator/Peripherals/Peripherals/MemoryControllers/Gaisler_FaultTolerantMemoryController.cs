@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -57,9 +57,9 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
                 throw new RegistrationException("PROM MappedMemory already registered");
             }
 
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
             prom = peripheral;
-            promAddress = sysbus.GetRegistrationPoints(prom).Single().Range.StartAddress;
+            promAddress = BusController.GetRegistrationPoints(prom).Single().Range.StartAddress;
         }
 
         public void Unregister(MappedMemory peripheral)
@@ -81,7 +81,7 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
                 throw new RegistrationException("Flash already registered");
             }
 
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
             flash = peripheral;
         }
 
@@ -177,13 +177,13 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             this.DebugLog("Set PROM Write enable to {0}", enable);
             if(enable)
             {
-                sysbus.Unregister(prom);
-                sysbus.Register(flash, new BusPointRegistration(promAddress.Value));
+                BusController.Unregister(prom);
+                BusController.Register(flash, new BusPointRegistration(promAddress.Value));
             }
             else
             {
-                sysbus.Unregister(flash);
-                sysbus.Register(prom, new BusPointRegistration(promAddress.Value));
+                BusController.Unregister(flash);
+                BusController.Register(prom, new BusPointRegistration(promAddress.Value));
             }
             isWriteEnabled = enable;
         }

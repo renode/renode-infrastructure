@@ -8,7 +8,6 @@ using System;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Logging;
-using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Utilities;
 
 using Endianess = ELFSharp.ELF.Endianess;
@@ -19,8 +18,8 @@ namespace Antmicro.Renode.Peripherals.CPU
     {
         public Andes_AndeStarV5Extension(IMachine machine, BaseRiscV cpu)
         {
-            this.bus = machine.SystemBus;
             this.cpu = cpu;
+            this.machine = machine;
 
             cpu.RegisterCSR((ushort)CustomCSR.MachineMiscellaneousControl, () => machineMiscellaneousControlValue, value =>
             {
@@ -296,15 +295,15 @@ namespace Antmicro.Renode.Peripherals.CPU
             switch(width)
             {
             case AccessWidth.Byte:
-                data = bus.ReadByte(memoryOffset, cpu);
+                data = cpu.Bus.ReadByte(memoryOffset, cpu);
                 valueBits = 8;
                 break;
             case AccessWidth.Word:
-                data = bus.ReadWord(memoryOffset, cpu);
+                data = cpu.Bus.ReadWord(memoryOffset, cpu);
                 valueBits = 16;
                 break;
             case AccessWidth.DoubleWord:
-                data = bus.ReadDoubleWord(memoryOffset, cpu);
+                data = cpu.Bus.ReadDoubleWord(memoryOffset, cpu);
                 valueBits = 32;
                 break;
             default:
@@ -333,13 +332,13 @@ namespace Antmicro.Renode.Peripherals.CPU
             switch(width)
             {
             case AccessWidth.Byte:
-                bus.WriteByte(memoryOffset, (byte)regValue, cpu);
+                cpu.Bus.WriteByte(memoryOffset, (byte)regValue, cpu);
                 break;
             case AccessWidth.Word:
-                bus.WriteWord(memoryOffset, (ushort)regValue, cpu);
+                cpu.Bus.WriteWord(memoryOffset, (ushort)regValue, cpu);
                 break;
             case AccessWidth.DoubleWord:
-                bus.WriteDoubleWord(memoryOffset, regValue, cpu);
+                cpu.Bus.WriteDoubleWord(memoryOffset, regValue, cpu);
                 break;
             default:
                 cpu.Log(LogLevel.Error, "Invalid memory access type: {0}", width);
@@ -504,7 +503,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         private bool performanceRegistered;
 
         private readonly BaseRiscV cpu;
-        private readonly IBusController bus;
+        private readonly IMachine machine;
 
         private const int AllowUnalignedAccessesBit = 6;
         private const int MemoryOperationsImpliedRegister = 3;

@@ -44,7 +44,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     if(ev.Operation == PeripheralsChangedEventArgs.PeripheralChangeType.Addition ||
                        ev.Operation == PeripheralsChangedEventArgs.PeripheralChangeType.Moved)
                     {
-                        foreach(IBusRegistration registrationPoint in machine.GetPeripheralRegistrationPoints(machine.SystemBus, arrayMemory))
+                        foreach(IBusRegistration registrationPoint in machine.GetPeripheralRegistrationPoints(machine.GetSystemBus(this), arrayMemory))
                         {
                             arrayMemoryList[registrationPoint.StartingPoint] = arrayMemory;
                         }
@@ -192,12 +192,12 @@ namespace Antmicro.Renode.Peripherals.CPU
         {
             for(var i = 0; i < length; ++i)
             {
-                this.Log(LogLevel.Debug, "0x{0:X05}: {1:X04}", SP + 2 * i, machine.SystemBus.ReadWord(SP + 2 * (ulong)i));
+                this.Log(LogLevel.Debug, "0x{0:X05}: {1:X04}", SP + 2 * i, machine.GetSystemBus(this).ReadWord(SP + 2 * (ulong)i));
             }
 
             return Enumerable
                 .Range(0, length)
-                .Select(i => "0x{0:X05}: {1:X04}".FormatWith(SP + 2 * i, machine.SystemBus.ReadWord(SP + 2 * (ulong)i)))
+                .Select(i => "0x{0:X05}: {1:X04}".FormatWith(SP + 2 * i, machine.GetSystemBus(this).ReadWord(SP + 2 * (ulong)i)))
                 .ToArray()
             ;
         }
@@ -358,7 +358,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         {
             foreach(var watchpoint in pendingWatchpoints)
             {
-                machine.SystemBus.TryGetWatchpointsAt(watchpoint.Address, watchpoint.Value.HasValue ? Access.Write : Access.Read, out var watchpoints);
+                machine.GetSystemBus(this).TryGetWatchpointsAt(watchpoint.Address, watchpoint.Value.HasValue ? Access.Write : Access.Read, out var watchpoints);
                 foreach(var hook in watchpoints)
                 {
                     hook.Invoke(this, watchpoint.Address, watchpoint.SysbusAccessWidth, watchpoint.Value ?? 0);
@@ -1466,7 +1466,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private void PerformMemoryWrite(ulong address, uint value, AccessWidth accessWidth)
         {
-            if(machine.SystemBus.TryGetWatchpointsAt(address, Access.Write, out var _))
+            if(machine.GetSystemBus(this).TryGetWatchpointsAt(address, Access.Write, out var _))
             {
                 pendingWatchpoints.Add(new PendingWatchpoint(address, accessWidth, value));
             }
@@ -1479,16 +1479,16 @@ namespace Antmicro.Renode.Peripherals.CPU
             switch(accessWidth)
             {
             case AccessWidth._8bit:
-                machine.SystemBus.WriteByte(address, (byte)value);
+                machine.GetSystemBus(this).WriteByte(address, (byte)value);
                 break;
 
             case AccessWidth._16bit:
-                machine.SystemBus.WriteWord(address, (ushort)value);
+                machine.GetSystemBus(this).WriteWord(address, (ushort)value);
                 break;
 
             case AccessWidth._20bit:
-                machine.SystemBus.WriteWord(address, (ushort)value);
-                machine.SystemBus.WriteWord(address + 2, (ushort)((value >> 16) & 0xF));
+                machine.GetSystemBus(this).WriteWord(address, (ushort)value);
+                machine.GetSystemBus(this).WriteWord(address + 2, (ushort)((value >> 16) & 0xF));
                 break;
 
             default:
@@ -1533,7 +1533,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private uint PerformMemoryRead(ulong address, AccessWidth accessWidth)
         {
-            if(machine.SystemBus.TryGetWatchpointsAt(address, Access.Read, out var _))
+            if(machine.GetSystemBus(this).TryGetWatchpointsAt(address, Access.Read, out var _))
             {
                 pendingWatchpoints.Add(new PendingWatchpoint(address, accessWidth));
             }
@@ -1546,14 +1546,14 @@ namespace Antmicro.Renode.Peripherals.CPU
             switch(accessWidth)
             {
             case AccessWidth._8bit:
-                return machine.SystemBus.ReadByte(address);
+                return machine.GetSystemBus(this).ReadByte(address);
 
             case AccessWidth._16bit:
-                return machine.SystemBus.ReadWord(address);
+                return machine.GetSystemBus(this).ReadWord(address);
 
             case AccessWidth._20bit:
-                var value = (uint)machine.SystemBus.ReadWord(address);
-                value |= (uint)(machine.SystemBus.ReadWord(address + 2) << 16);
+                var value = (uint)machine.GetSystemBus(this).ReadWord(address);
+                value |= (uint)(machine.GetSystemBus(this).ReadWord(address + 2) << 16);
                 value &= GetAccessWidthMask(accessWidth);
                 return value;
 

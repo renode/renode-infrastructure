@@ -71,7 +71,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 if(sigsel == (uint)SysrtcSignalSelect.Group0Compare0)
                 {
                     this.Log(LogLevel.Debug, "Subscribing to SYSRTC CompareMatchGroup0Channel0 event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         sysrtc.CompareMatchGroup0Channel0 += asyncSignalHandlers[index];
@@ -80,7 +80,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 else if(sigsel == (uint)SysrtcSignalSelect.Group0Compare1)
                 {
                     this.Log(LogLevel.Debug, "Subscribing to SYSRTC CompareMatchGroup0Channel1 event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         sysrtc.CompareMatchGroup0Channel1 += asyncSignalHandlers[index];
@@ -89,7 +89,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 else if(sigsel == (uint)SysrtcSignalSelect.Group1Compare0)
                 {
                     this.Log(LogLevel.Debug, "Subscribing to SYSRTC CompareMatchGroup1Channel0 event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         sysrtc.CompareMatchGroup1Channel0 += asyncSignalHandlers[index];
@@ -98,7 +98,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 else if(sigsel == (uint)SysrtcSignalSelect.Group1Compare1)
                 {
                     this.Log(LogLevel.Debug, "Subscribing to SYSRTC CompareMatchGroup1Channel1 event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         sysrtc.CompareMatchGroup1Channel1 += asyncSignalHandlers[index];
@@ -114,7 +114,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 if(sigsel == (uint)HfxoLSignalSelect.Status1)
                 {
                     this.Log(LogLevel.Debug, "Subscribing to HFXO0L HfxoEnabled event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         hfxo.HfxoEnabled += asyncSignalHandlers[index];
@@ -132,7 +132,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     uint cc = sigsel - (uint)ProtimerLSignalSelect.Cc0;
                     this.Log(LogLevel.Debug, "Subscribing to PROTIMERL Cc{0} event on channel {1}", cc, index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         lpw.PROTIMER_CaptureComparePrsEvent[cc] += asyncSignalHandlers[index];

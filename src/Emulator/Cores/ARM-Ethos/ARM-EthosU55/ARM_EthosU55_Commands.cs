@@ -89,7 +89,7 @@ public partial class ARM_EthosU55
             return;
         }
         var destination = (int)commandRegisters.Dma0Dst;
-        totalStreamExecutionTime += ScheduleDmaTransfer(length, () => sysbus.ReadBytes(sourceAddress, (int)length, sharedBuffer, destination));
+        totalStreamExecutionTime += ScheduleDmaTransfer(length, () => BusController.ReadBytes(sourceAddress, (int)length, sharedBuffer, destination));
 
         this.DebugLog("Issued internal DMA transfer to 0x{0:X}, length 0x{1:X}", destination, length);
     }
@@ -125,7 +125,7 @@ public partial class ARM_EthosU55
         }
 
         lastCommandLength = 0u;
-        commandStreamBytes = sysbus.ReadBytes(QueueBaseAddress, (int)queueSize.Value);
+        commandStreamBytes = BusController.ReadBytes(QueueBaseAddress, (int)queueSize.Value);
         totalStreamExecutionTime = TimeInterval.Empty;
         RunCommandStream();
     }
@@ -249,7 +249,7 @@ public partial class ARM_EthosU55
         var executionTime = EstimateDmaDuration(length);
 
         var scheduledStreamId = commandStreamId;
-        machine.ScheduleAction(executionTime, _ =>
+        Machine.ScheduleAction(executionTime, _ =>
         {
             if(scheduledStreamId != commandStreamId || !isRunning.Value)
             {
@@ -293,7 +293,7 @@ public partial class ARM_EthosU55
         });
 
         var scheduledStreamId = commandStreamId;
-        machine.ScheduleAction(executionTime, _ =>
+        Machine.ScheduleAction(executionTime, _ =>
         {
             if(scheduledStreamId != commandStreamId || !isRunning.Value)
             {

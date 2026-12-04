@@ -106,7 +106,7 @@ namespace Antmicro.Renode.Peripherals.Sound
                 this.Log(LogLevel.Error, "Trying to start aquisition, when peripheral is disabled (ENABLE==0). Will not start");
                 return;
             }
-            rxTxThread = machine.ObtainManagedThread(ProcessFrames, sampleFrequency / ((uint)maxSamplesCount.Value * samplesPerDoubleWord));
+            rxTxThread = Machine.ObtainManagedThread(ProcessFrames, sampleFrequency / ((uint)maxSamplesCount.Value * samplesPerDoubleWord));
             rxTxThread.Start();
         }
 
@@ -143,7 +143,7 @@ namespace Antmicro.Renode.Peripherals.Sound
             // RxTxMaxCnt denotes number of DoubleWords, we need to calculate samples number
             for(var samples = 0u; samples < maxSamplesCount.Value * samplesPerDoubleWord; samples++)
             {
-                var thisSample = sysbus.ReadDoubleWord(currentPointer + samples * sampleWidth / 8);
+                var thisSample = BusController.ReadDoubleWord(currentPointer + samples * sampleWidth / 8);
                 BitHelper.ClearBits(ref thisSample, (int)sampleWidth, (int)(32 - sampleWidth));
                 encoder.AcceptSample(thisSample);
             }
@@ -164,7 +164,7 @@ namespace Antmicro.Renode.Peripherals.Sound
                 {
                     valueToStore |= decoder.GetSingleSample() << (int)(sampleWidth * (sampleOffset - 1));
                 }
-                sysbus.WriteDoubleWord(currentPointer + doubleWords * 4, valueToStore);
+                BusController.WriteDoubleWord(currentPointer + doubleWords * 4, valueToStore);
             }
         }
 

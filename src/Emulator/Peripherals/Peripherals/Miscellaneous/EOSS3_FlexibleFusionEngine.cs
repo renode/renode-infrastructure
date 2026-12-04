@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -37,7 +37,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 throw new RegistrationException("The FFE Wishbone interface supports the OpenCoresI2C controller only");
             }
             children.Add(registrationPoint.Address, peripheral);
-            machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
+            Machine.RegisterAsAChildOf(this, peripheral, registrationPoint);
         }
 
         public virtual void Unregister(IBytePeripheral peripheral)
@@ -51,7 +51,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 children.Remove(key);
             }
-            machine.UnregisterAsAChildOf(this, peripheral);
+            Machine.UnregisterAsAChildOf(this, peripheral);
         }
 
         public override void Reset()

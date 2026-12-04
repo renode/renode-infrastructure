@@ -219,7 +219,7 @@ namespace Antmicro.Renode.Peripherals.Sound
 
             foreach(uint i in preparedDoubleWords)
             {
-                sysbus.WriteDoubleWord(currentPointer, i);
+                BusController.WriteDoubleWord(currentPointer, i);
                 currentPointer += 4;
             }
 
@@ -364,7 +364,7 @@ namespace Antmicro.Renode.Peripherals.Sound
             {
                 // Crate stub ManagedThread just to make clear that it was started, but just send
                 // eventStarted Interrupt - software might configure proper value in the IRQ handler
-                sampleThread = machine.ObtainManagedThread(InputSamples, 1);
+                sampleThread = Machine.ObtainManagedThread(InputSamples, 1);
                 eventStarted.Value = true;
                 EventTriggered?.Invoke((uint)Registers.EventsStarted);
                 UpdateInterrupts();
@@ -372,7 +372,7 @@ namespace Antmicro.Renode.Peripherals.Sound
             }
             // Since we handle all samples in one go we have to calculate how often should we do it
             var eventFrequency = (sampleFrequency / (int)(maxSamplesCount.Value)) * numberOfChannels;
-            sampleThread = machine.ObtainManagedThread(InputSamples, (uint)eventFrequency);
+            sampleThread = Machine.ObtainManagedThread(InputSamples, (uint)eventFrequency);
             sampleThread.Start();
             return true;
         }

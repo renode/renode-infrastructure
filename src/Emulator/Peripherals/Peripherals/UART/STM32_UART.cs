@@ -157,7 +157,7 @@ namespace Antmicro.Renode.Peripherals.UART
                         idleLineDetectedCancellationTokenSrc = new CancellationTokenSource();
                         var idleLineDetectedCancellationToken = idleLineDetectedCancellationTokenSrc.Token;
                         var idleFrameDuration = this.GetActualTransmissionDuration(CharacterLength);
-                        machine.ScheduleAction(idleFrameDuration, _ => ReportIdleLineDetected(idleLineDetectedCancellationToken), name: $"{nameof(STM32_UART)} Idle line detected");
+                        Machine.ScheduleAction(idleFrameDuration, _ => ReportIdleLineDetected(idleLineDetectedCancellationToken), name: $"{nameof(STM32_UART)} Idle line detected");
                     }
                 }
             }
@@ -352,7 +352,7 @@ namespace Antmicro.Renode.Peripherals.UART
                 }
 
                 receiverThread?.Dispose();
-                receiverThread = machine.ObtainManagedThread(
+                receiverThread = Machine.ObtainManagedThread(
                     action: () =>
                     {
                         byte value;

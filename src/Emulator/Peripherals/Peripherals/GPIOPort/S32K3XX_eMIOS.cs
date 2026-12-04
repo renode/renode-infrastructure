@@ -28,7 +28,6 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             this.clockFrequency = clockFrequency;
             unifiedChannels = new UnifiedChannel[numberOfChannels];
             flagEnableFlags = new IFlagRegisterField[numberOfChannels];
-            BusController = machine.GetSystemBus(this);
             RegistersCollection = new DoubleWordRegisterCollection(this, DefineRegisters());
         }
 
@@ -245,7 +244,6 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         private readonly int numberOfChannels;
         private readonly UnifiedChannel[] unifiedChannels;
         private readonly IFlagRegisterField[] flagEnableFlags;
-        private readonly IBusController BusController;
 
         private class UnifiedChannel
         {
@@ -299,7 +297,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
                 this.parent = parent;
                 this.OutputPin = outputPin;
                 this.baseFrequency = clockFrequency;
-                this.internalTimer = new LimitTimer(parent.machine.ClockSource, clockFrequency, parent,
+                this.internalTimer = new LimitTimer(parent.Machine.ClockSource, clockFrequency, parent,
                     $"UC{this.channelNumber} Internal Timer",
                     limit: 1,
                     direction: Time.Direction.Ascending,

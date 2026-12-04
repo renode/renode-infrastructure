@@ -53,7 +53,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                     if(windowEnabled && watchdogTimer.Value > window)
                     {
                         this.Log(LogLevel.Warning, "Watchdog reloaded outside of window, triggering reset!");
-                        machine.RequestReset();
+                        Machine.RequestReset();
                     }
                     else
                     {
@@ -137,7 +137,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         private void TimerLimitReachedCallback()
         {
             this.Log(LogLevel.Warning, "Watchdog reset triggered!");
-            machine.RequestReset();
+            Machine.RequestReset();
         }
 
         private bool registersUnlocked;

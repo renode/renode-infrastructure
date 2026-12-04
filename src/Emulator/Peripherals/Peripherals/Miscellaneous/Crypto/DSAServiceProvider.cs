@@ -14,10 +14,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
 {
     public class DSAServiceProvider
     {
-        public DSAServiceProvider(InternalMemoryManager manager, IBusController bus)
+        public DSAServiceProvider(InternalMemoryManager manager, IHasBusController owner)
         {
             this.manager = manager;
-            this.bus = bus;
+            this.owner = owner;
         }
 
         public void SignDMA()
@@ -41,7 +41,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
 
             manager.TryReadDoubleWord((long)DSARegisters.MessageLenth, out var msgLength);
             manager.TryReadDoubleWord((long)DSARegisters.MessageExternalAddress, out var msgExternalAddress);
-            var msgBytes = bus.ReadBytes(msgExternalAddress, (int)msgLength);
+            var msgBytes = owner.BusController.ReadBytes(msgExternalAddress, (int)msgLength);
             var hash = SHA384.HashData(msgBytes);
 
             var z = AthenaX5200_BigIntegerHelper.CreateBigInteger(hash, Math.Min(q.ToByteArray().Length, hash.Length));
@@ -55,8 +55,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
             AthenaX5200_BigIntegerHelper.StoreBigIntegerBytes(manager, (uint)sBytes.Length, sBytes, (long)DSARegisters.S);
         }
 
-        private readonly IBusController bus;
         private readonly InternalMemoryManager manager;
+        private readonly IHasBusController owner;
 
         private enum DSARegisters
         {

@@ -622,9 +622,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                         {
                             return;
                         }
-                        sysbus.SetPeripheralEnabled(rtc, value);
+                        BusController.SetPeripheralEnabled(rtc, value);
                     },
-                    valueProviderCallback: _ => rtc == null ? false : sysbus.IsPeripheralEnabled(rtc), name: "RTCEN")
+                    valueProviderCallback: _ => rtc == null ? false : BusController.IsPeripheralEnabled(rtc), name: "RTCEN")
                 .WithFlag(19, writeCallback: (_, value) =>
                     {
                         if(rtc == null)
@@ -634,7 +634,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                         if(value)
                         {
                             rtc.Reset();
-                            sysbus.DisablePeripheral(rtc);
+                            BusController.DisablePeripheral(rtc);
                         }
                     }, name: "RTCRST")
                 .WithReservedBits(20, 3)

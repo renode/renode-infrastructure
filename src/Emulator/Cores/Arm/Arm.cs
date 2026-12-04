@@ -361,7 +361,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             if(instruction.Opc1 == 4 && instruction.Opc2 == 0 && instruction.CRm == 0 && instruction.CRn == 15) // CBAR
             {
                 // SCU's offset from CBAR is 0x0 so let's just return its address.
-                var scusRegistered = machine.SystemBus.Children.Where(registered => registered.Peripheral is ArmSnoopControlUnit);
+                var scusRegistered = Bus.Children.Where(registered => registered.Peripheral is ArmSnoopControlUnit);
                 switch(scusRegistered.Count())
                 {
                 case 0:
@@ -470,7 +470,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         [Export]
         private void SetSystemEvent()
         {
-            foreach(var cpu in machine.SystemBus.GetCPUs().OfType<Arm>())
+            foreach(var cpu in Bus.GetCPUs().OfType<Arm>())
             {
                 cpu.SetEventFlag();
             }

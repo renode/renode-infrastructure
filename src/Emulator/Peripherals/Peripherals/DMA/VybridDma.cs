@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -11,12 +11,11 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public class VybridDma : IDoubleWordPeripheral, IWordPeripheral, IBytePeripheral
+    public class VybridDma : BasicBusPeripheral, IDoubleWordPeripheral, IWordPeripheral, IBytePeripheral
     {
-        public VybridDma(Machine mach)
+        public VybridDma(Machine mach) : base(mach)
         {
-            machine = mach;
-            engine = new DmaEngine(machine.GetSystemBus(this));
+            engine = new DmaEngine(BusController);
 
             channels = new Channel[32];
             for(var i = 0; i < 32; i++)
@@ -144,7 +143,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             return res;
         }
 
-        public void Reset()
+        public override void Reset()
         {
             InterruptRequestRegister = 0;
             UpdateIRQ();
@@ -174,7 +173,6 @@ namespace Antmicro.Renode.Peripherals.DMA
         //private uint ControlRegister;
         //private uint ErrorRegister;
 
-        private readonly IMachine machine;
         private readonly DmaEngine engine;
 
         private sealed class Channel

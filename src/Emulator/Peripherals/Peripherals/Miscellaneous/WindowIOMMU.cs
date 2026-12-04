@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2022 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -20,8 +20,21 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public WindowIOMMU(IMachine machine) : base(machine)
         {
             IRQ = new GPIO();
-            busController = new WindowMMUBusController(this, machine.GetSystemBus(this));
+
+            busController = new WindowMMUBusController(this, machine);
             busController.OnFault += OnMMUFault;
+
+            // `busController` is registered in the machine with this peripheral as parent but only registered
+            // peripherals can be parents so it has to be deferred to the moment this peripheral gets registered.
+            void OnPeripheralsChanged(IMachine machine, PeripheralsChangedEventArgs args)
+            {
+                if(args.Peripheral == this && args is PeripheralsAddedEventArgs)
+                {
+                    RegisterBusController();
+                    machine.PeripheralsChanged -= OnPeripheralsChanged;
+                }
+            }
+            machine.PeripheralsChanged += OnPeripheralsChanged;
 
             registers = DefineRegisters();
         }
@@ -101,6 +114,18 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     }));
             }
             return new DoubleWordRegisterCollection(this, registersMap);
+        }
+
+        // This method should only be called after this peripheral gets registered.
+        // Only registered peripherals can be passed as parents.
+        private void RegisterBusController()
+        {
+            if(Machine.IsRegistered(busController))
+            {
+                // Let's just return if `busController` is already registered.
+                return;
+            }
+            Machine.RegisterAsAChildOf(this, busController, NullRegistrationPoint.Instance);
         }
 
         private readonly WindowMMUBusController busController;

@@ -309,7 +309,7 @@ public partial class ARM_EthosU55
 
             result.Addresses[tile] = address;
             result.BufferOffsets[tile] = start;
-            result.Buffers[tile] = sysbus.ReadBytes(address, (int)length);
+            result.Buffers[tile] = BusController.ReadBytes(address, (int)length);
         }
 
         tiles = result;
@@ -334,7 +334,7 @@ public partial class ARM_EthosU55
                     // NHCWB16 writes whole 16-channel bricks, including the
                     // padding channels of a partial final brick.
                     var count = channelsPerWrite * elementBytes;
-                    sysbus.WriteBytes(tiles.Buffers[tile], tiles.Addresses[tile] + (ulong)offset, (int)offset, count);
+                    BusController.WriteBytes(tiles.Buffers[tile], tiles.Addresses[tile] + (ulong)offset, (int)offset, count);
                 }
             }
         }
@@ -535,7 +535,7 @@ public partial class ARM_EthosU55
 
         // OPTIMIZATION: Dense RAM outputs already use physical layout; flush once instead of once per pixel/brick.
         this.DebugLog("Writing contiguous {0} feature map: {1} bytes", tiles.Map, buffer.Length);
-        sysbus.WriteBytes(buffer, tiles.Addresses[0]);
+        BusController.WriteBytes(buffer, tiles.Addresses[0]);
         return true;
     }
 

@@ -35,14 +35,14 @@ namespace Antmicro.Renode.Peripherals.Timers
         partial void SiLabs_TIMER_1_Constructor()
         {
             // Frequency and limit are replaced when the timer starts.
-            timer = new LimitTimer(machine.ClockSource, 1, this, "timer", 0xFFFFFFFFUL, direction: Direction.Ascending,
+            timer = new LimitTimer(Machine.ClockSource, 1, this, "timer", 0xFFFFFFFFUL, direction: Direction.Ascending,
                                    enabled: false, workMode: WorkMode.OneShot, eventEnabled: true, autoUpdate: true);
             timer.LimitReached += OnTimerLimitReached;
 
             channels = new CompareChannel[NumberOfChannels];
             for(uint i = 0; i < NumberOfChannels; i++)
             {
-                channels[i] = new CompareChannel(machine, this, i);
+                channels[i] = new CompareChannel(Machine, this, i);
             }
 
             IRQ = new GPIO();
@@ -194,7 +194,7 @@ namespace Antmicro.Renode.Peripherals.Timers
 
         private void UpdateInterrupts()
         {
-            machine.ClockSource.ExecuteInLock(delegate
+            Machine.ClockSource.ExecuteInLock(delegate
             {
                 var irq = (ien_of_bit.Value && if_of_bit.Value)
                           || (ien_uf_bit.Value && if_uf_bit.Value)
@@ -367,7 +367,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             {
                 return;
             }
-            var emu = machine.GetPeripheralsOfType<ISiLabs_Emu>().FirstOrDefault();
+            var emu = Machine.GetPeripheralsOfType<ISiLabs_Emu>().FirstOrDefault();
             if(emu == null)
             {
                 return;
@@ -420,7 +420,7 @@ namespace Antmicro.Renode.Peripherals.Timers
 
         private bool TrySyncTime()
         {
-            if(machine.TryGetCurrentCPU(out var cpu))
+            if(Machine.TryGetCurrentCPU(out var cpu))
             {
                 cpu.SyncTime();
                 return true;

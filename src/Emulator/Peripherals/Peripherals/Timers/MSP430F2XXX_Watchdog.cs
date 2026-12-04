@@ -104,7 +104,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 return;
             }
 
-            machine.RequestReset();
+            Machine.RequestReset();
         }
 
         private void DefineRegisters()
@@ -127,7 +127,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                     {
                         if(value != WatchdogPassword)
                         {
-                            machine.RequestReset();
+                            Machine.RequestReset();
                         }
                     })
             ;

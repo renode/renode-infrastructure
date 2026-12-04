@@ -300,10 +300,10 @@ namespace Antmicro.Renode.Peripherals.CPU
             switch(width)
             {
             case RiscVAtomicInstructionWidth.Word:
-                memoryValue = AttachedCPU.GetMachine().SystemBus.ReadDoubleWord(address, AttachedCPU);
+                memoryValue = AttachedCPU.Bus.ReadDoubleWord(address, AttachedCPU);
                 break;
             case RiscVAtomicInstructionWidth.DoubleWord:
-                memoryValue = AttachedCPU.GetMachine().SystemBus.ReadQuadWord(address, AttachedCPU);
+                memoryValue = AttachedCPU.Bus.ReadQuadWord(address, AttachedCPU);
                 break;
             case RiscVAtomicInstructionWidth.QuadWord:
                 throw new NotImplementedException("Support for 128-bit AMO execution tracing not yet implemented");

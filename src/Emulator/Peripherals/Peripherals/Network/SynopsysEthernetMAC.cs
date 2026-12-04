@@ -171,14 +171,14 @@ namespace Antmicro.Renode.Peripherals.Network
                 }
                 var bytesToWriteToBuffer1 = Math.Min(decodedDescriptor.Buffer1Size, frame.Bytes.Length - rxFrameBytesWritten);
                 this.Log(LogLevel.Noisy, $"Writing {bytesToWriteToBuffer1} bytes to receive buffer at 0x{decodedDescriptor.Buffer1Address:X}");
-                machine.SystemBus.WriteBytes(frame.Bytes, decodedDescriptor.Buffer1Address, startingIndex: rxFrameBytesWritten, count: bytesToWriteToBuffer1, context: this);
+                Machine.GetSystemBus(this).WriteBytes(frame.Bytes, decodedDescriptor.Buffer1Address, startingIndex: rxFrameBytesWritten, count: bytesToWriteToBuffer1, context: this);
                 rxFrameBytesWritten += bytesToWriteToBuffer1;
 
                 if(!decodedDescriptor.SecondAddressChained)
                 {
                     var bytesToWriteToBuffer2 = Math.Min(decodedDescriptor.Buffer2Size, frame.Bytes.Length - rxFrameBytesWritten);
                     this.Log(LogLevel.Noisy, $"Writing {bytesToWriteToBuffer2} bytes to receive buffer 2 at 0x{decodedDescriptor.Buffer2Address:X}");
-                    machine.SystemBus.WriteBytes(frame.Bytes, decodedDescriptor.Buffer2Address, startingIndex: rxFrameBytesWritten, count: bytesToWriteToBuffer2, context: this);
+                    Machine.GetSystemBus(this).WriteBytes(frame.Bytes, decodedDescriptor.Buffer2Address, startingIndex: rxFrameBytesWritten, count: bytesToWriteToBuffer2, context: this);
                     rxFrameBytesWritten += bytesToWriteToBuffer2;
                 }
 
@@ -304,11 +304,11 @@ namespace Antmicro.Renode.Peripherals.Network
 
             dmaTransmitProcessState.Value = TxStates.ReadingData;
             this.Log(LogLevel.Noisy, $"Adding {decodedDescriptor.Buffer1Size} bytes from 0x{decodedDescriptor.Buffer1Address:X} to transmit packet data");
-            txFrameState.PartialBytes.AddRange(machine.SystemBus.ReadBytes(decodedDescriptor.Buffer1Address, decodedDescriptor.Buffer1Size, context: this));
+            txFrameState.PartialBytes.AddRange(Machine.GetSystemBus(this).ReadBytes(decodedDescriptor.Buffer1Address, decodedDescriptor.Buffer1Size, context: this));
             if(!decodedDescriptor.SecondAddressChained)
             {
                 this.Log(LogLevel.Noisy, $"Adding {decodedDescriptor.Buffer2Size} bytes from 0x{decodedDescriptor.Buffer2Address:X} to transmit packet data");
-                txFrameState.PartialBytes.AddRange(machine.SystemBus.ReadBytes(decodedDescriptor.Buffer2Address, decodedDescriptor.Buffer2Size, context: this));
+                txFrameState.PartialBytes.AddRange(Machine.GetSystemBus(this).ReadBytes(decodedDescriptor.Buffer2Address, decodedDescriptor.Buffer2Size, context: this));
             }
 
             if(decodedDescriptor.FirstSegment)
@@ -999,8 +999,7 @@ namespace Antmicro.Renode.Peripherals.Network
         {
             public DMADescriptor(SynopsysEthernetMAC parent, uint address, uint wordsCount = 4)
             {
-                bus = parent.machine.SystemBus;
-                context = parent;
+                this.parent = parent;
                 Size = wordsCount * sizeof(uint);
                 Address = address;
                 bytes = new byte[Size];
@@ -1008,12 +1007,12 @@ namespace Antmicro.Renode.Peripherals.Network
 
             public void Fetch()
             {
-                bus.ReadBytes(Address, bytes.Length, bytes, 0, true, context);
+                parent.BusController.ReadBytes(Address, bytes.Length, bytes, 0, true, parent);
             }
 
             public virtual void Write()
             {
-                bus.WriteBytes(bytes, Address, context: context);
+                parent.BusController.WriteBytes(bytes, Address, context: parent);
             }
 
             public void SetDescriptor(object structure)
@@ -1046,8 +1045,7 @@ namespace Antmicro.Renode.Peripherals.Network
             public uint Address { get; private set; }
 
             protected byte[] bytes;
-            protected readonly IPeripheral context;
-            protected readonly IBusController bus;
+            protected readonly SynopsysEthernetMAC parent;
 
             private T GetDescriptor<T>()
             {

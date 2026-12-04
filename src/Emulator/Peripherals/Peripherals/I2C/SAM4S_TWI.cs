@@ -73,6 +73,8 @@ namespace Antmicro.Renode.Peripherals.I2C
 
         public TransferType DmaWriteAccessWidth => TransferType.Byte;
 
+        public IBusController BusController => machine.GetSystemBus(this);
+
         private void DefineRegisters()
         {
             Registers.Control.Define(this)

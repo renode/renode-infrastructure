@@ -1,6 +1,6 @@
 ﻿<#
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -30,15 +30,14 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
-    public sealed class BitBanding : IBytePeripheral, IWordPeripheral, IDoubleWordPeripheral
+    public sealed class BitBanding : BasicBusPeripheral, IBytePeripheral, IWordPeripheral, IDoubleWordPeripheral
     {
-        public BitBanding(IMachine machine, ulong peripheralBase)
+        public BitBanding(IMachine machine, ulong peripheralBase) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             this.peripheralBase = peripheralBase;
         }
 
-        public void Reset()
+        public override void Reset()
         {
             // nothing happens
         }
@@ -55,7 +54,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public <#= type #> Read<#= name #>(long offset)
         {
             var realAddress = GetBitBandAddress(offset) & ~<#= realAddressMask #>UL;
-            var readValue = sysbus.Read<#= name #>(realAddress);
+            var readValue = BusController.Read<#= name #>(realAddress);
             var bitNumber = (int)(offset >> 2) & <#= bitNumberMask #>;
             return (<#= type #>)((readValue >> bitNumber) & 1);
         }
@@ -63,7 +62,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         public void Write<#= name #>(long offset, <#= type #> value)
         {
             var realAddress = GetBitBandAddress(offset) & ~<#= realAddressMask #>UL;
-            var readValue = sysbus.Read<#= name #>(realAddress);
+            var readValue = BusController.Read<#= name #>(realAddress);
             var bitNumber = (int)(offset >> 2) & <#= bitNumberMask #>;
             var mask = (1 << bitNumber);
             if((value & 1) == 1)
@@ -74,7 +73,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 readValue &= (<#= type #>)~mask;
             }
-            sysbus.Write<#= name #>(realAddress, readValue);
+            BusController.Write<#= name #>(realAddress, readValue);
         }
 
 <#
@@ -87,7 +86,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             return retval;
         }
 
-        private readonly IBusController sysbus;
         private readonly ulong peripheralBase;
     }
 }

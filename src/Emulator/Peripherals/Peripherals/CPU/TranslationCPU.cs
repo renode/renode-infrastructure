@@ -954,7 +954,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         public override ulong ExecutedInstructions { get { return TlibGetTotalExecutedInstructions(); } }
 
-        public int Slot { get { if(!slot.HasValue) slot = machine.SystemBus.GetCPUSlot(this); return slot.Value; } private set { slot = value; } }
+        public int Slot { get { if(!slot.HasValue) slot = Bus.GetCPUSlot(this); return slot.Value; } private set { slot = value; } }
 
         public string LogFile
         {
@@ -1218,7 +1218,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     // duplicating the access' side effect.
                     return guard.InterruptTransaction
                         ? 0
-                        : (ulong)machine.SystemBus.ReadByte(offset, this, cpuState);
+                        : (ulong)Bus.ReadByte(offset, this, cpuState);
                 }
             }
             catch(BusAccessException exception)
@@ -1243,7 +1243,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     // duplicating the access' side effect.
                     return guard.InterruptTransaction
                         ? 0
-                        : (ulong)machine.SystemBus.ReadWord(offset, this, cpuState);
+                        : (ulong)Bus.ReadWord(offset, this, cpuState);
                 }
             }
             catch(BusAccessException exception)
@@ -1268,7 +1268,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     // duplicating the access' side effect.
                     return guard.InterruptTransaction
                         ? 0
-                        : machine.SystemBus.ReadDoubleWord(offset, this, cpuState);
+                        : Bus.ReadDoubleWord(offset, this, cpuState);
                 }
             }
             catch(BusAccessException exception)
@@ -1293,7 +1293,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     // duplicating the access' side effect.
                     return guard.InterruptTransaction
                         ? 0
-                        : machine.SystemBus.ReadQuadWord(offset, this, cpuState);
+                        : Bus.ReadQuadWord(offset, this, cpuState);
                 }
             }
             catch(BusAccessException exception)
@@ -1318,7 +1318,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     // duplicating the access' side effect.
                     if(!guard.InterruptTransaction)
                     {
-                        machine.SystemBus.WriteByte(offset, unchecked((byte)value), this, cpuState);
+                        Bus.WriteByte(offset, unchecked((byte)value), this, cpuState);
                     }
                 }
             }
@@ -1343,7 +1343,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     // duplicating the access' side effect.
                     if(!guard.InterruptTransaction)
                     {
-                        machine.SystemBus.WriteWord(offset, unchecked((ushort)value), this, cpuState);
+                        Bus.WriteWord(offset, unchecked((ushort)value), this, cpuState);
                     }
                 }
             }
@@ -1368,7 +1368,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     // duplicating the access' side effect.
                     if(!guard.InterruptTransaction)
                     {
-                        machine.SystemBus.WriteDoubleWord(offset, (uint)value, this, cpuState);
+                        Bus.WriteDoubleWord(offset, (uint)value, this, cpuState);
                     }
                 }
             }
@@ -1393,7 +1393,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     // duplicating the access' side effect.
                     if(!guard.InterruptTransaction)
                     {
-                        machine.SystemBus.WriteQuadWord(offset, value, this, cpuState);
+                        Bus.WriteQuadWord(offset, value, this, cpuState);
                     }
                 }
             }
@@ -1575,7 +1575,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         [Export]
         private void InvalidateTbInOtherCpus(IntPtr start, IntPtr end)
         {
-            var otherCpus = machine.SystemBus.GetCPUs().OfType<TranslationCPU>().Where(x => x != this);
+            var otherCpus = Bus.GetCPUs().OfType<TranslationCPU>().Where(x => x != this);
             foreach(var cpu in otherCpus)
             {
                 cpu.OrderTranslationBlocksInvalidation(start, end);
@@ -2474,7 +2474,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             private bool ExecuteWatchpoints(ulong address, SysbusAccessWidth width, ulong? value)
             {
                 Initialize();
-                if(!parent.machine.SystemBus.TryGetWatchpointsAt(address, value.HasValue ? Access.Write : Access.Read, out var watchpoints))
+                if(!parent.Bus.TryGetWatchpointsAt(address, value.HasValue ? Access.Write : Access.Read, out var watchpoints))
                 {
                     return true;
                 }

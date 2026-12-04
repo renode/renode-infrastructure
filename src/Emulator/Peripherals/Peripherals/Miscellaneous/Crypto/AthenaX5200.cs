@@ -1,5 +1,5 @@
 ﻿//
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -14,16 +14,18 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
 {
-    public class AthenaX5200 : IDoubleWordPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IKnownSize
+    public class AthenaX5200 : IDoubleWordPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IKnownSize, IHasBusController
     {
         public AthenaX5200(IMachine machine)
         {
+            Machine = machine;
+
             memoryManager = new InternalMemoryManager();
             RegistersCollection = new DoubleWordRegisterCollection(this);
             rsaServiceProvider = new RSAServiceProvider(memoryManager);
-            aesServiceProvider = new AESServiceProvider(memoryManager, machine.GetSystemBus(this));
-            msgAuthServiceProvider = new MessageAuthenticationServiceProvider(memoryManager, machine.GetSystemBus(this));
-            dsaServiceProvider = new DSAServiceProvider(memoryManager, machine.GetSystemBus(this));
+            aesServiceProvider = new AESServiceProvider(memoryManager, this);
+            msgAuthServiceProvider = new MessageAuthenticationServiceProvider(memoryManager, this);
+            dsaServiceProvider = new DSAServiceProvider(memoryManager, this);
 
             Registers.CSR.Define(this)
                 .WithFlag(0,
@@ -117,9 +119,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
             coreReset = false;
         }
 
+        public IBusController BusController => Machine.GetSystemBus(this);
+
         public long Size => 0x1000000;
 
         public DoubleWordRegisterCollection RegistersCollection { get; }
+
+        public IMachine Machine { get; }
 
         private void EmptyHandler()
         {

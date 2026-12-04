@@ -277,7 +277,7 @@ namespace Antmicro.Renode.Utilities.GDB
                     case BreakpointType.ReadWatchpoint:
                     case BreakpointType.HardwareBreakpoint:
                     case BreakpointType.MemoryBreakpoint:
-                        if(commandsManager.Machine.SystemBus.IsMultiCore)
+                        if(cpuSupportingGdb.Bus.IsMultiCore)
                         {
                             commandsManager.SelectCpuForDebugging(cpuSupportingGdb);
                             ctx.Send(new Packet(PacketData.StopReply(args.BreakpointType.Value, commandsManager.ManagedCpus[cpuSupportingGdb], args.Address)));
@@ -321,7 +321,7 @@ namespace Antmicro.Renode.Utilities.GDB
                         // Fallthrough to actually send the stop message
                     }
 
-                    if(commandsManager.Machine.SystemBus.IsMultiCore)
+                    if(cpuSupportingGdb.Bus.IsMultiCore)
                     {
                         if(sendStopResponse)
                         {
@@ -335,7 +335,7 @@ namespace Antmicro.Renode.Utilities.GDB
                     }
                     return;
                 case HaltReason.Step:
-                    if(commandsManager.Machine.SystemBus.IsMultiCore)
+                    if(cpuSupportingGdb.Bus.IsMultiCore)
                     {
                         commandsManager.SelectCpuForDebugging(cpuSupportingGdb);
                         ctx.Send(new Packet(PacketData.StopReply(TrapSignal, commandsManager.ManagedCpus[cpuSupportingGdb])));

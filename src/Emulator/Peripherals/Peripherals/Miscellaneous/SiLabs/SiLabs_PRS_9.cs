@@ -72,7 +72,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     // Unsubscribe from all events then subscribe to sysrtc group0 channel 0 compare event
                     this.Log(LogLevel.Info, "Subscribing to Sysrtc CompareMatchGroup0Channel0 event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         sysrtc.CompareMatchGroup0Channel0 += asyncSignalHandlers[index];
@@ -82,7 +82,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     // Unsubscribe from all events then subscribe to sysrtc group0 channel 1 compare event
                     this.Log(LogLevel.Debug, "Subscribing to Sysrtc CompareMatchGroup0Channel1 event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         sysrtc.CompareMatchGroup0Channel1 += asyncSignalHandlers[index];
@@ -92,7 +92,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     // Unsubscribe from all events then subscribe to sysrtc group0 channel 0 compare event
                     this.Log(LogLevel.Debug, "Subscribing to Sysrtc CompareMatchGroup1Channel0 event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         sysrtc.CompareMatchGroup1Channel0 += asyncSignalHandlers[index];
@@ -102,7 +102,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     // Unsubscribe from all events then subscribe to sysrtc group0 channel 0 compare event
                     this.Log(LogLevel.Debug, "Subscribing to Sysrtc CompareMatchGroup1Channel1 event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         sysrtc.CompareMatchGroup1Channel1 += asyncSignalHandlers[index];
@@ -119,7 +119,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     // Unsubscribe from all events then subscribe to hfxo enabled event
                     this.Log(LogLevel.Debug, "Subscribing to Hfxo HfxoEnabled event on channel {0}", index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         hfxo.HfxoEnabled += asyncSignalHandlers[index];
@@ -138,7 +138,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     uint cc = sigsel - (uint)ProtimerLSignalSelect.Cc0;
                     // Unsubscribe from all events then subscribe to PROTIMERL CC enabled event
                     this.Log(LogLevel.Debug, "Subscribing to PROTIMERL CC{0} event on channel {1}", cc, index);
-                    machine.ClockSource.ExecuteInLock(delegate
+                    Machine.ClockSource.ExecuteInLock(delegate
                     {
                         UnsubscribeFromAllEvents(index);
                         lpw.PROTIMER_CaptureComparePrsEvent[cc] += asyncSignalHandlers[index];

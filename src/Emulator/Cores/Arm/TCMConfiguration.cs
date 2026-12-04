@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -16,7 +16,7 @@ namespace Antmicro.Renode.Peripherals.CPU
     {
         public static bool TryCreate(ICPU cpu, IMemory memory, uint regionIndex, out TCMConfiguration configuration, uint interfaceIndex = 0, bool el01Enabled = true, bool el2Enabled = true)
         {
-            if(!TCMConfiguration.TryFindRegistrationAddress(cpu.GetMachine().SystemBus, cpu, memory, out var address))
+            if(!TCMConfiguration.TryFindRegistrationAddress(cpu.Bus, cpu, memory, out var address))
             {
                 configuration = default(TCMConfiguration);
                 return false;

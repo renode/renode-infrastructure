@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -33,7 +33,7 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
 
             foreach(var access in accesses)
             {
-                if(manager.Machine.SystemBus.WhatIsAt(access.Address, context: manager.Cpu) == null)
+                if(manager.Cpu.Bus.WhatIsAt(access.Address, context: manager.Cpu) == null)
                 {
                     return PacketData.ErrorReply(Error.BadAddress);
                 }
@@ -45,23 +45,23 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
                     switch(access.Length)
                     {
                     case 1:
-                        val = manager.Machine.SystemBus.ReadByte(access.Address, context: manager.Cpu);
+                        val = manager.Cpu.Bus.ReadByte(access.Address, context: manager.Cpu);
                         data = BytesFromValue(val, access.Length);
                         break;
                     case 2:
-                        val = manager.Machine.SystemBus.ReadWord(access.Address, context: manager.Cpu);
+                        val = manager.Cpu.Bus.ReadWord(access.Address, context: manager.Cpu);
                         data = BytesFromValue(val, access.Length);
                         break;
                     case 4:
-                        val = manager.Machine.SystemBus.ReadDoubleWord(access.Address, context: manager.Cpu);
+                        val = manager.Cpu.Bus.ReadDoubleWord(access.Address, context: manager.Cpu);
                         data = BytesFromValue(val, access.Length);
                         break;
                     case 8:
-                        val = manager.Machine.SystemBus.ReadQuadWord(access.Address, context: manager.Cpu);
+                        val = manager.Cpu.Bus.ReadQuadWord(access.Address, context: manager.Cpu);
                         data = BytesFromValue(val, access.Length);
                         break;
                     default:
-                        data = manager.Machine.SystemBus.ReadBytes(access.Address, (int)access.Length, context: manager.Cpu);
+                        data = manager.Cpu.Bus.ReadBytes(access.Address, (int)access.Length, context: manager.Cpu);
                         break;
                     }
                 }

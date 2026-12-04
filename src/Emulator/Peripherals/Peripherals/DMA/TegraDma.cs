@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -14,9 +14,9 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public sealed class TegraDma : IDoubleWordPeripheral, IKnownSize, INumberedGPIOOutput
+    public sealed class TegraDma : BasicBusPeripheral, IDoubleWordPeripheral, IKnownSize, INumberedGPIOOutput
     {
-        public TegraDma(IMachine machine)
+        public TegraDma(IMachine machine) : base(machine)
         {
             dmaEngine = new DmaEngine(machine.GetSystemBus(this));
             channels = new Channel[ChannelNo];
@@ -79,7 +79,7 @@ namespace Antmicro.Renode.Peripherals.DMA
             }
         }
 
-        public void Reset()
+        public override void Reset()
         {
             enabled = false;
             counterRegister = 0;

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -235,7 +235,7 @@ namespace Antmicro.Renode.Peripherals.Analog
             if(adcOn.Value)
             {
                 this.Log(LogLevel.Debug, "Starting conversion time={0}",
-                      machine.ElapsedVirtualTime.TimeElapsed);
+                      Machine.ElapsedVirtualTime.TimeElapsed);
 
                 // Enable timer, which will simulate conversion being performed.
                 samplingTimer.Enabled = true;
@@ -249,7 +249,7 @@ namespace Antmicro.Renode.Peripherals.Analog
         private void OnConversionFinished()
         {
             this.Log(LogLevel.Debug, "OnConversionFinished: time={0} channel={1}",
-                  machine.ElapsedVirtualTime.TimeElapsed,
+                  Machine.ElapsedVirtualTime.TimeElapsed,
                   currentChannelIdx);
 
             // Set data register and trigger DMA request

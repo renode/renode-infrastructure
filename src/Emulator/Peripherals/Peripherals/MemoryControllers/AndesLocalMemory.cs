@@ -17,7 +17,7 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.MemoryControllers;
 
-public class AndesLocalMemory : IPeripheral
+public class AndesLocalMemory : IPeripheral, IHasBusController
 {
     public AndesLocalMemory(IMachine machine, BaseRiscV cpu, MappedMemory? instructionMemory = null, MappedMemory? dataMemory = null,
         ulong instructionAddress = 0, ulong dataAddress = 0x200000,
@@ -50,7 +50,7 @@ public class AndesLocalMemory : IPeripheral
             ValidateSystemMemoryRange(systemMemory, systemAddress, dataAddress, dataMemory.Size);
         }
 
-        this.sysbus = (SystemBus)machine.SystemBus;
+        this.Machine = machine;
         this.cpu = cpu;
         this.instructionMemory = instructionMemory;
         this.dataMemory = dataMemory;
@@ -59,19 +59,30 @@ public class AndesLocalMemory : IPeripheral
         this.systemMemory = systemMemory;
         this.systemAddress = systemAddress;
 
-        // Register twice to keep the storage alive when the last address mapping is removed.
-        if(instructionMemory != null)
+        // Memories registration has to be deferred until this peripheral gets registered to lookup bus controller.
+        void registerMemories(IMachine _, PeripheralsChangedEventArgs changedEventArgs)
         {
-            sysbus.Register((IPeripheral)instructionMemory, NullRegistrationPoint.Instance);
+            if(changedEventArgs.Peripheral != this || changedEventArgs is not PeripheralsAddedEventArgs addedEventArgs)
+            {
+                return;
+            }
+            machine.PeripheralsChanged -= registerMemories;
+
+            // Register twice to keep the storage alive when the last address mapping is removed.
+            if(instructionMemory != null)
+            {
+                BusController.Register((IPeripheral)instructionMemory, NullRegistrationPoint.Instance);
+            }
+            if(dataMemory != null)
+            {
+                BusController.Register((IPeripheral)dataMemory, NullRegistrationPoint.Instance);
+            }
+            if(systemMemory != null)
+            {
+                BusController.Register((IPeripheral)systemMemory, NullRegistrationPoint.Instance);
+            }
         }
-        if(dataMemory != null)
-        {
-            sysbus.Register((IPeripheral)dataMemory, NullRegistrationPoint.Instance);
-        }
-        if(systemMemory != null)
-        {
-            sysbus.Register((IPeripheral)systemMemory, NullRegistrationPoint.Instance);
-        }
+        machine.PeripheralsChanged += registerMemories;
 
         if(instructionMemory != null)
         {
@@ -104,6 +115,10 @@ public class AndesLocalMemory : IPeripheral
     public bool InstructionMemoryEnabled => instructionEnabled?.Value ?? false;
 
     public bool DataMemoryEnabled => dataEnabled?.Value ?? false;
+
+    public IBusController BusController => Machine.GetSystemBus(this);
+
+    public IMachine Machine { get; }
 
     private static ulong GetConfiguration(MappedMemory? memory, ulong address, bool eccEnabled)
     {
@@ -151,7 +166,7 @@ public class AndesLocalMemory : IPeripheral
     {
         var desiredMemory = enabled ? localMemory : systemMemory;
         var size = (ulong)localMemory.Size;
-        var current = sysbus.WhatIsAt(address);
+        var current = BusController.WhatIsAt(address);
         if(current != null && ((current.Peripheral != localMemory && current.Peripheral != systemMemory)
             || current.RegistrationPoint.Range != new Range(address, size)
             || current.RegistrationPoint.Offset != (current.Peripheral == localMemory ? 0 : address - systemAddress)))
@@ -164,15 +179,16 @@ public class AndesLocalMemory : IPeripheral
             return;
         }
 
-        using(sysbus.Machine.ObtainPausedState(true))
+        using(Machine.ObtainPausedState(true))
         {
             if(current != null)
             {
-                sysbus.Unregister(current);
+                // Bus needs to be casted here because of ambiguity in `IRegisterablePeripheral<...>.Unregister` methods.
+                ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)BusController).Unregister(current.Peripheral);
             }
             if(desiredMemory != null)
             {
-                sysbus.Register(desiredMemory, new BusRangeRegistration(address, size, enabled ? 0 : address - systemAddress));
+                BusController.Register(desiredMemory, new BusRangeRegistration(address, size, enabled ? 0 : address - systemAddress));
             }
             // The same guest address can now contain different instructions. Request a return
             // from the current block before discarding translations when called from a CSR.
@@ -180,7 +196,6 @@ public class AndesLocalMemory : IPeripheral
         }
     }
 
-    private readonly SystemBus sysbus;
     private readonly BaseRiscV cpu;
     private readonly MappedMemory? instructionMemory;
     private readonly MappedMemory? dataMemory;

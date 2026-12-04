@@ -1,5 +1,5 @@
 ﻿//
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -102,7 +102,7 @@ namespace Antmicro.Renode.Peripherals.Sound
         private void StartPDMThread()
         {
             StopPDMThread();
-            sampleThread = machine.ObtainManagedThread(InputSamples, 1);
+            sampleThread = Machine.ObtainManagedThread(InputSamples, 1);
             sampleThread.Start();
         }
 
@@ -175,7 +175,7 @@ namespace Antmicro.Renode.Peripherals.Sound
 
             var data = new byte[preparedDoubleWords.Length * 4];
             System.Buffer.BlockCopy(preparedDoubleWords, 0, data, 0, preparedDoubleWords.Length * 4);
-            sysbus.WriteBytes(data, dmac0DestAddr.Value);
+            BusController.WriteBytes(data, dmac0DestAddr.Value);
 
             IRQ.Blink();
         }

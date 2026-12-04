@@ -175,7 +175,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 this.Log(LogLevel.Warning, "Reseting machine");
                 resetRequested = true;
                 UpdateEnabled();
-                machine.RequestReset();
+                Machine.RequestReset();
             }
         }
 

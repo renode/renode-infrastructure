@@ -89,7 +89,7 @@ namespace Antmicro.Renode.Peripherals.DMA
 
         private ICPU GetCurrentCPUOrNull()
         {
-            if(!sysbus.TryGetCurrentCPU(out var cpu))
+            if(!BusController.TryGetCurrentCPU(out var cpu))
             {
                 return null;
             }
@@ -1107,8 +1107,8 @@ namespace Antmicro.Renode.Peripherals.DMA
                 Parent = parent;
                 this.Index = index;
                 DescriptorChangeableRegisters = new DoubleWordRegister[TransferDescriptorRegistersCount];
-                var dmaThreadName = $"{parent.machine}.{nameof(parent)}.channel[{index}]";
-                dmaThread = parent.machine.ObtainManagedThread(delegate { }, DmaTransferInterval,
+                var dmaThreadName = $"{parent.Machine}.{nameof(parent)}.channel[{index}]";
+                dmaThread = parent.Machine.ObtainManagedThread(delegate { }, DmaTransferInterval,
                     // The Dma action is intentionally handled inside `stopCondition`, since each `DmaTick` determines whether processing should continue.
                     stopCondition: () =>
                     {
@@ -1412,13 +1412,13 @@ namespace Antmicro.Renode.Peripherals.DMA
                 switch(transferType)
                 {
                 case TransferType.Byte:
-                    return Parent.sysbus.ReadByte(address, context);
+                    return Parent.BusController.ReadByte(address, context);
                 case TransferType.Word:
-                    return Parent.sysbus.ReadWord(address, context);
+                    return Parent.BusController.ReadWord(address, context);
                 case TransferType.DoubleWord:
-                    return Parent.sysbus.ReadDoubleWord(address, context);
+                    return Parent.BusController.ReadDoubleWord(address, context);
                 case TransferType.QuadWord:
-                    return Parent.sysbus.ReadQuadWord(address, context);
+                    return Parent.BusController.ReadQuadWord(address, context);
                 default:
                     Parent.WarningLog("Channel #{0}: Requested read transfer type: {1} is not supported",
                         Index, transferType);
@@ -1431,16 +1431,16 @@ namespace Antmicro.Renode.Peripherals.DMA
                 switch(transferType)
                 {
                 case TransferType.Byte:
-                    Parent.sysbus.WriteByte(address, (byte)value, context);
+                    Parent.BusController.WriteByte(address, (byte)value, context);
                     break;
                 case TransferType.Word:
-                    Parent.sysbus.WriteWord(address, (ushort)value, context);
+                    Parent.BusController.WriteWord(address, (ushort)value, context);
                     break;
                 case TransferType.DoubleWord:
-                    Parent.sysbus.WriteDoubleWord(address, (uint)value, context);
+                    Parent.BusController.WriteDoubleWord(address, (uint)value, context);
                     break;
                 case TransferType.QuadWord:
-                    Parent.sysbus.WriteQuadWord(address, value, context);
+                    Parent.BusController.WriteQuadWord(address, value, context);
                     break;
                 default:
                     Parent.WarningLog("Channel #{0}: Requested write transfer type: {1} is not supported",
@@ -1472,9 +1472,9 @@ namespace Antmicro.Renode.Peripherals.DMA
 
             private bool TryLoadTransferDescriptor(ulong descriptorPointer)
             {
-                var descriptorHeader = Parent.sysbus.ReadDoubleWord(descriptorPointer, context);
+                var descriptorHeader = Parent.BusController.ReadDoubleWord(descriptorPointer, context);
                 var descriptor = new TransferDescriptor(this) { Header = descriptorHeader };
-                var buffer = Parent.sysbus.ReadBytes(
+                var buffer = Parent.BusController.ReadBytes(
                     descriptorPointer, Packet.CalculateLength(descriptor), context: context);
                 if(!Packet.TryDecodeInto(buffer, ref descriptor))
                 {

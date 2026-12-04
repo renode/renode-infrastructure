@@ -580,7 +580,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 }
 
                 string symbol;
-                bool symbolFound = (parent.machine.SystemBus.TryFindSymbolAt(currentAddress, out symbol, out var _)
+                bool symbolFound = (parent.machine.GetSystemBus(parent).TryFindSymbolAt(currentAddress, out symbol, out var _)
                                     && !symbol.Contains("guessed"));
                 if(deferStart)
                 {
@@ -639,7 +639,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 var l = (int)parent.Field_2.Value - (int)Field_3.Value;
                 var b = 28 - (int)parent.Field_2.Value;
 
-                uint word = parent.machine.SystemBus.ReadDoubleWord(currentAddress);
+                uint word = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress);
                 uint offset = word & GetMask(o, 0);
                 uint lengthOrOpExt = (word & GetMask(l, o)) >> o;
                 uint baseAddressIndex = (word & GetMask(b, o+l)) >> (o+l);
@@ -658,8 +658,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     bool moveDestination = (opCode == Enumeration_D.EnumerationDValue0);
                     for(uint i = 0; i < lengthOrOpExt; i++)
                     {
-                        uint dataWord = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4 + i*4);
-                        parent.machine.SystemBus.WriteDoubleWord(targetAddress + (moveDestination ? i * 4 : 0), dataWord);
+                        uint dataWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4 + i*4);
+                        parent.machine.GetSystemBus(parent).WriteDoubleWord(targetAddress + (moveDestination ? i * 4 : 0), dataWord);
                     }
                     newCurrentAddress = currentAddress + 4 + lengthOrOpExt * 4;
                     break;
@@ -672,30 +672,30 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     if(Field_9.Value)
                     {
                         srcBaseAddress = targetAddress;
-                        destBaseAddress = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                        destBaseAddress = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                     }
                     else
                     {
-                        srcBaseAddress = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                        srcBaseAddress = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                         destBaseAddress = targetAddress;
                     }
                     for(uint i = 0; i < lengthOrOpExt; i++)
                     {
-                        uint dataWord = parent.machine.SystemBus.ReadDoubleWord(srcBaseAddress + i*4);
-                        parent.machine.SystemBus.WriteDoubleWord(destBaseAddress + i * 4, dataWord);
+                        uint dataWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(srcBaseAddress + i*4);
+                        parent.machine.GetSystemBus(parent).WriteDoubleWord(destBaseAddress + i * 4, dataWord);
                     }
                     newCurrentAddress = currentAddress + 4 + lengthOrOpExt * 4;
                     break;
                 }
                 case Enumeration_D.EnumerationDValue6:
                 {
-                    uint srcBaseAddress = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                    uint srcBaseAddress = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                     uint destBaseAddress = targetAddress;
 
                     for(uint i = 0; i < lengthOrOpExt; i++)
                     {
-                        uint dataWord = parent.machine.SystemBus.ReadDoubleWord(srcBaseAddress + i*4);
-                        parent.machine.SystemBus.WriteDoubleWord(destBaseAddress, dataWord);
+                        uint dataWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(srcBaseAddress + i*4);
+                        parent.machine.GetSystemBus(parent).WriteDoubleWord(destBaseAddress, dataWord);
                     }
                     newCurrentAddress = currentAddress + 4 + lengthOrOpExt * 4;
                     break;
@@ -708,17 +708,17 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                     if(Field_9.Value)
                     {
                         srcBaseAddress = targetAddress;
-                        destBaseAddress = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                        destBaseAddress = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                     }
                     else
                     {
-                        srcBaseAddress = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                        srcBaseAddress = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                         destBaseAddress = targetAddress;
                     }
                     for(uint i = 0; i < lengthOrOpExt; i++)
                     {
-                        uint dataWord = parent.machine.SystemBus.ReadDoubleWord(srcBaseAddress + i*4);
-                        parent.machine.SystemBus.WriteDoubleWord(destBaseAddress + i * 4, dataWord);
+                        uint dataWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(srcBaseAddress + i*4);
+                        parent.machine.GetSystemBus(parent).WriteDoubleWord(destBaseAddress + i * 4, dataWord);
                     }
                     newCurrentAddress = currentAddress + 8;
                     break;
@@ -727,9 +727,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     for(uint i = 0; i < lengthOrOpExt; i++)
                     {
-                        uint dataWord = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4 + i*4);
-                        uint targetWord = parent.machine.SystemBus.ReadDoubleWord(targetAddress + i*4);
-                        parent.machine.SystemBus.WriteDoubleWord(targetAddress + i * 4, dataWord & targetWord);
+                        uint dataWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4 + i*4);
+                        uint targetWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(targetAddress + i*4);
+                        parent.machine.GetSystemBus(parent).WriteDoubleWord(targetAddress + i * 4, dataWord & targetWord);
                     }
                     newCurrentAddress = currentAddress + 4 + lengthOrOpExt * 4;
                     break;
@@ -738,9 +738,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     for(uint i = 0; i < lengthOrOpExt; i++)
                     {
-                        uint dataWord = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4 + i*4);
-                        uint targetWord = parent.machine.SystemBus.ReadDoubleWord(targetAddress + i*4);
-                        parent.machine.SystemBus.WriteDoubleWord(targetAddress + i * 4, dataWord ^ targetWord);
+                        uint dataWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4 + i*4);
+                        uint targetWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(targetAddress + i*4);
+                        parent.machine.GetSystemBus(parent).WriteDoubleWord(targetAddress + i * 4, dataWord ^ targetWord);
                     }
                     newCurrentAddress = currentAddress + 4 + lengthOrOpExt * 4;
                     break;
@@ -749,16 +749,16 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     for(uint i = 0; i < lengthOrOpExt; i++)
                     {
-                        uint dataWord = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4 + i*4);
-                        uint targetWord = parent.machine.SystemBus.ReadDoubleWord(targetAddress + i*4);
-                        parent.machine.SystemBus.WriteDoubleWord(targetAddress + i * 4, dataWord | targetWord);
+                        uint dataWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4 + i*4);
+                        uint targetWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(targetAddress + i*4);
+                        parent.machine.GetSystemBus(parent).WriteDoubleWord(targetAddress + i * 4, dataWord | targetWord);
                     }
                     newCurrentAddress = currentAddress + 4 + lengthOrOpExt * 4;
                     break;
                 }
                 case Enumeration_D.EnumerationDValue4:
                 {
-                    uint time = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                    uint time = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
 
                     if(parent.Field_15.Value == TimeBase.Clock)
                     {
@@ -789,8 +789,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 }
                 case Enumeration_D.EnumerationDValue7:
                 {
-                    uint regValue = parent.machine.SystemBus.ReadDoubleWord(targetAddress);
-                    uint dataOrMask = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                    uint regValue = parent.machine.GetSystemBus(parent).ReadDoubleWord(targetAddress);
+                    uint dataOrMask = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                     bool conditionPassed = false;
 
                     switch((Enumeration_E)lengthOrOpExt)
@@ -837,7 +837,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 }
                 case Enumeration_D.EnumerationDValue8:
                 {
-                    uint dataOrMask = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                    uint dataOrMask = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                     bool conditionPassed = false;
 
                     switch((Enumeration_E)lengthOrOpExt)
@@ -885,7 +885,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 }
                 case Enumeration_D.EnumerationDValue10:
                 {
-                    uint dataWord = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                    uint dataWord = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                     if(dataWord == 0)
                     {
                         newCurrentAddress = currentAddress + 8;
@@ -917,15 +917,15 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                         throw new Exception("SEQACC: SETTRIG invalid Enumeration_E");
                     }
 
-                    uint mask = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                    uint mask = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                     parent.SetTrigger(mask, (Enumeration_E)lengthOrOpExt);
                     newCurrentAddress = currentAddress + 8;
                     break;
                 }
                 case Enumeration_D.EnumerationDValue13:
                 {
-                    uint regValue = parent.machine.SystemBus.ReadDoubleWord(targetAddress);
-                    uint dataOrMask = parent.machine.SystemBus.ReadDoubleWord(currentAddress + 4);
+                    uint regValue = parent.machine.GetSystemBus(parent).ReadDoubleWord(targetAddress);
+                    uint dataOrMask = parent.machine.GetSystemBus(parent).ReadDoubleWord(currentAddress + 4);
                     bool conditionPassed = false;
 
                     switch((Enumeration_E)lengthOrOpExt)

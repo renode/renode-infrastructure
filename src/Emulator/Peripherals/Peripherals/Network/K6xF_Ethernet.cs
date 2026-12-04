@@ -1,5 +1,5 @@
 ﻿//
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -26,7 +26,6 @@ namespace Antmicro.Renode.Peripherals.Network
     {
         public K6xF_Ethernet(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             RxIRQ = new GPIO();
             TxIRQ = new GPIO();
             PtpIRQ = new GPIO();
@@ -173,7 +172,7 @@ namespace Antmicro.Renode.Peripherals.Network
                                 this.Log(LogLevel.Warning, "Changing value of receive buffer queue base address while reception is enabled is illegal");
                                 return;
                             }
-                            rxDescriptorsQueue = new DmaBufferDescriptorsQueue<DmaRxBufferDescriptor>(sysbus, (uint)value << 2, (sb, addr) => new DmaRxBufferDescriptor(sb, addr, extendedMode.Value));
+                            rxDescriptorsQueue = new DmaBufferDescriptorsQueue<DmaRxBufferDescriptor>(this, (uint)value << 2, (parent, addr) => new DmaRxBufferDescriptor(parent, addr, extendedMode.Value));
                         })
                     .WithReservedBits(1, 1)
                     .WithReservedBits(0, 1)
@@ -187,7 +186,7 @@ namespace Antmicro.Renode.Peripherals.Network
                                 this.Log(LogLevel.Warning, "Changing value of transmit buffer descriptor ring start address while transmission is started is illegal");
                                 return;
                             }
-                            txDescriptorsQueue = new DmaBufferDescriptorsQueue<DmaTxBufferDescriptor>(sysbus, (uint)value << 2, (sb, addr) => new DmaTxBufferDescriptor(sb, addr, extendedMode.Value));
+                            txDescriptorsQueue = new DmaBufferDescriptorsQueue<DmaTxBufferDescriptor>(this, (uint)value << 2, (parent, addr) => new DmaTxBufferDescriptor(parent, addr, extendedMode.Value));
                         })
                     .WithReservedBits(1, 1)
                     .WithReservedBits(0, 1)
@@ -470,7 +469,6 @@ namespace Antmicro.Renode.Peripherals.Network
         private DmaBufferDescriptorsQueue<DmaTxBufferDescriptor> txDescriptorsQueue;
         private DmaBufferDescriptorsQueue<DmaRxBufferDescriptor> rxDescriptorsQueue;
 
-        private readonly IBusController sysbus;
         private readonly InterruptManager<Interrupts> interruptManager;
         private readonly DoubleWordRegisterCollection registers;
         private readonly object innerLock;
@@ -498,9 +496,9 @@ namespace Antmicro.Renode.Peripherals.Network
 
         private class DmaBufferDescriptorsQueue<T> where T : DmaBufferDescriptor
         {
-            public DmaBufferDescriptorsQueue(IBusController bus, uint baseAddress, Func<IBusController, uint, T> creator)
+            public DmaBufferDescriptorsQueue(K6xF_Ethernet parent, uint baseAddress, Func<K6xF_Ethernet, uint, T> creator)
             {
-                this.bus = bus;
+                this.parent = parent;
                 this.creator = creator;
                 this.baseAddress = baseAddress;
                 descriptors = new List<T>();
@@ -512,7 +510,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 if(descriptors.Count == 0)
                 {
                     // this is the first descriptor - read it from baseAddress
-                    descriptors.Add(creator(bus, baseAddress));
+                    descriptors.Add(creator(parent, baseAddress));
                     currentDescriptorIndex = 0;
                 }
                 else
@@ -524,7 +522,7 @@ namespace Antmicro.Renode.Peripherals.Network
                     }
                     else
                     {
-                        descriptors.Add(creator(bus, CurrentDescriptor.DescriptorAddress + CurrentDescriptor.SizeInBytes));
+                        descriptors.Add(creator(parent, CurrentDescriptor.DescriptorAddress + CurrentDescriptor.SizeInBytes));
                         currentDescriptorIndex++;
                     }
                 }
@@ -543,8 +541,8 @@ namespace Antmicro.Renode.Peripherals.Network
 
             private readonly List<T> descriptors;
             private readonly uint baseAddress;
-            private readonly IBusController bus;
-            private readonly Func<IBusController, uint, T> creator;
+            private readonly K6xF_Ethernet parent;
+            private readonly Func<K6xF_Ethernet, uint, T> creator;
         }
 
         private class DmaBufferDescriptor
@@ -554,7 +552,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 var tempOffset = 0UL;
                 for(var i = 0; i < words.Length; ++i)
                 {
-                    words[i] = Bus.ReadDoubleWord(DescriptorAddress + tempOffset);
+                    words[i] = Parent.BusController.ReadDoubleWord(DescriptorAddress + tempOffset);
                     tempOffset += 2;
                 }
             }
@@ -564,12 +562,12 @@ namespace Antmicro.Renode.Peripherals.Network
                 var tempOffset = 0UL;
                 foreach(var word in words)
                 {
-                    Bus.WriteDoubleWord(DescriptorAddress + tempOffset, word);
+                    Parent.BusController.WriteDoubleWord(DescriptorAddress + tempOffset, word);
                     tempOffset += 2;
                 }
             }
 
-            public IBusController Bus { get; }
+            public K6xF_Ethernet Parent { get; }
 
             public uint SizeInBytes { get; }
 
@@ -583,9 +581,9 @@ namespace Antmicro.Renode.Peripherals.Network
 
             public bool IsLast => BitHelper.IsBitSet(words[1], 11);
 
-            protected DmaBufferDescriptor(IBusController bus, uint address, bool isExtendedModeEnabled)
+            protected DmaBufferDescriptor(K6xF_Ethernet parent, uint address, bool isExtendedModeEnabled)
             {
-                Bus = bus;
+                Parent = parent;
                 DescriptorAddress = address;
                 IsExtendedModeEnabled = isExtendedModeEnabled;
                 SizeInBytes = InitWords();
@@ -645,14 +643,14 @@ namespace Antmicro.Renode.Peripherals.Network
         ///          =================================================================================
         private class DmaTxBufferDescriptor : DmaBufferDescriptor
         {
-            public DmaTxBufferDescriptor(IBusController bus, uint address, bool isExtendedModeEnabled) :
-                base(bus, address, isExtendedModeEnabled)
+            public DmaTxBufferDescriptor(K6xF_Ethernet parent, uint address, bool isExtendedModeEnabled)
+                : base(parent, address, isExtendedModeEnabled)
             {
             }
 
             public byte[] ReadBuffer()
             {
-                return Bus.ReadBytes(DataBufferAddress, Length, true);
+                return Parent.BusController.ReadBytes(DataBufferAddress, Length, true);
             }
 
             public ushort Length => (ushort)words[0];
@@ -711,8 +709,8 @@ namespace Antmicro.Renode.Peripherals.Network
         ///          =================================================================================
         private class DmaRxBufferDescriptor : DmaBufferDescriptor
         {
-            public DmaRxBufferDescriptor(IBusController bus, uint address, bool isExtendedModeEnabled) :
-                base(bus, address, isExtendedModeEnabled)
+            public DmaRxBufferDescriptor(K6xF_Ethernet parent, uint address, bool isExtendedModeEnabled)
+                : base(parent, address, isExtendedModeEnabled)
             {
             }
 
@@ -724,14 +722,14 @@ namespace Antmicro.Renode.Peripherals.Network
                 }
 
                 Length = (ushort)Length;
-                Bus.WriteBytes(bytes, DataBufferAddress, true);
+                Parent.BusController.WriteBytes(bytes, DataBufferAddress, true);
 
                 return true;
             }
 
             public byte[] ReadBuffer()
             {
-                return Bus.ReadBytes(DataBufferAddress, Length, true);
+                return Parent.BusController.ReadBytes(DataBufferAddress, Length, true);
             }
 
             public ushort Length

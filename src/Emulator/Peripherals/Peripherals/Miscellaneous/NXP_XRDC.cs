@@ -184,7 +184,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         public bool TryGetCurrentDomainId(out uint domainId)
         {
-            if(sysbus.TryGetTransactionInitiator(out var initiator))
+            if(BusController.TryGetTransactionInitiator(out var initiator))
             {
                 return TryGetDomainId(initiator, out domainId);
             }
@@ -292,7 +292,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 .WithValueField(0, 4, FieldMode.Read,
                     valueProviderCallback: _ =>
                     {
-                        if(!sysbus.TryGetTransactionInitiator(out var initiator))
+                        if(!BusController.TryGetTransactionInitiator(out var initiator))
                         {
                             this.WarningLog("Initiator not found, returning DID 0x0");
                             return 0x0;
@@ -680,7 +680,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         private IEnumerable<AccessDescriptor> GetTargetDescriptors(ulong address)
         {
-            var target = machine.SystemBus.WhatPeripheralIsAt(address);
+            var target = BusController.WhatPeripheralIsAt(address);
             if(target == null)
             {
                 return Enumerable.Empty<AccessDescriptor>();

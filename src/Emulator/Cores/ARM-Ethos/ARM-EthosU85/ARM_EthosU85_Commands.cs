@@ -56,7 +56,7 @@ public partial class ARM_EthosU85
             return;
         }
 
-        var bytes = sysbus.ReadBytes(QueueBaseAddress, (int)queueSize.Value);
+        var bytes = BusController.ReadBytes(QueueBaseAddress, (int)queueSize.Value);
 
         // QREAD points at the command being executed. Earlier commands are complete (U85 TRM 3.3.1.6).
         var lastCommandLength = 0U;
@@ -305,7 +305,7 @@ public partial class ARM_EthosU85
             return false;
         }
 
-        using(sysbus.EnterDelayedInvalidationContext())
+        using(BusController.EnterDelayedInvalidationContext())
         {
             for(ulong y = 0; y < height; y++)
             {
@@ -321,7 +321,7 @@ public partial class ARM_EthosU85
                         {
                             return false;
                         }
-                        var idx = (int)sysbus.ReadDoubleWord(idxAddress);
+                        var idx = (int)BusController.ReadDoubleWord(idxAddress);
                         idxP += 4;
                         if(idx < 0 || idx > idxMax)
                         {

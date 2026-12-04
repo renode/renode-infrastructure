@@ -19,43 +19,9 @@ using Antmicro.Renode.Peripherals.Bus;
 namespace Antmicro.Renode.Peripherals.DMA
 {
     [AllowedTranslations(AllowedTranslation.ByteToDoubleWord)]
-    public sealed class STM32DMA2D : IDoubleWordPeripheral, IKnownSize
+    public sealed class STM32DMA2D : BasicBusPeripheral, IDoubleWordPeripheral, IKnownSize
     {
-        public STM32DMA2D(IMachine machine) : this()
-        {
-            sysbus = machine.GetSystemBus(this);
-            IRQ = new GPIO();
-            Reset();
-            foregroundClut = new byte[ClutFormat.GetByteCount(ClutMaxEntries)];
-            backgroundClut = new byte[ClutFormat.GetByteCount(ClutMaxEntries)];
-        }
-
-        public void Reset()
-        {
-            registers.Reset();
-        }
-
-        public uint ReadDoubleWord(long offset)
-        {
-            return registers.Read(offset);
-        }
-
-        public void WriteDoubleWord(long offset, uint value)
-        {
-            registers.Write(offset, value);
-        }
-
-        public GPIO IRQ { get; private set; }
-
-        public long Size
-        {
-            get
-            {
-                return 0xC00;
-            }
-        }
-
-        private STM32DMA2D()
+        public STM32DMA2D(IMachine machine) : base(machine)
         {
             var controlRegister = new DoubleWordRegister(this)
                 .WithFlag(0, out startFlag, name: "Start", writeCallback: (old, @new) => { if(@new) DoTransfer(); })
@@ -129,7 +95,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                         }
 
                         var newForegroundClut = new byte[foregroundClutColorModeField.Value.ToPixelFormat().GetByteCount(foregroundClutSizeField.Value + 1)];
-                        sysbus.ReadBytes(foregroundClutMemoryAddressRegister.Value, newForegroundClut.Length, newForegroundClut, 0, true);
+                        BusController.ReadBytes(foregroundClutMemoryAddressRegister.Value, newForegroundClut.Length, newForegroundClut, 0, true);
                         fgClutConverter.Convert(newForegroundClut, null, 0xff, PixelBlendingMode.NoModification, ref foregroundClut);
                     })
                 .WithEnumField(16, 2, out foregroundAlphaMode, name: "AM", changeCallback: (_, __) => HandlePixelFormatChange())
@@ -162,7 +128,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                         }
 
                         var newBackgroundClut = new byte[backgroundClutColorModeField.Value.ToPixelFormat().GetByteCount(backgroundClutSizeField.Value + 1)];
-                        sysbus.ReadBytes(backgroundClutMemoryAddressRegister.Value, newBackgroundClut.Length, newBackgroundClut, 0, true);
+                        BusController.ReadBytes(backgroundClutMemoryAddressRegister.Value, newBackgroundClut.Length, newBackgroundClut, 0, true);
                         bgClutConverter.Convert(newBackgroundClut, null, 0xff, PixelBlendingMode.NoModification, ref backgroundClut);
                     })
                 .WithEnumField(16, 2, out backgroundAlphaMode, name: "AM", changeCallback: (_, __) => HandlePixelFormatChange())
@@ -214,7 +180,31 @@ namespace Antmicro.Renode.Peripherals.DMA
             };
 
             registers = new DoubleWordRegisterCollection(this, regs);
+
+            IRQ = new GPIO();
+            Reset();
+            foregroundClut = new byte[ClutFormat.GetByteCount(ClutMaxEntries)];
+            backgroundClut = new byte[ClutFormat.GetByteCount(ClutMaxEntries)];
         }
+
+        public override void Reset()
+        {
+            registers.Reset();
+        }
+
+        public uint ReadDoubleWord(long offset)
+        {
+            return registers.Read(offset);
+        }
+
+        public void WriteDoubleWord(long offset, uint value)
+        {
+            registers.Write(offset, value);
+        }
+
+        public GPIO IRQ { get; private set; }
+
+        public long Size => 0xC00;
 
         private void HandleOutputBufferSizeChange()
         {
@@ -286,7 +276,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                 if(outputLineOffsetField.Value == 0)
                 {
                     // we can copy everything at once - it might be faster
-                    sysbus.WriteBytes(outputBuffer, outputMemoryAddressRegister.Value);
+                    BusController.WriteBytes(outputBuffer, outputMemoryAddressRegister.Value);
                 }
                 else
                 {
@@ -295,7 +285,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                     var offset = lineWidth + outputFormat.GetByteCount(outputLineOffsetField.Value);
                     for(var line = 0u; line < numberOfLineField.Value; line++)
                     {
-                        sysbus.WriteBytes(outputBuffer, (outputMemoryAddressRegister.Value + line * offset), (int)(line * lineWidth), (long)lineWidth);
+                        BusController.WriteBytes(outputBuffer, (outputMemoryAddressRegister.Value + line * offset), (int)(line * lineWidth), (long)lineWidth);
                     }
                 }
                 break;
@@ -311,7 +301,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                     DoCopy(foregroundMemoryAddressRegister.Value, outputMemoryAddressRegister.Value, foregroundBuffer,
                            converter: (localForegroundBuffer, line) =>
                            {
-                               sysbus.ReadBytes(backgroundMemoryAddressRegister.Value, backgroundBuffer.Length, backgroundBuffer, 0);
+                               BusController.ReadBytes(backgroundMemoryAddressRegister.Value, backgroundBuffer.Length, backgroundBuffer, 0);
                                // per-pixel alpha blending
                                blender.Blend(backgroundBuffer, backgroundClut, localForegroundBuffer, foregroundClut, ref outputBuffer, new Pixel(0, 0, 0, 0xFF), bgAlpha, bgBlendingMode, fgAlpha, fgBlendingMode);
                                return outputBuffer;
@@ -328,7 +318,7 @@ namespace Antmicro.Renode.Peripherals.DMA
                            (int)numberOfLineField.Value,
                            (localForegroundBuffer, line) =>
                             {
-                                sysbus.ReadBytes(((ulong)(backgroundMemoryAddressRegister.Value + line * (long)offset)), backgroundLineBuffer.Length, backgroundLineBuffer, 0);
+                                BusController.ReadBytes(((ulong)(backgroundMemoryAddressRegister.Value + line * (long)offset)), backgroundLineBuffer.Length, backgroundLineBuffer, 0);
                                 blender.Blend(backgroundLineBuffer, backgroundClut, localForegroundBuffer, foregroundClut, ref outputLineBuffer, null, bgAlpha, bgBlendingMode, fgAlpha, fgBlendingMode);
                                 return outputLineBuffer;
                             });
@@ -394,9 +384,9 @@ namespace Antmicro.Renode.Peripherals.DMA
 
             for(var line = 0; line < count; line++)
             {
-                sysbus.ReadBytes(currentSource, sourceBuffer.Length, sourceBuffer, 0);
+                BusController.ReadBytes(currentSource, sourceBuffer.Length, sourceBuffer, 0);
                 var destinationBuffer = converter == null ? sourceBuffer : converter(sourceBuffer, line);
-                sysbus.WriteBytes(destinationBuffer, currentDestination, 0, destinationBuffer.Length);
+                BusController.WriteBytes(destinationBuffer, currentDestination, 0, destinationBuffer.Length);
 
                 currentSource += (ulong)(sourceBuffer.Length + sourceOffset);
                 currentDestination += (ulong)(destinationBuffer.Length + destinationOffset);
@@ -426,7 +416,6 @@ namespace Antmicro.Renode.Peripherals.DMA
         private byte[] foregroundClut;
         private byte[] backgroundClut;
 
-        private readonly IBusController sysbus;
         private readonly IFlagRegisterField startFlag;
         private readonly IFlagRegisterField transferCompleteFlag;
         private readonly IEnumRegisterField<Mode> dma2dMode;

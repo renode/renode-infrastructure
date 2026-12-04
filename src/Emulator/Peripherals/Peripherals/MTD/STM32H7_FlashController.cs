@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -186,7 +186,7 @@ namespace Antmicro.Renode.Peripherals.MTD
                 return;
             }
 
-            var writeTarget = machine.GetSystemBus(this).WhatIsAt(physicalAddress)?.Peripheral;
+            var writeTarget = BusController.WhatIsAt(physicalAddress)?.Peripheral;
             foreach(var bank in banks)
             {
                 bank.HandleMemoryProgramWrite(writeTarget, physicalAddress, width);
@@ -461,7 +461,7 @@ namespace Antmicro.Renode.Peripherals.MTD
                 // When leaving write state we also shouldn't remove hooks as other bank is still using them.
                 if(!areOtherBanksInWriteState)
                 {
-                    var cpus = parent.machine.GetSystemBus(parent).GetCPUs().OfType<ICPUWithMemoryAccessHooks>();
+                    var cpus = parent.BusController.GetCPUs().OfType<ICPUWithMemoryAccessHooks>();
                     foreach(var cpu in cpus)
                     {
                         cpu.SetHookAtMemoryAccess(value ? (MemoryAccessHook)parent.OnMemoryProgramWrite : null);

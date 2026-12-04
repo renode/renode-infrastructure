@@ -200,7 +200,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             {
                 if(Object.ReferenceEquals(hfxo, null))
                 {
-                    foreach(var peripheral in machine.GetPeripheralsOfType<ISiLabs_HFXO>())
+                    foreach(var peripheral in Machine.GetPeripheralsOfType<ISiLabs_HFXO>())
                     {
                         hfxo = peripheral;
                         break;
@@ -382,7 +382,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         private void BusFault(uint exception)
         {
             this.Log(LogLevel.Error, "CMU is locked, BusFault!!");
-            if(machine.TryGetCurrentCPU(out var cpu)
+            if(Machine.TryGetCurrentCPU(out var cpu)
                 && cpu is TranslationCPU translationCPU)
             {
                 translationCPU.RaiseException(exception);
@@ -560,7 +560,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             {
                 if(Object.ReferenceEquals(socpll0, null))
                 {
-                    foreach(var peripheral in machine.GetPeripheralsOfType<ISiLabs_SOCPLL>())
+                    foreach(var peripheral in Machine.GetPeripheralsOfType<ISiLabs_SOCPLL>())
                     {
                         if(peripheral.Instance == 0)
                         {
@@ -584,7 +584,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             {
                 if(dpll0 is null)
                 {
-                    foreach(var peripheral in machine.GetPeripheralsOfType<ISiLabs_DPLL>())
+                    foreach(var peripheral in Machine.GetPeripheralsOfType<ISiLabs_DPLL>())
                     {
                         if(peripheral.Instance == 0)
                         {

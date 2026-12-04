@@ -175,7 +175,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         {
             get
             {
-                if(timer.Enabled && sysbus.TryGetCurrentCPU(out var cpu))
+                if(timer.Enabled && BusController.TryGetCurrentCPU(out var cpu))
                 {
                     cpu.SyncTime();
                 }

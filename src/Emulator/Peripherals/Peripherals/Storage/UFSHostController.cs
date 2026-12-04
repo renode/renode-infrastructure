@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -59,7 +59,6 @@ namespace Antmicro.Renode.Peripherals.Storage
 
             IRQ = new GPIO();
             RegistersCollection = new DoubleWordRegisterCollection(this);
-            sysbus = machine.GetSystemBus(this);
 
             DefineRegisters();
             Reset();
@@ -363,7 +362,7 @@ namespace Antmicro.Renode.Peripherals.Storage
         private void ProcessTransferRequestList()
         {
             var utrlBaseAddress = transferRequestListBaseAddressHigh.Value << 32 | transferRequestListBaseAddressLow.Value << 10;
-            var utrl = sysbus.ReadBytes(utrlBaseAddress, count: UTPTransferRequestDescriptorSizeInBytes * TransferRequestSlots, onlyMemory: true);
+            var utrl = BusController.ReadBytes(utrlBaseAddress, count: UTPTransferRequestDescriptorSizeInBytes * TransferRequestSlots, onlyMemory: true);
             // In batch mode, commands are executed from the lowest index
             for(int i = 0; i < TransferRequestSlots; i++)
             {
@@ -383,14 +382,14 @@ namespace Antmicro.Renode.Peripherals.Storage
                     this.Log(LogLevel.Warning, "UFS Protocol Information Unit is too short.");
                     continue;
                 }
-                var upiuBytes = sysbus.ReadBytes(ucdBaseAddress, requestLength, onlyMemory: true);
+                var upiuBytes = BusController.ReadBytes(ucdBaseAddress, requestLength, onlyMemory: true);
 
                 var prdtBytes = new byte[0];
                 if(utrd.PRDTLength > 0)
                 {
                     var prtdBaseAddress = ucdBaseAddress + 4 * (ulong)utrd.PRDTOffset;
                     var prdtBytesCount = utrd.PRDTLength * PRDTLengthInBytes;
-                    prdtBytes = sysbus.ReadBytes(prtdBaseAddress, prdtBytesCount, onlyMemory: true);
+                    prdtBytes = BusController.ReadBytes(prtdBaseAddress, prdtBytesCount, onlyMemory: true);
                 }
 
                 var responseLength = 4 * utrd.ResponseUPIULength;
@@ -398,7 +397,7 @@ namespace Antmicro.Renode.Peripherals.Storage
                 responseBytes = responseBytes.Take(responseLength).ToArray();
 
                 var responseUPIUBaseAddress = ucdBaseAddress + 4 * (ulong)utrd.ResponseUPIUOffset;
-                sysbus.WriteBytes(responseBytes, responseUPIUBaseAddress, onlyMemory: true);
+                BusController.WriteBytes(responseBytes, responseUPIUBaseAddress, onlyMemory: true);
 
                 var responseBasicHeaderData = responseBytes.Take(BasicHeaderLength).ToArray();
                 var responseBasicHeader = Packet.Decode<BasicUPIUHeader>(responseBasicHeaderData);
@@ -406,7 +405,7 @@ namespace Antmicro.Renode.Peripherals.Storage
                 // Update Overall Command Status field of utrd
                 utrd.OverallCommandStatus = (UTPTransferStatus)responseBasicHeader.Response;
                 var utrdUpdated = Packet.Encode<UTPTransferRequest>(utrd);
-                sysbus.WriteBytes(utrdUpdated, utrlBaseAddress + (ulong)utrdOffset);
+                BusController.WriteBytes(utrdUpdated, utrlBaseAddress + (ulong)utrdOffset);
 
                 doorBell.Value = false;
                 transferRequestListCompletionNotifications[i].Value = true;
@@ -472,7 +471,7 @@ namespace Antmicro.Renode.Peripherals.Storage
             {
                 var prdtEntryBytes = prdtBytes.Skip(i * PRDTLengthInBytes).Take(PRDTLengthInBytes).ToArray();
                 var dataSegmentLength = GetMemoryBlockDescription(utrd, prdtEntryBytes, i == prdtLength - 1, out var dataBaseAddress);
-                var dataSegment = sysbus.ReadBytes(dataBaseAddress, dataSegmentLength, onlyMemory: true);
+                var dataSegment = BusController.ReadBytes(dataBaseAddress, dataSegmentLength, onlyMemory: true);
                 dataOutTransfer[i] = dataSegment;
                 totalDataLength += dataSegmentLength;
             }
@@ -506,7 +505,7 @@ namespace Antmicro.Renode.Peripherals.Storage
                     break;
                 }
                 var dataSegment = dataInTransfer.Skip(offset).Take(Math.Min(dataSegmentLength, remainingBytes)).ToArray();
-                sysbus.WriteBytes(dataSegment, dataBaseAddress, onlyMemory: true);
+                BusController.WriteBytes(dataSegment, dataBaseAddress, onlyMemory: true);
                 offset += dataSegmentLength;
                 remainingBytes -= dataSegmentLength;
             }
@@ -533,7 +532,7 @@ namespace Antmicro.Renode.Peripherals.Storage
         private void ProcessTaskManagementRequestList()
         {
             var utmrlBaseAddress = taskManagementRequestListBaseAddressHigh.Value << 32 | taskManagementRequestListBaseAddressLow.Value << 10;
-            var utmrl = sysbus.ReadBytes(utmrlBaseAddress, UTPTaskManagementRequestDescriptorSizeInBytes * TaskManagementRequestSlots, onlyMemory: true);
+            var utmrl = BusController.ReadBytes(utmrlBaseAddress, UTPTaskManagementRequestDescriptorSizeInBytes * TaskManagementRequestSlots, onlyMemory: true);
             // In batch mode, commands are executed from the lowest index
             for(int i = 0; i < TaskManagementRequestSlots; i++)
             {
@@ -551,7 +550,7 @@ namespace Antmicro.Renode.Peripherals.Storage
 
                 var responseBytes = RegisteredPeripheral.HandleRequest(upiuBytes, null, out var _);
                 responseBytes = responseBytes.Take(UTPTaskManagementResponseUPIUSizeInBytes).ToArray();
-                sysbus.WriteBytes(responseBytes, utmrlBaseAddress + (ulong)utmrdOffset + UTPTaskManagementRequestHeaderSizeInBytes + UTPTaskManagementRequestUPIUSizeInBytes, onlyMemory: true);
+                BusController.WriteBytes(responseBytes, utmrlBaseAddress + (ulong)utmrdOffset + UTPTaskManagementRequestHeaderSizeInBytes + UTPTaskManagementRequestUPIUSizeInBytes, onlyMemory: true);
 
                 var responseBasicHeaderData = responseBytes.Take(BasicHeaderLength).ToArray();
                 var responseBasicHeader = Packet.Decode<BasicUPIUHeader>(responseBasicHeaderData);
@@ -559,7 +558,7 @@ namespace Antmicro.Renode.Peripherals.Storage
                 // Update Overall Command Status field
                 utmrd.OverallCommandStatus = (UTPTaskManagementStatus)responseBasicHeader.Response;
                 var utmrdUpdated = Packet.Encode<UTPTaskManagementRequestHeader>(utmrd);
-                sysbus.WriteBytes(utmrdUpdated, utmrlBaseAddress + (ulong)utmrdOffset);
+                BusController.WriteBytes(utmrdUpdated, utmrlBaseAddress + (ulong)utmrdOffset);
                 taskManagementRequestListDoorBellFlags[i].Value = false;
 
                 if(queueType.Value == QueueType.LegacySingleDoorbell && utmrd.Interrupt)
@@ -661,7 +660,6 @@ namespace Antmicro.Renode.Peripherals.Storage
         private IFlagRegisterField prdtFormatEnable;
 
         private ulong aggregationCounter;
-        private readonly IBusController sysbus;
 
         private const ushort UniProPowerStateAttribute = 0xd083;
         private const int MajorVersionNumber = 4;

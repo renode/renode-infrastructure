@@ -47,7 +47,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     continue;
                 }
                 cpu.SetRegister((int)RiscV32Registers.VSTART, i);
-                var data = bus.ReadByte(MaskAddress(address + i / 2), cpu);
+                var data = cpu.Bus.ReadByte(MaskAddress(address + i / 2), cpu);
                 if(packed)
                 {
                     // VLE4 may overwrite the final high nibble even when it is a tail element.

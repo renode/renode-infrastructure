@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -16,7 +16,8 @@ namespace Antmicro.Renode.Peripherals.Network
     {
         private class RxDescriptor : Descriptor
         {
-            public RxDescriptor(IBusController bus, ulong address, IPeripheral context = null) : base(bus, address, context)
+            public RxDescriptor(DMAChannel parent, ulong address, IPeripheral context = null)
+                : base(parent, address, context)
             {
             }
 
@@ -251,7 +252,8 @@ namespace Antmicro.Renode.Peripherals.Network
 
         private class TxDescriptor : Descriptor
         {
-            public TxDescriptor(IBusController bus, ulong address, IPeripheral context = null) : base(bus, address, context)
+            public TxDescriptor(DMAChannel parent, ulong address, IPeripheral context = null)
+                : base(parent, address, context)
             {
             }
 
@@ -509,9 +511,9 @@ namespace Antmicro.Renode.Peripherals.Network
         {
             public static uint Size => 0x10;
 
-            public Descriptor(IBusController bus, ulong address, IPeripheral context = null)
+            public Descriptor(DMAChannel parent, ulong address, IPeripheral context = null)
             {
-                this.bus = bus;
+                this.parent = parent;
                 this.context = context;
                 Address = address;
                 this.data = new byte[Size];
@@ -519,14 +521,14 @@ namespace Antmicro.Renode.Peripherals.Network
 
             public virtual void Fetch()
             {
-                bus.ReadBytes(Address, (int)Size, data, 0, true, context);
+                parent.BusController.ReadBytes(Address, (int)Size, data, 0, true, context);
                 var structure = Packet.Decode<MinimalCommonDescriptor>(data);
                 UpdateProperties(structure);
             }
 
             public void Write()
             {
-                bus.WriteBytes(data, Address, context: context);
+                parent.BusController.WriteBytes(data, Address, context: context);
             }
 
             public void SetDescriptor<T>(T structure) where T : IDescriptorStruct
@@ -552,7 +554,7 @@ namespace Antmicro.Renode.Peripherals.Network
             protected Type type;
             protected byte[] data;
 
-            private readonly IBusController bus;
+            private readonly DMAChannel parent;
             private readonly IPeripheral context;
 
             public interface IDescriptorStruct

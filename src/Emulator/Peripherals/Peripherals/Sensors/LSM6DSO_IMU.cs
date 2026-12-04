@@ -529,7 +529,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
 
         private IManagedThread CreateDefaultSampleFeeder(Action action, uint frequency, String name)
         {
-            var feeder = machine.ObtainManagedThread(action, frequency, name: $"{name} default feeder", owner: this);
+            var feeder = Machine.ObtainManagedThread(action, frequency, name: $"{name} default feeder", owner: this);
 
             action();
             feeder.Start();
@@ -791,12 +791,12 @@ namespace Antmicro.Renode.Peripherals.Sensors
                 return false;
             }
 
-            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+            if(BusController.TryGetCurrentCPU(out var cpu))
             {
                 cpu.SyncTime();
             }
 
-            var currentTimestamp = machine.ClockSource.CurrentValue.TotalNanoseconds;
+            var currentTimestamp = Machine.ClockSource.CurrentValue.TotalNanoseconds;
             if(temperatureResdStream.TryGetSample(currentTimestamp, out var sample) == RESDStreamStatus.OK)
             {
                 Temperature = (decimal)sample.Temperature / 1e3m;

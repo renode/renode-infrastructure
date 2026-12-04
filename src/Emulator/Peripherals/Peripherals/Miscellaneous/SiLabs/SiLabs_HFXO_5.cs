@@ -91,7 +91,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 break;
             }
 
-            this.Log(LogLevel.Debug, "Start-up delay timer began at: {0}", machine.ElapsedVirtualTime);
+            this.Log(LogLevel.Debug, "Start-up delay timer began at: {0}", Machine.ElapsedVirtualTime);
         }
 
         public void OnEm2Wakeup()
@@ -107,7 +107,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             StartDelayTimer();
 
             // Notify subscribers that the Hfxo is enabled and de-assert the PRSHWREQ bit
-            this.Log(LogLevel.Debug, "Start-up delay timer began at: {0}", machine.ElapsedVirtualTime);
+            this.Log(LogLevel.Debug, "Start-up delay timer began at: {0}", Machine.ElapsedVirtualTime);
             HfxoEnabled?.Invoke();
             status_prshwreq_bit.Value = false;
         }
@@ -138,11 +138,11 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         partial void SiLabs_HFXO_5_Constructor()
         {
             // This limit timer is used to emulate the HFXO startup delay
-            timer = new LimitTimer(machine.ClockSource, 32768, this, "hfxodelay", 0xFFFFFFFFUL, direction: Direction.Ascending,
+            timer = new LimitTimer(Machine.ClockSource, 32768, this, "hfxodelay", 0xFFFFFFFFUL, direction: Direction.Ascending,
                                    enabled: false, workMode: WorkMode.OneShot, eventEnabled: true, autoUpdate: true);
             timer.LimitReached += OnStartUpTimerExpired;
 
-            wakeuptimer = new LimitTimer(machine.ClockSource, 32768, this, "hfxodelay", 0xFFFFFFFFUL, direction: Direction.Ascending,
+            wakeuptimer = new LimitTimer(Machine.ClockSource, 32768, this, "hfxodelay", 0xFFFFFFFFUL, direction: Direction.Ascending,
                                    enabled: false, workMode: WorkMode.OneShot, eventEnabled: true, autoUpdate: true);
             wakeuptimer.LimitReached += OnWakeUpTimerExpired;
 
@@ -306,7 +306,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
 
         private void OnStartUpTimerExpired()
         {
-            this.Log(LogLevel.Debug, "Start-up delay timer expired at: {0}", machine.ElapsedVirtualTime);
+            this.Log(LogLevel.Debug, "Start-up delay timer expired at: {0}", Machine.ElapsedVirtualTime);
             this.Log(LogLevel.Debug, "Wakeup Requester = {0}", wakeUpRequester);
 
             switch(wakeUpRequester)
@@ -346,7 +346,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
 
         private void UpdateInterrupts()
         {
-            machine.ClockSource.ExecuteInLock(delegate
+            Machine.ClockSource.ExecuteInLock(delegate
             {
                 var irq = (registers.Read((long)Registers.Ien) & registers.Read((long)Registers.If)) != 0;
                 IRQ.Set(irq);
@@ -359,7 +359,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             {
                 if(Object.ReferenceEquals(emu, null))
                 {
-                    foreach(var peripheral in machine.GetPeripheralsOfType<ISiLabs_Emu>())
+                    foreach(var peripheral in Machine.GetPeripheralsOfType<ISiLabs_Emu>())
                     {
                         emu = peripheral;
                         break;

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -33,7 +33,6 @@ namespace Antmicro.Renode.Peripherals.Network
         {
             ModuleId = moduleId;
             ModuleRevision = moduleRevision;
-            sysbus = machine.GetSystemBus(this);
 
             IRQ = new GPIO();
             MAC = EmulationManager.Instance.CurrentEmulation.MACRepository.GenerateUniqueMAC();
@@ -59,7 +58,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         {
                             if(value)
                             {
-                                rxDescriptorsQueue = new DmaBufferDescriptorsQueue<DmaRxBufferDescriptor>(sysbus, this, rxDescriptorsQueueBase, (sb, ctx, addr) => new DmaRxBufferDescriptor(sb, ctx, addr, dmaAddressBusWith.Value, extendedRxBufferDescriptorEnabled.Value));
+                                rxDescriptorsQueue = new DmaBufferDescriptorsQueue<DmaRxBufferDescriptor>(rxDescriptorsQueueBase, addr => new DmaRxBufferDescriptor(this, addr, dmaAddressBusWith.Value, extendedRxBufferDescriptorEnabled.Value));
                             }
                             else
                             {
@@ -71,7 +70,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         {
                             if(value)
                             {
-                                txDescriptorsQueue = new DmaBufferDescriptorsQueue<DmaTxBufferDescriptor>(sysbus, this, txDescriptorsQueueBase, (sb, ctx, addr) => new DmaTxBufferDescriptor(sb, ctx, addr, dmaAddressBusWith.Value, extendedTxBufferDescriptorEnabled.Value));
+                                txDescriptorsQueue = new DmaBufferDescriptorsQueue<DmaTxBufferDescriptor>(txDescriptorsQueueBase, addr => new DmaTxBufferDescriptor(this, addr, dmaAddressBusWith.Value, extendedTxBufferDescriptorEnabled.Value));
                             }
                             else
                             {
@@ -687,7 +686,6 @@ namespace Antmicro.Renode.Peripherals.Network
         private readonly IEnumRegisterField<TimestampingMode> txBufferDescriptorTimeStampMode;
         private readonly IValueRegisterField secTimer;
 
-        private readonly IBusController sysbus;
         private readonly InterruptManager<Interrupts> interruptManager;
         private readonly DoubleWordRegisterCollection registers;
         private readonly object sync;
@@ -736,7 +734,8 @@ namespace Antmicro.Renode.Peripherals.Network
         ///     * 4-31: Reserved
         private class DmaRxBufferDescriptor : DmaBufferDescriptor
         {
-            public DmaRxBufferDescriptor(IBusController bus, IPeripheral context, ulong address, DMAAddressWidth addressWidth, bool extendedModeEnabled) : base(bus, context, address, addressWidth, extendedModeEnabled)
+            public DmaRxBufferDescriptor(CadenceGEM parent, ulong address, DMAAddressWidth addressWidth, bool extendedModeEnabled)
+                : base(parent, parent, address, addressWidth, extendedModeEnabled)
             {
             }
 
@@ -748,7 +747,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 }
 
                 Length = length;
-                Bus.WriteBytes(bytes, GetBufferAddress() + offset, true, Context);
+                Parent.BusController.WriteBytes(bytes, GetBufferAddress() + offset, true, Context);
                 Ownership = true;
 
                 return true;
@@ -839,13 +838,14 @@ namespace Antmicro.Renode.Peripherals.Network
         ///     * 4-31: Reserved
         private class DmaTxBufferDescriptor : DmaBufferDescriptor
         {
-            public DmaTxBufferDescriptor(IBusController bus, IPeripheral context, ulong address, DMAAddressWidth addressWidth, bool extendedModeEnabled) : base(bus, context, address, addressWidth, extendedModeEnabled)
+            public DmaTxBufferDescriptor(CadenceGEM parent, ulong address, DMAAddressWidth addressWidth, bool extendedModeEnabled)
+                : base(parent, parent, address, addressWidth, extendedModeEnabled)
             {
             }
 
             public byte[] ReadBuffer()
             {
-                var result = Bus.ReadBytes(GetBufferAddress(), Length, true, Context);
+                var result = Parent.BusController.ReadBytes(GetBufferAddress(), Length, true, Context);
                 IsUsed = true;
                 return result;
             }
@@ -891,10 +891,8 @@ namespace Antmicro.Renode.Peripherals.Network
 
         private class DmaBufferDescriptorsQueue<T> where T : DmaBufferDescriptor
         {
-            public DmaBufferDescriptorsQueue(IBusController bus, IPeripheral context, ulong baseAddress, Func<IBusController, IPeripheral, ulong, T> creator)
+            public DmaBufferDescriptorsQueue(ulong baseAddress, Func<ulong, T> creator)
             {
-                this.bus = bus;
-                this.context = context;
                 this.creator = creator;
                 this.baseAddress = baseAddress;
                 descriptors = new List<T>();
@@ -907,7 +905,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 if(descriptors.Count == 0)
                 {
                     // this is the first descriptor - read it from baseAddress
-                    descriptors.Add(creator(bus, context, baseAddress));
+                    descriptors.Add(creator(baseAddress));
                     currentDescriptorIndex = 0;
                 }
                 else
@@ -923,7 +921,7 @@ namespace Antmicro.Renode.Peripherals.Network
                         if(currentDescriptorIndex == descriptors.Count - 1)
                         {
                             // we need to generate new descriptor
-                            descriptors.Add(creator(bus, context, CurrentDescriptor.GetDescriptorAddress() + CurrentDescriptor.SizeInBytes));
+                            descriptors.Add(creator(CurrentDescriptor.GetDescriptorAddress() + CurrentDescriptor.SizeInBytes));
                         }
                         currentDescriptorIndex++;
                     }
@@ -944,9 +942,7 @@ namespace Antmicro.Renode.Peripherals.Network
 
             private readonly List<T> descriptors;
             private readonly ulong baseAddress;
-            private readonly IBusController bus;
-            private readonly IPeripheral context;
-            private readonly Func<IBusController, IPeripheral, ulong, T> creator;
+            private readonly Func<ulong, T> creator;
         }
 
         private abstract class DmaBufferDescriptor
@@ -956,7 +952,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 var tempOffset = 0UL;
                 for(var i = 0; i < words.Length; ++i)
                 {
-                    words[i] = Bus.ReadDoubleWord(GetDescriptorAddress() + tempOffset, Context);
+                    words[i] = Parent.BusController.ReadDoubleWord(GetDescriptorAddress() + tempOffset, Context);
                     tempOffset += 4;
                 }
             }
@@ -966,7 +962,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 var tempOffset = 0UL;
                 foreach(var word in words)
                 {
-                    Bus.WriteDoubleWord(GetDescriptorAddress() + tempOffset, word, Context);
+                    Parent.BusController.WriteDoubleWord(GetDescriptorAddress() + tempOffset, word, Context);
                     tempOffset += 4;
                 }
             }
@@ -981,7 +977,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 return dmaAddressWidth == DMAAddressWidth.Bit64 ? (((ulong)UpperBufferAddress << 32) | LowerBufferAddress) : LowerBufferAddress;
             }
 
-            public IBusController Bus { get; }
+            public CadenceGEM Parent { get; }
 
             public IPeripheral Context { get; }
 
@@ -1031,10 +1027,10 @@ namespace Antmicro.Renode.Peripherals.Network
 
             public abstract uint LowerBufferAddress { get; set; }
 
-            protected DmaBufferDescriptor(IBusController bus, IPeripheral context, ulong address, DMAAddressWidth dmaAddressWidth, bool isExtendedModeEnabled)
+            protected DmaBufferDescriptor(CadenceGEM parent, IPeripheral context, ulong address, DMAAddressWidth dmaAddressWidth, bool isExtendedModeEnabled)
             {
                 this.dmaAddressWidth = dmaAddressWidth;
-                Bus = bus;
+                Parent = parent;
                 Context = context;
                 LowerDescriptorAddress = (uint)address;
                 UpperDescriptorAddress = (uint)(address >> 32);

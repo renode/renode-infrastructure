@@ -15,6 +15,7 @@ using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Network;
+using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.Timers;
 using Antmicro.Renode.Time;
 using Antmicro.Renode.Utilities;
@@ -51,7 +52,7 @@ namespace Antmicro.Renode.Peripherals.Network
                 }
 
                 incomingFrames = new Queue<EthernetFrame>();
-                rxWatchdog = new LimitTimer(parent.machine.ClockSource, systemClockFrequency, parent, $"DMA Channel {channelNumber}: rx-watchdog", enabled: false, workMode: WorkMode.OneShot, eventEnabled: true, autoUpdate: true, divider: RxWatchdogDivider);
+                rxWatchdog = new LimitTimer(parent.Machine.ClockSource, systemClockFrequency, parent, $"DMA Channel {channelNumber}: rx-watchdog", enabled: false, workMode: WorkMode.OneShot, eventEnabled: true, autoUpdate: true, divider: RxWatchdogDivider);
                 rxWatchdog.LimitReached += delegate
                 {
                     this.Log(LogLevel.Noisy, "Receive: Watchdog reached limit.");
@@ -329,6 +330,8 @@ namespace Antmicro.Renode.Peripherals.Network
                        (GetNormalInterruptSummary(txMask, rxMask) && normalInterruptSummaryEnable.Value);
             }
 
+            public IBusController BusController => parent.BusController;
+
             public DMATxProcessState DmaTxState => (txState == DMAState.Stopped) ? DMATxProcessState.Stopped : DMATxProcessState.Suspended;
 
             public DMARxProcessState DmaRxState => (rxState == DMAState.Stopped) ? DMARxProcessState.Stopped :
@@ -354,14 +357,14 @@ namespace Antmicro.Renode.Peripherals.Network
 
             private TxDescriptor GetTxDescriptor()
             {
-                var descriptor = new TxDescriptor(parent.Bus, txDescriptorRingCurrent.Value, parent.BusContext);
+                var descriptor = new TxDescriptor(this, txDescriptorRingCurrent.Value, parent.BusContext);
                 descriptor.Fetch();
                 return descriptor;
             }
 
             private RxDescriptor GetRxDescriptor()
             {
-                var descriptor = new RxDescriptor(parent.Bus, rxDescriptorRingCurrent.Value, parent.BusContext);
+                var descriptor = new RxDescriptor(this, rxDescriptorRingCurrent.Value, parent.BusContext);
                 descriptor.Fetch();
                 return descriptor;
             }

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -180,7 +180,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                         // SW sets the bit to false to force registers values synchronization
                         if(value == false)
                         {
-                            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                            if(BusController.TryGetCurrentCPU(out var cpu))
                             {
                                 cpu.SyncTime();
                             }
@@ -225,7 +225,7 @@ namespace Antmicro.Renode.Peripherals.Timers
 
         private void SetDateTimeFromMachine(bool hushLog = false)
         {
-            SetDateTime(machine.RealTimeClockDateTime, hushLog);
+            SetDateTime(Machine.RealTimeClockDateTime, hushLog);
         }
 
         private void SecondTick()
@@ -261,7 +261,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         {
             get
             {
-                if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                if(BusController.TryGetCurrentCPU(out var cpu))
                 {
                     cpu.SyncTime();
                 }
@@ -280,7 +280,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         {
             get
             {
-                if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                if(BusController.TryGetCurrentCPU(out var cpu))
                 {
                     cpu.SyncTime();
                 }

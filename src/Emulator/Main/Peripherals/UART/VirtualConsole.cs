@@ -35,14 +35,14 @@ namespace Antmicro.Renode.Peripherals.UART
     /// Model supports queuing input data to its buffer, that is made available for the user. Additionally it exposes events
     /// that allow mocking or scripting more complex behaviours.
     /// </summary>
-    public class VirtualConsole : IUART
+    public class VirtualConsole : IUART, IHasBusController
     {
         /// <summary>
         /// Creates a model instance.
         /// </summary>
         public VirtualConsole(IMachine machine)
         {
-            bus = machine.SystemBus;
+            Machine = machine;
             fifo = new Queue<byte>();
             locker = new object();
         }
@@ -166,7 +166,7 @@ namespace Antmicro.Renode.Peripherals.UART
         public long WriteBufferToMemory(ulong address, int maxCount, ICPU context = null)
         {
             var buffer = ReadBuffer(maxCount);
-            bus.WriteBytes(buffer, address, true, context);
+            ((IHasBusController)this).BusController.WriteBytes(buffer, address, true, context);
             return buffer.Length;
         }
 
@@ -187,6 +187,8 @@ namespace Antmicro.Renode.Peripherals.UART
         public virtual bool Echo { get; set; } = true;
 
         public uint BaudRate { get; set; }
+
+        public IMachine Machine { get; }
 
         public Bits StopBits { get; set; }
 
@@ -212,7 +214,6 @@ namespace Antmicro.Renode.Peripherals.UART
             }
         }
 
-        private readonly IBusController bus;
         private readonly object locker;
         private readonly Queue<byte> fifo;
     }

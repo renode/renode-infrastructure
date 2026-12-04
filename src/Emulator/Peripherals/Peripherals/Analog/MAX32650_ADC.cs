@@ -89,7 +89,7 @@ namespace Antmicro.Renode.Peripherals.Analog
                     {
                         if(value)
                         {
-                            this.machine.LocalTimeSource.ExecuteInNearestSyncedState(__ =>
+                            this.Machine.LocalTimeSource.ExecuteInNearestSyncedState(__ =>
                             {
                                 interruptReferenceReadyPending.Value = true;
                                 UpdateInterrupts();

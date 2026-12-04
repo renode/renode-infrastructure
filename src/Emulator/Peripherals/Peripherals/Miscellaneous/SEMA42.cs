@@ -13,22 +13,21 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
-    public sealed class SEMA42 : IBytePeripheral, IWordPeripheral, IKnownSize
+    public sealed class SEMA42 : BasicBusPeripheral, IBytePeripheral, IWordPeripheral, IKnownSize
     {
-        public SEMA42(IMachine machine, NXP_XRDC xrdc)
+        public SEMA42(IMachine machine, NXP_XRDC xrdc) : base(machine)
         {
             if(xrdc == null)
             {
                 throw new ConstructionException($"'{nameof(xrdc)}' cannot be null");
             }
-            sysbus = machine.GetSystemBus(this);
             this.xrdc = xrdc;
             byteRegisters = BuildByteRegisters();
             wordRegisters = BuildWordRegisters();
             Reset();
         }
 
-        public void Reset()
+        public override void Reset()
         {
             resetStep = 0;
             byteRegisters.Reset();
@@ -71,7 +70,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     .WithValueField(0, 4, out gateState[gateIdx],
                         writeCallback: (oldVal, newVal) =>
                         {
-                            if(sysbus.TryGetTransactionInitiator(out var initiator) && xrdc.TryGetDomainId(initiator, out var domain))
+                            if(BusController.TryGetTransactionInitiator(out var initiator) && xrdc.TryGetDomainId(initiator, out var domain))
                             {
                                 var isLocked = oldVal != GateUnlockedState;
 
@@ -182,7 +181,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private uint resetStep = 0;
         private IValueRegisterField resetGateNumber;
 
-        private readonly IBusController sysbus;
         private readonly NXP_XRDC xrdc;
         private readonly ByteRegisterCollection byteRegisters;
         private readonly WordRegisterCollection wordRegisters;

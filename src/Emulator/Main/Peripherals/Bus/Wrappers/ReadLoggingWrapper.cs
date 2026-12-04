@@ -33,7 +33,7 @@ namespace Antmicro.Renode.Peripherals.Bus.Wrappers
         public override T Read(long offset)
         {
             var value = OriginalMethod(offset);
-            Peripheral.Log(LogLevel.Info, machine.SystemBus.DecorateWithCPUNameAndPC($"Read{Name} from 0x{offset:X} ({mapper.ToString(offset)}), returned 0x{value:X}"));
+            Peripheral.Log(LogLevel.Info, machine.GetSystemBus(Peripheral).DecorateWithCPUNameAndPC($"Read{Name} from 0x{offset:X} ({mapper.ToString(offset)}), returned 0x{value:X}"));
             return value;
         }
 

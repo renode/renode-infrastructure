@@ -18,11 +18,11 @@ using Antmicro.Renode.Utilities.Packets;
 
 namespace Antmicro.Renode.Peripherals.DMA
 {
-    public class NXP_eDMA_Channels : IDoubleWordPeripheral, IWordPeripheral, IKnownSize
+    public class NXP_eDMA_Channels : BasicBusPeripheral, IDoubleWordPeripheral, IWordPeripheral, IKnownSize
     {
         public NXP_eDMA_Channels(IMachine machine, NXP_eDMA dma, uint count, int firstChannel = 0,
             long channelSize = 0x1000, bool hasMuxingRegisters = true, NXP_XRDC xrdc = null,
-            uint defaultMasterId = 0x1)
+            uint defaultMasterId = 0x1) : base(machine)
         {
             Count = count;
             FirstChannelNumber = firstChannel;
@@ -32,17 +32,16 @@ namespace Antmicro.Renode.Peripherals.DMA
 
             channels = new Channel[count];
 
-            var sysbus = machine.GetSystemBus(this);
             for(var i = 0; i < count; ++i)
             {
-                channels[i] = new Channel(sysbus, this, firstChannel + i, hasMuxingRegisters);
+                channels[i] = new Channel(this, firstChannel + i, hasMuxingRegisters);
                 dma.SetChannel(firstChannel + i, channels[i]);
             }
 
             this.xrdc = xrdc;
         }
 
-        public void Reset()
+        public override void Reset()
         {
             foreach(var channel in channels)
             {
@@ -103,11 +102,10 @@ namespace Antmicro.Renode.Peripherals.DMA
 
         public class Channel : IProvidesRegisterCollection<DoubleWordRegisterCollection>, IProvidesRegisterCollection<WordRegisterCollection>
         {
-            public Channel(IBusController sysbus, NXP_eDMA_Channels channels, int channelNumber, bool hasMuxingRegisters = true)
+            public Channel(NXP_eDMA_Channels channels, int channelNumber, bool hasMuxingRegisters = true)
             {
-                this.sysbus = sysbus;
                 this.channels = channels;
-                dmaEngine = new DmaEngine(sysbus);
+                dmaEngine = new DmaEngine(channels.BusController);
                 IRQ = new GPIO();
                 ChannelNumber = channelNumber;
                 dwRegisters = new DoubleWordRegisterCollection(channels);
@@ -251,7 +249,7 @@ namespace Antmicro.Renode.Peripherals.DMA
 
             private ICPU GetCurrentCPUOrNull()
             {
-                if(!sysbus.TryGetCurrentCPU(out var cpu))
+                if(!channels.Machine.TryGetCurrentCPU(out var cpu))
                 {
                     return null;
                 }
@@ -303,7 +301,7 @@ namespace Antmicro.Renode.Peripherals.DMA
 
                 if(tcd.EnableStoreDestinationAddress)
                 {
-                    sysbus.WriteDoubleWord(tcd.LastSourceAddressAdjustmentOrStoreDADDRAddress, tcd.DestinationAddress, context);
+                    channels.BusController.WriteDoubleWord(tcd.LastSourceAddressAdjustmentOrStoreDADDRAddress, tcd.DestinationAddress, context);
                 }
                 else
                 {
@@ -735,7 +733,6 @@ namespace Antmicro.Renode.Peripherals.DMA
             private ICPU context;
             private readonly DoubleWordRegisterCollection dwRegisters;
             private readonly WordRegisterCollection wRegisters;
-            private readonly IBusController sysbus;
             private readonly DmaEngine dmaEngine;
             private readonly NXP_eDMA_Channels channels;
 

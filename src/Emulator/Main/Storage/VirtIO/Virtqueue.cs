@@ -70,7 +70,7 @@ namespace Antmicro.Renode.Storage.VirtIO
                 parent.Log(LogLevel.Debug, "Reading data from buffer at addr 0x{0:X}+{1}, toRead {2}, length {3}, len {4}",
                            Descriptor.BufferAddress, currentBufferIdx, toRead, Descriptor.Length, len, currentBufferIdx);
 
-                var readData = parent.SystemBus.ReadBytes(Descriptor.BufferAddress + (ulong)currentBufferIdx, toRead, context: GetCurrentContext());
+                var readData = parent.BusController.ReadBytes(Descriptor.BufferAddress + (ulong)currentBufferIdx, toRead, context: GetCurrentContext());
                 parent.Log(LogLevel.Debug, "Read data: {0}", Misc.PrettyPrintCollection(readData));
 
                 Array.Copy(readData, 0, data, (int)readLen, toRead);
@@ -117,7 +117,7 @@ namespace Antmicro.Renode.Storage.VirtIO
                     return false;
                 }
                 var toWrite = Math.Min(data.Length, Descriptor.Length);
-                parent.SystemBus.WriteBytes(data, Descriptor.BufferAddress, (long)toWrite, context: GetCurrentContext());
+                parent.BusController.WriteBytes(data, Descriptor.BufferAddress, (long)toWrite, context: GetCurrentContext());
 
                 writtenLen += toWrite;
                 var dataLeft = new byte[data.Length - toWrite];
@@ -140,7 +140,7 @@ namespace Antmicro.Renode.Storage.VirtIO
 
         public void Handle()
         {
-            var idx = (ushort)parent.SystemBus.ReadWord(AvailableAddress + (ulong)UsedAndAvailable.Index, context: GetCurrentContext());
+            var idx = (ushort)parent.BusController.ReadWord(AvailableAddress + (ulong)UsedAndAvailable.Index, context: GetCurrentContext());
             /* Get available requests count. The index given by the driver starts at 0 and increases
              * but as uint16_t, it wraps on overflow.
              * https://docs.oasis-open.org/virtio/virtio/v1.4/virtio-v1.4.html#x1-490006
@@ -171,7 +171,7 @@ namespace Antmicro.Renode.Storage.VirtIO
         {
             parent.Log(LogLevel.Debug, "Reading desc meta, queueIndex: {0}, descIndex: {1}", ArrayIndex, DescriptorIndex);
             var descriptorAddress = DescTableAddress + DescriptorSize * (ulong)DescriptorIndex;
-            var scanBytes = parent.SystemBus.ReadBytes(descriptorAddress, DescriptorSizeOffset, context: GetCurrentContext());
+            var scanBytes = parent.BusController.ReadBytes(descriptorAddress, DescriptorSizeOffset, context: GetCurrentContext());
             Descriptor = Packet.Decode<DescriptorMetadata>(scanBytes);
             parent.Log(LogLevel.Debug, "Processing buffer of addr: {0}, next: {1}, length: {2}, flags: {3}", Descriptor.BufferAddress, Descriptor.Next, Descriptor.Length, Descriptor.Flags);
         }
@@ -220,10 +220,10 @@ namespace Antmicro.Renode.Storage.VirtIO
                     + UsedRingEntrySize * ((ulong)UsedIndex);
             UsedIndex = (ushort)((UsedIndex + 1u) % Size);
             UsedIndexForDriver++;
-            parent.SystemBus.WriteWord(UsedAddress + (ulong)UsedAndAvailable.Flags, 0, context: context);
-            parent.SystemBus.WriteDoubleWord(ringAddress + (ulong)UsedRing.Index, (uint)chainFirstIndex, context: context);
-            parent.SystemBus.WriteDoubleWord(ringAddress + (ulong)UsedRing.Length, (uint)BytesWritten, context: context);
-            parent.SystemBus.WriteWord(UsedAddress + (ulong)UsedAndAvailable.Index, (ushort)UsedIndexForDriver, context: context);
+            parent.BusController.WriteWord(UsedAddress + (ulong)UsedAndAvailable.Flags, 0, context: context);
+            parent.BusController.WriteDoubleWord(ringAddress + (ulong)UsedRing.Index, (uint)chainFirstIndex, context: context);
+            parent.BusController.WriteDoubleWord(ringAddress + (ulong)UsedRing.Length, (uint)BytesWritten, context: context);
+            parent.BusController.WriteWord(UsedAddress + (ulong)UsedAndAvailable.Index, (ushort)UsedIndexForDriver, context: context);
             if(!noInterruptOnUsed)
             {
                 parent.InterruptUsedBuffer();
@@ -254,10 +254,10 @@ namespace Antmicro.Renode.Storage.VirtIO
         private (int chainFirstIndex, bool noInterruptOnUsed) ReadDescriptorFromAvail()
         {
             var context = GetCurrentContext();
-            var flag = parent.SystemBus.ReadWord(AvailableAddress + (ulong)UsedAndAvailable.Flags, context: context);
+            var flag = parent.BusController.ReadWord(AvailableAddress + (ulong)UsedAndAvailable.Flags, context: context);
             var noInterruptOnUsed = (flag == (ushort)UsedAndAvailableFlags.NoNotify);
             ulong ringIndex = AvailableIndexFromDriver % Size;
-            var chainFirstIndex = (int)parent.SystemBus.ReadWord(AvailableAddress +
+            var chainFirstIndex = (int)parent.BusController.ReadWord(AvailableAddress +
                 (ulong)UsedAndAvailable.Ring + AvailableRingEntrySize * ringIndex, context: context);
             DescriptorIndex = chainFirstIndex;
             parent.Log(LogLevel.Debug, "Chain starting at index {0}", chainFirstIndex);
@@ -268,7 +268,7 @@ namespace Antmicro.Renode.Storage.VirtIO
         // Returns null if no context was found; then only global peripherals will be accessible by DMA
         private ICPU GetCurrentContext()
         {
-            if(!parent.SystemBus.TryGetCurrentCPU(out var cpu))
+            if(!parent.BusController.TryGetCurrentCPU(out var cpu))
             {
                 return null;
             }

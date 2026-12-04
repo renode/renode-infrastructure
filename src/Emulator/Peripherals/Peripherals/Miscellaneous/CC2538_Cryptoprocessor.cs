@@ -17,11 +17,10 @@ using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
-    public sealed class CC2538_Cryptoprocessor : IDoubleWordPeripheral, IKnownSize, IDisposable
+    public sealed class CC2538_Cryptoprocessor : BasicBusPeripheral, IDoubleWordPeripheral, IKnownSize, IDisposable
     {
-        public CC2538_Cryptoprocessor(IMachine machine)
+        public CC2538_Cryptoprocessor(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
             Interrupt = new GPIO();
 
             var keyStoreWrittenRegister = new DoubleWordRegister(this);
@@ -134,7 +133,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             DisposeCcmMac();
         }
 
-        public void Reset()
+        public override void Reset()
         {
             registers.Reset();
 
@@ -359,7 +358,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
             for(var i = keyWriteSlotIndex; i < numberOfConsecutiveSlots; i++)
             {
-                keys[i] = sysbus.ReadBytes(dmaInputAddress.Value, KeyEntrySizeInBytes);
+                keys[i] = BusController.ReadBytes(dmaInputAddress.Value, KeyEntrySizeInBytes);
                 dmaInputAddress.Value += KeyEntrySizeInBytes;
             }
         }
@@ -373,7 +372,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
 
             var bytes = new byte[length.AlignUpToMultipleOf(AesBlockSizeInBytes)];
-            sysbus.ReadBytes(dmaInputAddress.Value, length, bytes, 0);
+            BusController.ReadBytes(dmaInputAddress.Value, length, bytes, 0);
             using(var aes = Aes.Create())
             {
                 aes.Key = GetSelectedKey();
@@ -385,18 +384,18 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         private void HandleCtr(int length)
         {
-            var bytes = sysbus.ReadBytes(dmaInputAddress.Value, length);
+            var bytes = BusController.ReadBytes(dmaInputAddress.Value, length);
             using(var aes = Aes.Create())
             {
                 aes.Key = GetSelectedKey();
                 aes.EncryptCtr(bytes, bytes, inputVector, ToByteCount(counterWidth.Value));
             }
-            sysbus.WriteBytes(bytes, dmaOutputAddress.Value);
+            BusController.WriteBytes(bytes, dmaOutputAddress.Value);
         }
 
         private void HandleEcb(int length)
         {
-            var bytes = sysbus.ReadBytes(dmaInputAddress.Value, length);
+            var bytes = BusController.ReadBytes(dmaInputAddress.Value, length);
             using(var aes = Aes.Create())
             {
                 aes.Key = GetSelectedKey();
@@ -409,12 +408,12 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     aes.DecryptEcb(bytes, bytes, PaddingMode.Zeros);
                 }
             }
-            sysbus.WriteBytes(bytes, dmaOutputAddress.Value);
+            BusController.WriteBytes(bytes, dmaOutputAddress.Value);
         }
 
         private void HandleCbc(int length)
         {
-            var bytes = sysbus.ReadBytes(dmaInputAddress.Value, length);
+            var bytes = BusController.ReadBytes(dmaInputAddress.Value, length);
             using(var aes = Aes.Create())
             {
                 aes.Key = GetSelectedKey();
@@ -427,7 +426,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     aes.DecryptCbc(bytes, inputVector, bytes, PaddingMode.Zeros);
                 }
             }
-            sysbus.WriteBytes(bytes, dmaOutputAddress.Value);
+            BusController.WriteBytes(bytes, dmaOutputAddress.Value);
         }
 
         private void HandleCcmAuthentication(int length)
@@ -458,7 +457,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     var bytes = new byte[(adataBlock.Length + length).AlignUpToMultipleOf(AesBlockSizeInBytes)];
                     Array.Copy(adataBlock, 0, bytes, 0, adataBlock.Length);
                     // there is adata
-                    sysbus.ReadBytes(dmaInputAddress.Value, length, bytes, adataBlock.Length);
+                    BusController.ReadBytes(dmaInputAddress.Value, length, bytes, adataBlock.Length);
                     DigestCcmMac(bytes);
 
                     if(aesOperationLength > 0)
@@ -487,7 +486,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
                 // this is the second transfer with message data
                 var bytes = new byte[length.AlignUpToMultipleOf(AesBlockSizeInBytes)];
-                sysbus.ReadBytes(dmaInputAddress.Value, length, bytes, 0);
+                BusController.ReadBytes(dmaInputAddress.Value, length, bytes, 0);
                 DigestCcmMac(bytes);
             }
 
@@ -523,7 +522,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             }
             // calculate authentication from decrypted data
             var bytes = new byte[length.AlignUpToMultipleOf(AesBlockSizeInBytes)];
-            sysbus.ReadBytes(dmaInputAddress.Value, length, bytes, 0);
+            BusController.ReadBytes(dmaInputAddress.Value, length, bytes, 0);
             DigestCcmMac(bytes);
             // calculate tag
             s0Block.AsSpan().Xor(lastCcmMacBlock);
@@ -671,7 +670,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private readonly IFlagRegisterField resultInterruptEnabled;
         private readonly IFlagRegisterField dmaDoneInterruptEnabled;
         private readonly DoubleWordRegisterCollection registers;
-        private readonly IBusController sysbus;
 
         private const int NumberOfKeys = 8;
         private const int KeyEntrySizeInBytes = 16;

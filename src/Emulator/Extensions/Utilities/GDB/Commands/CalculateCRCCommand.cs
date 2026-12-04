@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2022 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -34,14 +34,14 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
 
             foreach(var access in accesses)
             {
-                if(manager.Machine.SystemBus.WhatIsAt(access.Address, context: manager.Cpu) == null)
+                if(manager.Cpu.Bus.WhatIsAt(access.Address, context: manager.Cpu) == null)
                 {
                     return PacketData.ErrorReply(Error.BadAddress);
                 }
 
                 try
                 {
-                    manager.Machine.SystemBus.ReadBytes(access.Address, (int)access.Length, data, currentIndex, onlyMemory: true, context: manager.Cpu);
+                    manager.Cpu.Bus.ReadBytes(access.Address, (int)access.Length, data, currentIndex, onlyMemory: true, context: manager.Cpu);
                     currentIndex += (int)access.Length;
                 }
                 catch(RecoverableException)

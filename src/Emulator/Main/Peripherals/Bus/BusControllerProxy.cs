@@ -22,9 +22,9 @@ namespace Antmicro.Renode.Peripherals.Bus
 {
     public abstract class BusControllerProxy : IBusController
     {
-        public BusControllerProxy(IBusController parentController)
+        public BusControllerProxy(IMachine machine)
         {
-            ParentController = parentController;
+            Machine = machine;
         }
 
         public void UnmapMemory(Range range, ICPU context = null)
@@ -534,13 +534,28 @@ namespace Antmicro.Renode.Peripherals.Bus
             return ParentController.TryGetAllSymbolAddresses(symbolName, out symbolAddresses, context);
         }
 
-        public virtual IMachine Machine => ParentController.Machine;
+        public virtual IMachine Machine { get; }
 
         public virtual IEnumerable<IRegistered<IBusPeripheral, BusRangeRegistration>> Children => ParentController.Children;
 
         public virtual bool IsMultiCore => ParentController.IsMultiCore;
 
-        public virtual IBusController ParentController { get; protected set; }
+        public virtual IBusController ParentController
+        {
+            get
+            {
+                if(parentController is null)
+                {
+                    parentController = Machine.GetSystemBus(this);
+                }
+                return parentController;
+            }
+
+            protected set
+            {
+                parentController = value;
+            }
+        }
 
         public virtual Endianess Endianess => ParentController.Endianess;
 
@@ -550,6 +565,8 @@ namespace Antmicro.Renode.Peripherals.Bus
         {
             return true;
         }
+
+        private IBusController parentController;
 
         event Action<IMachine> IBusController.OnSymbolsChanged
         {

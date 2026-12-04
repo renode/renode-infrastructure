@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -29,22 +29,6 @@ namespace Antmicro.Renode.Peripherals.MTD
         public AMDCFIFlash(IMachine machine, MappedMemory underlyingMemory, int interleave = 4,
             ushort manufacturerId = 2, ushort alternateManufacturerId = 0, uint deviceId = 0x1234)
         {
-            var sysbus = machine.GetSystemBus(this);
-            // We need to consider the bus endianness for the reads that we pass through to the memory peripheral.
-            if(sysbus.Endianess == Endianess.BigEndian)
-            {
-                readMemoryWord = underlyingMemory.ReadWordBigEndian;
-                readMemoryDoubleWord = underlyingMemory.ReadDoubleWordBigEndian;
-                writeMemoryWord = underlyingMemory.WriteWordBigEndian;
-                writeMemoryDoubleWord = underlyingMemory.WriteDoubleWordBigEndian;
-            }
-            else
-            {
-                readMemoryWord = underlyingMemory.ReadWordBigEndian;
-                readMemoryDoubleWord = underlyingMemory.ReadDoubleWordBigEndian;
-                writeMemoryWord = underlyingMemory.WriteWordBigEndian;
-                writeMemoryDoubleWord = underlyingMemory.WriteDoubleWordBigEndian;
-            }
             this.underlyingMemory = underlyingMemory;
             this.interleave = interleave;
             this.manufacturerId = manufacturerId;
@@ -59,6 +43,30 @@ namespace Antmicro.Renode.Peripherals.MTD
             };
             RecalculateSizes();
             Reset();
+
+            // Accessor fields are set after peripheral is registered on a bus.
+            machine.PeripheralsChanged += (_, args) =>
+            {
+                if(args.Peripheral == this && args is PeripheralsAddedEventArgs)
+                {
+                    var sysbus = machine.GetSystemBus(this);
+                    // We need to consider the bus endianness for the reads that we pass through to the memory peripheral.
+                    if(sysbus.Endianess == Endianess.BigEndian)
+                    {
+                        readMemoryWord = underlyingMemory.ReadWordBigEndian;
+                        readMemoryDoubleWord = underlyingMemory.ReadDoubleWordBigEndian;
+                        writeMemoryWord = underlyingMemory.WriteWordBigEndian;
+                        writeMemoryDoubleWord = underlyingMemory.WriteDoubleWordBigEndian;
+                    }
+                    else
+                    {
+                        readMemoryWord = underlyingMemory.ReadWord;
+                        readMemoryDoubleWord = underlyingMemory.ReadDoubleWord;
+                        writeMemoryWord = underlyingMemory.WriteWord;
+                        writeMemoryDoubleWord = underlyingMemory.WriteDoubleWord;
+                    }
+                }
+            };
         }
 
         // Loading happens immediately, saving at dispose time.
@@ -419,15 +427,16 @@ namespace Antmicro.Renode.Peripherals.MTD
         private State state;
         private int unlockCycle;
 
+        private Func<long, ushort> readMemoryWord;
+        private Func<long, uint> readMemoryDoubleWord;
+        private Action<long, ushort> writeMemoryWord;
+        private Action<long, uint> writeMemoryDoubleWord;
+
         private readonly MappedMemory underlyingMemory;
         private readonly int interleave;
         private readonly ushort manufacturerId;
         private readonly ushort alternateManufacturerId;
         private readonly uint deviceId;
-        private readonly Func<long, ushort> readMemoryWord;
-        private readonly Func<long, uint> readMemoryDoubleWord;
-        private readonly Action<long, ushort> writeMemoryWord;
-        private readonly Action<long, uint> writeMemoryDoubleWord;
         private readonly Dictionary<long, BackingFile> backingFiles = new Dictionary<long, BackingFile>();
 
         private const byte ErasedValue = 0xFF;

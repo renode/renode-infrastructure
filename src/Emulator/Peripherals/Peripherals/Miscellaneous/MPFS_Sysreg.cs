@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -15,12 +15,10 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals.Miscellaneous
 {
-    public class MPFS_Sysreg : IDoubleWordPeripheral, IKnownSize
+    public class MPFS_Sysreg : BasicBusPeripheral, IDoubleWordPeripheral, IKnownSize
     {
-        public MPFS_Sysreg(IMachine machine)
+        public MPFS_Sysreg(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
-
             peripheralMap = new PeripheralDisableInfo[]
             {
                 new PeripheralDisableInfo { Address = 0x20200000, Name = "ENVM" },
@@ -200,7 +198,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             registers.Write(offset, value);
         }
 
-        public void Reset()
+        public override void Reset()
         {
             registers.Reset();
         }
@@ -242,7 +240,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 this.Log(LogLevel.Warning, "Cannot manage peripheral {0} because of invalid address.", info.Name);
                 return;
             }
-            var peripheral = sysbus.WhatPeripheralIsAt(info.Address.Value);
+            var peripheral = BusController.WhatPeripheralIsAt(info.Address.Value);
             if(peripheral == null)
             {
                 this.Log(LogLevel.Warning, "Cannot manage peripheral {0} because it is not registered.", info.Name);
@@ -251,12 +249,12 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             if((info.Type & DisableType.Clock) == 0)
             {
                 this.Log(LogLevel.Debug, "Enabling peripheral {0}.", info.Name);
-                sysbus.EnablePeripheral(peripheral);
+                BusController.EnablePeripheral(peripheral);
             }
             else
             {
                 this.Log(LogLevel.Debug, "Disabling peripheral {0}.", info.Name);
-                sysbus.DisablePeripheral(peripheral);
+                BusController.DisablePeripheral(peripheral);
             }
             if((info.Type & DisableType.SoftReset) != 0)
             {
@@ -267,7 +265,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
         private readonly DoubleWordRegisterCollection registers;
         private readonly PeripheralDisableInfo[] peripheralMap;
-        private readonly IBusController sysbus;
 
         private struct PeripheralDisableInfo
         {

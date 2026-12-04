@@ -2018,7 +2018,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             for(uint i = 0; i < randomLength; i++)
             {
                 byte b = (byte)random.Next();
-                machine.SystemBus.WriteByte(outputDataPtr + i, b);
+                machine.GetSystemBus(parent).WriteByte(outputDataPtr + i, b);
             }
             return ResponseCode.Ok;
         }
@@ -2094,7 +2094,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                      outputDataPtr, outputDataLength, transferOptions, nextDescriptorPtr);
 
             // For now, return 1 regardless of the location/option selected
-            machine.SystemBus.WriteDoubleWord(outputDataPtr, output);
+            machine.GetSystemBus(parent).WriteDoubleWord(outputDataPtr, output);
             return ResponseCode.Ok;
         }
 
@@ -2192,7 +2192,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 parent.Log(LogLevel.Debug, "USER_DATA_STORAGE(RemainingWrites): OUTPUT0: dataPtr=0x{0:X} dataLength={1} options={2} nextDescriptorPtr=0x{3:X}",
                          dataPtr, dataLength, transferOptions, nextDescriptorPtr);
 
-                machine.SystemBus.WriteDoubleWord(dataPtr, userDataRemainingWrites);
+                machine.GetSystemBus(parent).WriteDoubleWord(dataPtr, userDataRemainingWrites);
                 return ResponseCode.Ok;
 
             default:
@@ -2230,7 +2230,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 {
                     for(uint addr = startAddress + i * flashPageSize; addr < startAddress + (i + 1) * flashPageSize; addr += 4)
                     {
-                        machine.SystemBus.WriteDoubleWord(addr, 0xFFFFFFFF);
+                        machine.GetSystemBus(parent).WriteDoubleWord(addr, 0xFFFFFFFF);
                     }
                 }
             });
@@ -2271,8 +2271,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             {
                 for(uint i = 0; i < writeLength; i += 4)
                 {
-                    uint word = machine.SystemBus.ReadDoubleWord(inputDataPtr + i);
-                    machine.SystemBus.WriteDoubleWord(startAddress + i, word);
+                    uint word = machine.GetSystemBus(parent).ReadDoubleWord(inputDataPtr + i);
+                    machine.GetSystemBus(parent).WriteDoubleWord(startAddress + i, word);
                 }
             });
             return ResponseCode.Ok;
@@ -2311,8 +2311,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 return ResponseCode.Abort;
             }
             uint flashDataSpaceLength = GetInitialDataSpaceLength;
-            machine.SystemBus.WriteDoubleWord(outputDataRegionAddressPtr, QspiFlashHostBase + (flashSize - flashDataSpaceLength));
-            machine.SystemBus.WriteDoubleWord(outputDataRegionLengthPtr, flashDataSpaceLength);
+            machine.GetSystemBus(parent).WriteDoubleWord(outputDataRegionAddressPtr, QspiFlashHostBase + (flashSize - flashDataSpaceLength));
+            machine.GetSystemBus(parent).WriteDoubleWord(outputDataRegionLengthPtr, flashDataSpaceLength);
             return ResponseCode.Ok;
         }
 
@@ -2352,7 +2352,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             data |= (bankSwappingEnabled ? 1u : 0u) << 14; // Bit 14
             data |= (regionClosed ? 1u : 0u) << 15; // Bit 15
 
-            machine.SystemBus.WriteDoubleWord(outputCodeRegionConfigAddressPtr, data);
+            machine.GetSystemBus(parent).WriteDoubleWord(outputCodeRegionConfigAddressPtr, data);
 
             return ResponseCode.Ok;
         }
@@ -2623,7 +2623,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 parent.Log(LogLevel.Error, "{0}: CCM Start: invalid message length descriptor size {1}", label, messageLengthDescLength);
                 return ResponseCode.InvalidParameter;
             }
-            uint totalMessageLength = (uint)machine.SystemBus.ReadDoubleWord(messageLengthPtr);
+            uint totalMessageLength = (uint)machine.GetSystemBus(parent).ReadDoubleWord(messageLengthPtr);
             parent.Log(LogLevel.Debug, "{0}: CCM Start: totalMessageLength={1}", label, totalMessageLength);
 
             byte[] nonce;
@@ -4837,9 +4837,9 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 throw new NotSupportedException("UnpackDmaDescriptor trying to read a Null descriptor");
             }
 
-            dataPointer = (uint)machine.SystemBus.ReadDoubleWord(dmaPointer);
-            nextDescriptorPtr = (uint)machine.SystemBus.ReadDoubleWord(dmaPointer + 4);
-            var word2 = (uint)machine.SystemBus.ReadDoubleWord(dmaPointer + 8);
+            dataPointer = (uint)machine.GetSystemBus(parent).ReadDoubleWord(dmaPointer);
+            nextDescriptorPtr = (uint)machine.GetSystemBus(parent).ReadDoubleWord(dmaPointer + 4);
+            var word2 = (uint)machine.GetSystemBus(parent).ReadDoubleWord(dmaPointer + 8);
             dataSize = word2 & 0xFFFFFFF;
             options = (DmaTransferOptions)(word2 >> 28);
 
@@ -4858,7 +4858,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             for(uint i = 0; i < length; i++)
             {
-                destination[destinationOffset + i] = (byte)machine.SystemBus.ReadByte(sourcePointer + i);
+                destination[destinationOffset + i] = (byte)machine.GetSystemBus(parent).ReadByte(sourcePointer + i);
             }
         }
 
@@ -4866,7 +4866,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             for(uint i = 0; i < length; i++)
             {
-                machine.SystemBus.WriteByte(destinationPointer + i, source[sourceOffset + i]);
+                machine.GetSystemBus(parent).WriteByte(destinationPointer + i, source[sourceOffset + i]);
             }
         }
 

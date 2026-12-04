@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -20,7 +20,6 @@ namespace Antmicro.Renode.Peripherals.UART
         {
             IRQ = new GPIO();
 
-            sysbus = machine.GetSystemBus(this);
             interruptManager = new InterruptManager<Interrupts>(this);
             registers = new DoubleWordRegisterCollection(this, DefineRegisters());
         }
@@ -93,7 +92,7 @@ namespace Antmicro.Renode.Peripherals.UART
                 this.Log(LogLevel.Warning, "Trying to do a DMA transfer from an empty Rx FIFO.");
             }
             this.Log(LogLevel.Noisy, "Transfering 0x{0:X} to 0x{1:X}", character, currentRxPointer);
-            sysbus.WriteByte(currentRxPointer, character);
+            Machine.GetSystemBus(this).WriteByte(currentRxPointer, character);
             rxAmount.Value++;
             currentRxPointer++;
 
@@ -268,7 +267,7 @@ namespace Antmicro.Renode.Peripherals.UART
             {
                 return;
             }
-            var bytesRead = sysbus.ReadBytes(txPointer.Value, (int)txMaximumCount.Value);
+            var bytesRead = Machine.GetSystemBus(this).ReadBytes(txPointer.Value, (int)txMaximumCount.Value);
             foreach(var character in bytesRead)
             {
                 TransmitCharacter(character);
@@ -321,7 +320,6 @@ namespace Antmicro.Renode.Peripherals.UART
         private IEnumRegisterField<ParityConfig> parity;
         private IEnumRegisterField<EnableState> enabled;
 
-        private readonly IBusController sysbus;
         private readonly DoubleWordRegisterCollection registers;
         private readonly InterruptManager<Interrupts> interruptManager;
 

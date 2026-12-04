@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -22,7 +22,6 @@ namespace Antmicro.Renode.Peripherals.SPI
         public ZynqMP_GQSPI(IMachine machine) : base(machine)
         {
             IRQ = new GPIO();
-            sysbus = machine.GetSystemBus(this);
 
             registers = new DoubleWordRegisterCollection(this);
             DefineRegisters();
@@ -556,7 +555,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 }
                 dmaSize.Value -= 1;
 
-                sysbus.WriteDoubleWord(dmaAddressFull + dmaWrittenWords * 4, word);
+                BusController.WriteDoubleWord(dmaAddressFull + dmaWrittenWords * 4, word);
                 dmaWrittenWords += 1;
             }
 
@@ -645,8 +644,6 @@ namespace Antmicro.Renode.Peripherals.SPI
         private uint bytesToTransmit;
         private uint bytesToReceive;
         private ulong dmaWrittenWords;
-
-        private readonly IBusController sysbus;
 
         private readonly Queue<uint> receiveFifo = new Queue<uint>();
         private readonly Queue<uint> transmitFifo = new Queue<uint>();

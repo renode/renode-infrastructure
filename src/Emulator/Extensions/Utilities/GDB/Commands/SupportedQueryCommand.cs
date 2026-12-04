@@ -21,7 +21,7 @@ namespace Antmicro.Renode.Utilities.GDB.Commands
             var command = new StringBuilder();
             // Trace32 extensions aren't supported by all CPUs but it shouldn't break anything.
             command.Append(string.Format("PacketSize={0};qXfer:features:read+;swbreak+;hwbreak+;t32extensions+;error-message+", 1024));
-            if(manager.Machine.SystemBus.IsMultiCore)
+            if(manager.Cpu.Bus.IsMultiCore)
             {
                 command.Append(";qXfer:threads:read+;vContSupported+");
                 if(manager.ManagedCpus.MultiprocessExtensionRequested && supportedFeatures.Contains("multiprocess+"))

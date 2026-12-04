@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -17,7 +17,6 @@ namespace Antmicro.Renode.Peripherals.Video
         public TegraDisplay(IMachine machine) : base(machine)
         {
             Reconfigure(640, 480, PixelFormat.RGB565);
-            sysbus = machine.GetSystemBus(this);
             sync = new object();
         }
 
@@ -89,13 +88,12 @@ namespace Antmicro.Renode.Peripherals.Video
             }
             lock(sync)
             {
-                sysbus.ReadBytes(bufferAddress, buffer.Length, buffer, 0);
+                BusController.ReadBytes(bufferAddress, buffer.Length, buffer, 0);
             }
         }
 
         private uint bufferAddress = 0xFFFFFFFF;
 
         private readonly object sync;
-        private readonly IBusController sysbus;
     }
 }

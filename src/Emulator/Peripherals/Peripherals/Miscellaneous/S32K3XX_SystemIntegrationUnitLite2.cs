@@ -39,7 +39,14 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             doubleWordRegisterCollection = new DoubleWordRegisterCollection(this);
             byteRegisterCollection = new ByteRegisterCollection(this);
 
-            DefineRegisters();
+            // Defining registers is deferred as the logic depends on Bus endianness and we can't get bus until this peripheral is registered.
+            machine.PeripheralsChanged += (_, args) =>
+            {
+                if(args.Peripheral == this && args is PeripheralsAddedEventArgs)
+                {
+                    DefineRegisters();
+                }
+            };
         }
 
         public uint ReadDoubleWord(long offset)
@@ -386,7 +393,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
 
             // NOTE: As we are managing address translation manually in this peripheral,
             // we have to carefully calculate bit-offsets for 16-bit registers...
-            var peripheralEndianness = this.GetEndianness(machine.SystemBus.Endianess);
+            var peripheralEndianness = this.GetEndianness();
             Func<int, int, int> getStartPadIndex = (int registerIndex, int byteIndex) =>
             {
                 // Registers are 16-bit wide

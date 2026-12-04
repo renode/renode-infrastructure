@@ -1,63 +1,41 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
-
-using System.Collections.Generic;
-
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
-using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals
 {
-    public class SimpleDMA : IDoubleWordPeripheral, IKnownSize
+    public class SimpleDMA : BasicDoubleWordPeripheral, IKnownSize
     {
-        public SimpleDMA(IMachine machine)
+        public SimpleDMA(IMachine machine) : base(machine)
         {
-            sysbus = machine.GetSystemBus(this);
+            Registers.Data.Define(this)
+                .WithValueField(0, 32, out data);
 
-            var registersMap = new Dictionary<long, DoubleWordRegister>
-            {
-                {(long)Registers.Data, new DoubleWordRegister(this).WithValueField(0, 32, out data)},
-                {(long)Registers.WriteTo, new DoubleWordRegister(this).WithValueField(0, 32, FieldMode.Write,
-                    writeCallback: (_, address) => {
-                        sysbus.WriteDoubleWord(address, (uint)data.Value);
-                    })
-                },
-                {(long)Registers.ReadFrom, new DoubleWordRegister(this).WithValueField(0, 32, FieldMode.Write,
-                    writeCallback: (_, address) => {
-                        data.Value = sysbus.ReadDoubleWord(address);
-                    })
-                }
-            };
+            Registers.WriteTo.Define(this)
+                .WithValueField(0, 32, FieldMode.Write,
+                    writeCallback: (_, address) =>
+                    {
+                        BusController.WriteDoubleWord(address, (uint)data.Value);
+                    }
+                );
 
-            registers = new DoubleWordRegisterCollection(this, registersMap);
-        }
-
-        public void Reset()
-        {
-            registers.Reset();
-        }
-
-        public uint ReadDoubleWord(long offset)
-        {
-            return registers.Read(offset);
-        }
-
-        public void WriteDoubleWord(long offset, uint value)
-        {
-            registers.Write(offset, value);
+            Registers.ReadFrom.Define(this)
+                .WithValueField(0, 32, FieldMode.Write,
+                    writeCallback: (_, address) =>
+                    {
+                        data.Value = BusController.ReadDoubleWord(address);
+                    }
+                );
         }
 
         public long Size => 0x100;
 
         private readonly IValueRegisterField data;
-
-        private readonly DoubleWordRegisterCollection registers;
-        private readonly IBusController sysbus;
 
         private enum Registers : long
         {

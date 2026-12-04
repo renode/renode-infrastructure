@@ -267,7 +267,7 @@ namespace Antmicro.Renode.Peripherals.SCI
                             UpdateInterrupts();
                             transmitFifoLevel++;
                             var txFifoResetCancellationToken = txFifoResetCancellationTokenSrc.Token;
-                            machine.ScheduleAction(TimeInterval.FromMicroseconds(TransmitInterruptDelay), ___ =>
+                            Machine.ScheduleAction(TimeInterval.FromMicroseconds(TransmitInterruptDelay), ___ =>
                             {
                                 if(!txFifoResetCancellationToken.IsCancellationRequested)
                                 {

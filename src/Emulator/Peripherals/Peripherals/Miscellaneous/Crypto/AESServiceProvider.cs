@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -18,10 +18,10 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
 {
     public class AESServiceProvider
     {
-        public AESServiceProvider(InternalMemoryManager manager, IBusController bus)
+        public AESServiceProvider(InternalMemoryManager manager, IHasBusController owner)
         {
             this.manager = manager;
-            this.bus = bus;
+            this.owner = owner;
 
             segment = new byte[SegmentSize];
         }
@@ -74,14 +74,14 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
             var mode = BitHelper.IsBitSet(config, 3)
                     ? Mode.CTR
                     : Mode.CBC;
-            var inputBytes = bus.ReadBytes(inputDataAddr, SegmentSize);
+            var inputBytes = owner.BusController.ReadBytes(inputDataAddr, SegmentSize);
             switch(mode)
             {
             case Mode.CTR:
-                bus.WriteBytes(GetResultBytesCTR(keyBytes, ivBytes, inputBytes, operation), resultDataAddr);
+                owner.BusController.WriteBytes(GetResultBytesCTR(keyBytes, ivBytes, inputBytes, operation), resultDataAddr);
                 break;
             default:
-                bus.WriteBytes(GetResultBytesCBC(keyBytes, ivBytes, inputBytes, operation), resultDataAddr);
+                owner.BusController.WriteBytes(GetResultBytesCBC(keyBytes, ivBytes, inputBytes, operation), resultDataAddr);
                 break;
             }
         }
@@ -169,8 +169,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.Crypto
 
         private byte[] segment;
 
-        private readonly IBusController bus;
         private readonly InternalMemoryManager manager;
+        private readonly IHasBusController owner;
 
         // These values are taken directly from the driver because they are not written to the internal memories
         private const int KeyLengthByteCountAES256 = 32;

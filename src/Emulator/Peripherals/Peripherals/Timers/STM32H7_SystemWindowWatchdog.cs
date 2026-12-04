@@ -97,7 +97,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             if(WatchdogEnabled && value < CountdownTriggerIrqValue)
             {
                 this.ErrorLog("Watchdog reset triggered, write to T register with T[6] not set");
-                machine.RequestReset();
+                Machine.RequestReset();
                 return;
             }
 
@@ -105,7 +105,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             if(WatchdogEnabled && currentVisibleCounter > windowValue.Value)
             {
                 this.ErrorLog("Watchdog reset triggered, write to T register outside of allowed window");
-                machine.RequestReset();
+                Machine.RequestReset();
                 return;
             }
 
@@ -139,7 +139,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             {
                 // Second stage: visible CNT reached 0x3F, reset MCU
                 this.Log(LogLevel.Warning, "Reset triggered");
-                machine.RequestReset();
+                Machine.RequestReset();
                 return;
             }
 

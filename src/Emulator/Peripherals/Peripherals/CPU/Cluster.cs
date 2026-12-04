@@ -76,7 +76,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         {
             // Sysbus will call a generic "Unregister" method which will handle
             // unregistering the CPU from a cluster on the machine level.
-            machine.SystemBus.Unregister(cpu);
+            machine.GetSystemBus(this).Unregister(cpu as ICPU);
             cpus.Remove(cpu);
         }
 

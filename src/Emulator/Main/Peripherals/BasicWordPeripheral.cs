@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -13,16 +13,14 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals
 {
-    public abstract class BasicWordPeripheral : IWordPeripheral, IProvidesRegisterCollection<WordRegisterCollection>
+    public abstract class BasicWordPeripheral : BasicBusPeripheral, IWordPeripheral, IProvidesRegisterCollection<WordRegisterCollection>
     {
-        public BasicWordPeripheral(IMachine machine)
+        public BasicWordPeripheral(IMachine machine) : base(machine)
         {
-            this.machine = machine;
-            sysbus = machine.GetSystemBus(this);
             RegistersCollection = new WordRegisterCollection(this);
         }
 
-        public virtual void Reset()
+        public override void Reset()
         {
             RegistersCollection.Reset();
         }
@@ -38,9 +36,6 @@ namespace Antmicro.Renode.Peripherals
         }
 
         public WordRegisterCollection RegistersCollection { get; private set; }
-
-        protected readonly IMachine machine;
-        protected readonly IBusController sysbus;
     }
 
     public static class BasicWordPeripheralExtensions
