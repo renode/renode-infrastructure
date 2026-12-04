@@ -404,7 +404,7 @@ namespace Antmicro.Renode.Core
 
         public void StartGdbServer(int port, bool autostartEmulation = true, string cpuCluster = "")
         {
-            var cpus = SystemBus.GetCPUs().OfType<ICpuSupportingGdb>();
+            var cpus = GetPeripheralsOfType<ICpuSupportingGdb>();
             if(!cpus.Any())
             {
                 throw new RecoverableException("Cannot start GDB server with no CPUs. Did you forget to load the platform description first?");
@@ -466,7 +466,7 @@ namespace Antmicro.Renode.Core
                 throw new RecoverableException("Cannot start GDB server without started Socket");
             }
 
-            var cpus = SystemBus.GetCPUs().OfType<ICpuSupportingGdb>();
+            var cpus = GetPeripheralsOfType<ICpuSupportingGdb>();
             if(!cpus.Any())
             {
                 throw new RecoverableException("Cannot start GDB server with no CPUs");
@@ -1052,23 +1052,20 @@ namespace Antmicro.Renode.Core
 
         public void PostCreationActions()
         {
-            // Enable broadcasting dirty addresses if there are multiple CPUs of an architecture supporting the mechanism.
-            var translationCPUs = SystemBus.GetCPUs()
-                .OfType<TranslationCPU>()
-                .Where(cpu => cpu is ICPUWithDirtyAdressesSharing);
+            var translationCPUs = GetPeripheralsOfType<TranslationCPU>();
 
-            if(translationCPUs.Count() > 1)
+            // Enable broadcasting dirty addresses if there are multiple CPUs of an architecture supporting the mechanism.
+            var cpusWithDirtyAddressesSharing = translationCPUs.OfType<ICPUWithDirtyAdressesSharing>();
+            if(cpusWithDirtyAddressesSharing.Count() > 1)
             {
-                foreach(var cpu in translationCPUs)
+                foreach(var cpu in cpusWithDirtyAddressesSharing)
                 {
                     cpu.SetBroadcastDirty(true);
                 }
             }
 
             // Create HST Store Table and assign it to CPUs
-            var atomicCPUs = SystemBus.GetCPUs()
-                .OfType<TranslationCPU>()
-                .Where(cpu => cpu.UseMachineAtomicState).ToArray();
+            var atomicCPUs = translationCPUs.Where(static cpu => cpu.UseMachineAtomicState);
             if(atomicCPUs.Count() > 1)
             {
                 atomicState.AllocateStoreTable();
@@ -1079,10 +1076,7 @@ namespace Antmicro.Renode.Core
             }
 
             // Register CPU access flags
-            var mappedMemoryCpus = SystemBus.GetCPUs()
-                .OfType<ICPUWithMappedMemory>()
-                .ToArray();
-
+            var mappedMemoryCpus = GetPeripheralsOfType<ICPUWithMappedMemory>();
             var memories = mappedMemoryCpus.SelectMany(cpu => SystemBus.GetRegistrationsForPeripheralType<IMemory>(cpu))
                 .DistinctBy(reg => (reg.Peripheral, reg.RegistrationPoint.Range, reg.RegistrationPoint.Initiator))
                 // Handle global registrations first, to ensure that local registrations override them correctly

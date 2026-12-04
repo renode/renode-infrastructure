@@ -108,7 +108,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 var emulation = EmulationManager.Instance.CurrentEmulation;
                 if(!emulation.IsStarted)
                 {
-                    var emulationCPUs = emulation.Machines.SelectMany(x => x.SystemBus.GetCPUs());
+                    var emulationCPUs = emulation.Machines.SelectMany(x => x.GetPeripheralsOfType<ICPU>());
                     var continuousCPUs = emulationCPUs.Where(x => x.ExecutionMode == ExecutionMode.Continuous);
                     if(continuousCPUs.Any())
                     {
@@ -711,7 +711,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                                     var emulation = EmulationManager.Instance.CurrentEmulation;
                                     var timeSource = (TimeSourceBase)TimeHandle.TimeSource;
                                     var steppingCpus = emulation.Machines
-                                        .SelectMany(x => x.SystemBus.GetCPUs())
+                                        .SelectMany(x => x.GetPeripheralsOfType<ICPU>())
                                         .Where(cpu => cpu.ExecutionMode == ExecutionMode.SingleStep && cpu != this);
                                     if(stepResult == Synchronizer.StepResult.Granted && TimeHandle.FinishedTimeInterval)
                                     {

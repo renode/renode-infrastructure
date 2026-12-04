@@ -9,5 +9,6 @@ namespace Antmicro.Renode.Peripherals.CPU
 {
     public interface ICPUWithDirtyAdressesSharing : ICPU
     {
+        void SetBroadcastDirty(bool enable);
     }
 }
