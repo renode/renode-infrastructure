@@ -1,10 +1,11 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 using Antmicro.Renode.Core;
@@ -38,7 +39,8 @@ namespace Antmicro.Renode.PeripheralsTests
             // Enable all interrupts
             controller.WriteDoubleWord(0x40, 0x7FFFF);
 
-            machine.SystemBus.Register(controller, new BusRangeRegistration(0x4A010000, 0x400));
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
+            sysbus.Register(controller, new BusRangeRegistration(0x4A010000, 0x400));
             controller.Register(readTestPeripheral, new NumberRegistrationPoint<int>(ReadTestPeripheralAddress));
             controller.Register(writeTestPeripheral, new NumberRegistrationPoint<int>(WriteTestPeripheralAddress));
         }

@@ -4,7 +4,10 @@
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System.Linq;
+
 using Antmicro.Renode.Core;
+using Antmicro.Renode.Peripherals.Bus;
 
 using NUnit.Framework;
 
@@ -142,21 +145,24 @@ namespace Antmicro.Renode.PeripheralsTests
         {
             machine = new Machine();
             peripheral = new RCC(machine);
-            machine.SystemBus.Register(peripheral, new Peripherals.Bus.BusRangeRegistration(new Range(PeripheralRegistrationPoint, (ulong)peripheral.Size)));
+            sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
+            sysbus.Register(peripheral, new Peripherals.Bus.BusRangeRegistration(new Range(PeripheralRegistrationPoint, (ulong)peripheral.Size)));
         }
 
         private void WriteToPeripheral(RCC.Registers register, uint value)
         {
-            machine.SystemBus.WriteDoubleWord(PeripheralRegistrationPoint + (ulong)register, value);
+            sysbus.WriteDoubleWord(PeripheralRegistrationPoint + (ulong)register, value);
         }
 
         private uint ReadFromPeripheral(RCC.Registers register)
         {
-            return machine.SystemBus.ReadDoubleWord(PeripheralRegistrationPoint + (ulong)register);
+            return sysbus.ReadDoubleWord(PeripheralRegistrationPoint + (ulong)register);
         }
 
         private IMachine machine;
         private RCC peripheral;
+        private IBusController sysbus;
+
         private const uint PeripheralRegistrationPoint = 0x1000;
 
         private const uint ClockControlHsion    = 1u << 0;

@@ -1,10 +1,12 @@
 //
-// Copyright (c) 2010-2018 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System.Linq;
+
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Peripherals.Bus;
@@ -22,16 +24,17 @@ namespace Antmicro.Renode.UnitTests
         {
             using(var machine = new Machine())
             {
+                var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
                 var peripheral = new MappedMemory(machine, 10);
-                machine.SystemBus.Register(peripheral, new BusPointRegistration(0x0));
-                machine.SystemBus.Unregister(peripheral);
+                sysbus.Register(peripheral, new BusPointRegistration(0x0));
+                sysbus.Unregister(peripheral);
 
-                machine.SystemBus.Register(peripheral, new BusPointRegistration(0x0));
+                sysbus.Register(peripheral, new BusPointRegistration(0x0));
                 machine.PeripheralsGroups.GetOrCreate("test-group", new[] { peripheral });
 
                 try
                 {
-                    machine.SystemBus.Unregister(peripheral);
+                    sysbus.Unregister(peripheral);
                 }
                 catch(RegistrationException)
                 {
@@ -47,8 +50,9 @@ namespace Antmicro.Renode.UnitTests
         {
             using(var machine = new Machine())
             {
+                var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
                 var peripheral = new MappedMemory(machine, 10);
-                machine.SystemBus.Register(peripheral, new BusPointRegistration(0x0));
+                sysbus.Register(peripheral, new BusPointRegistration(0x0));
                 var group = machine.PeripheralsGroups.GetOrCreate("test-group", new [] { peripheral });
                 Assert.IsTrue(machine.IsRegistered(peripheral));
                 group.Unregister();

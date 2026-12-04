@@ -1,14 +1,16 @@
 //
-// Copyright (c) 2010-2018 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
 using System.IO;
+using System.Linq;
 
 using Antmicro.Migrant;
 using Antmicro.Renode.Core;
+using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.Python;
 using Antmicro.Renode.Utilities;
 
@@ -86,12 +88,12 @@ if request.IsRead:
     request.Value = num + len(str)
 ";
             var pyDev = new PythonPeripheral(100, true, script: source);
-            var sysbus = machine.SystemBus;
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             sysbus.Register(pyDev, new Antmicro.Renode.Peripherals.Bus.BusRangeRegistration(0x100, 0x10));
 
             Assert.AreEqual(9, sysbus.ReadByte(0x100));
             machine = Serializer.DeepClone(machine);
-            sysbus = machine.SystemBus;
+            sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             Assert.AreEqual(9, sysbus.ReadByte(0x100));
         }
 

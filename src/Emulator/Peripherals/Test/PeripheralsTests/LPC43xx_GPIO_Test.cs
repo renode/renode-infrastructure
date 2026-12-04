@@ -4,6 +4,8 @@
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System.Linq;
+
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.GPIOPort;
@@ -19,8 +21,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void InitTest()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var gpio = new LPC43xx_GPIO(machine);
-            machine.SystemBus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
 
             // Given a just reseted gpio port
             gpio.Reset();
@@ -40,8 +43,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void ChangeDirectionToOutput()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var gpio = new LPC43xx_GPIO(machine);
-            machine.SystemBus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
 
             // Given a just reseted gpio port
             gpio.Reset();
@@ -67,8 +71,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void ChangeOutputsState()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var gpio = new LPC43xx_GPIO(machine);
-            machine.SystemBus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
 
             gpio.Reset();
             for(var port = 0; port < 8; port++)
@@ -131,8 +136,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void ChangeMask()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var gpio = new LPC43xx_GPIO(machine);
-            machine.SystemBus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
 
             gpio.Reset();
             for(var port = 0; port < 8; port++)
@@ -148,8 +154,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void ChangeMaskedOuputState()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var gpio = new LPC43xx_GPIO(machine);
-            machine.SystemBus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(gpio, new BusRangeRegistration(0x4000A000, 0x400));
 
             gpio.Reset();
             for(var port = 0; port < 8; port++)

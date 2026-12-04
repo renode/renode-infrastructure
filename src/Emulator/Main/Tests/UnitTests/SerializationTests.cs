@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2018 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -14,6 +14,7 @@ using System.Linq;
 
 using Antmicro.Migrant;
 using Antmicro.Renode.Core;
+using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.CPU;
 using Antmicro.Renode.Peripherals.Memory;
 using Antmicro.Renode.UnitTests.Mocks;
@@ -83,13 +84,13 @@ namespace Antmicro.Renode.UnitTests
         public void ShouldSerializeAllCpus([Range(1, 4)] int cpuCount)
         {
             var machine = new Machine();
-            var sysbus = machine.SystemBus;
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             for(var i = 0; i < cpuCount; i++)
             {
                 sysbus.Register(new MockCPU(machine), new CPURegistrationPoint());
             }
             machine = Serializer.DeepClone(machine);
-            sysbus = machine.SystemBus;
+            sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var cpus = sysbus.GetCPUs();
             Assert.AreEqual(cpuCount, cpus.Count());
         }
@@ -99,14 +100,16 @@ namespace Antmicro.Renode.UnitTests
         {
             var names = new[] { "Xavier", "Alice", "Bob" };
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             foreach(var name in names)
             {
                 var cpu = new MockCPU(machine) { Placeholder = name };
-                machine.SystemBus.Register(cpu, new CPURegistrationPoint());
+                sysbus.Register(cpu, new CPURegistrationPoint());
                 machine.SetLocalName(cpu, name);
             }
             machine = Serializer.DeepClone(machine);
-            var cpus = machine.SystemBus.GetCPUs();
+            sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
+            var cpus = sysbus.GetCPUs();
             CollectionAssert.AreEquivalent(names, cpus.Select(x => machine.GetLocalName(x)));
             foreach(var cpu in cpus.Cast<MockCPU>())
             {

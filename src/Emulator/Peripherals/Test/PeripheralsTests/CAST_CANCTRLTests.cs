@@ -24,6 +24,7 @@ public class CAST_CANCTRLTests
     public void SetUp()
     {
         machine = new Machine();
+        sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
         can = new CAST_CANCTRL(machine);
         can.WriteByte((long)CAST_CANCTRL.Registers.ConfigurationAndStatus, 0x00);
     }
@@ -141,21 +142,21 @@ public class CAST_CANCTRLTests
             return (ulong)offset + 0x1000;
         }
 
-        machine.SystemBus.Register(can, BusOffset(0).By(0x1000));
+        sysbus.Register(can, BusOffset(0).By(0x1000));
         CANMessageFrame sent = null;
         can.FrameSent += frame => sent = frame;
-        machine.SystemBus.WriteByte(BusOffset(CAST_CANCTRL.Registers.TransmitCommand), 0x80); // select STB
-        machine.SystemBus.WriteDoubleWord(BusOffset(CAST_CANCTRL.Registers.TransmitBuffer), 0x123);
-        machine.SystemBus.WriteDoubleWord(BusOffset(CAST_CANCTRL.Registers.TransmitBuffer + 4), 0x01);
-        machine.SystemBus.WriteDoubleWord(BusOffset(CAST_CANCTRL.Registers.TransmitBuffer + 8), 0xAB);
+        sysbus.WriteByte(BusOffset(CAST_CANCTRL.Registers.TransmitCommand), 0x80); // select STB
+        sysbus.WriteDoubleWord(BusOffset(CAST_CANCTRL.Registers.TransmitBuffer), 0x123);
+        sysbus.WriteDoubleWord(BusOffset(CAST_CANCTRL.Registers.TransmitBuffer + 4), 0x01);
+        sysbus.WriteDoubleWord(BusOffset(CAST_CANCTRL.Registers.TransmitBuffer + 8), 0xAB);
 
         // TSNEXT and TSONE take effect together, with RESET cleared.
-        machine.SystemBus.WriteDoubleWord(BusOffset(CAST_CANCTRL.Registers.ConfigurationAndStatus), 0x00408400);
+        sysbus.WriteDoubleWord(BusOffset(CAST_CANCTRL.Registers.ConfigurationAndStatus), 0x00408400);
 
         Assert.NotNull(sent);
         Assert.AreEqual(0x123u, sent.Id);
         CollectionAssert.AreEqual(new byte[] { 0xAB }, sent.Data);
-        Assert.AreEqual(0x04, machine.SystemBus.ReadByte(BusOffset(CAST_CANCTRL.Registers.ReceiveTransmitInterruptFlag)));
+        Assert.AreEqual(0x04, sysbus.ReadByte(BusOffset(CAST_CANCTRL.Registers.ReceiveTransmitInterruptFlag)));
     }
 
     [Test]
@@ -362,17 +363,18 @@ public class CAST_CANCTRLTests
     [Test]
     public void ShouldAccessCounterWithBytes()
     {
-        machine.SystemBus.Register(can, new BusMultiRegistration(0x2000, 0x100, "counter"));
-        machine.SystemBus.WriteDoubleWord(0x2004, 0x12345678);
-        Assert.AreEqual(0x56, machine.SystemBus.ReadByte(0x2005));
+        sysbus.Register(can, new BusMultiRegistration(0x2000, 0x100, "counter"));
+        sysbus.WriteDoubleWord(0x2004, 0x12345678);
+        Assert.AreEqual(0x56, sysbus.ReadByte(0x2005));
 
-        machine.SystemBus.WriteByte(0x2005, 0xAB);
-        Assert.AreEqual(0x1234AB78u, machine.SystemBus.ReadDoubleWord(0x2004));
+        sysbus.WriteByte(0x2005, 0xAB);
+        Assert.AreEqual(0x1234AB78u, sysbus.ReadDoubleWord(0x2004));
 
-        machine.SystemBus.WriteByte(0x2000, 0x04); // CNTR_CLEAR
-        Assert.AreEqual(0u, machine.SystemBus.ReadDoubleWord(0x2004));
+        sysbus.WriteByte(0x2000, 0x04); // CNTR_CLEAR
+        Assert.AreEqual(0u, sysbus.ReadDoubleWord(0x2004));
     }
 
-    private Machine machine;
     private CAST_CANCTRL can;
+    private Machine machine;
+    private IBusController sysbus;
 }

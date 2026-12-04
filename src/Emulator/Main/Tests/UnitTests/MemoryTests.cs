@@ -10,6 +10,7 @@ using System.Linq;
 using System.Threading;
 
 using Antmicro.Renode.Core;
+using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.Memory;
 using Antmicro.Renode.Utilities;
 
@@ -25,16 +26,17 @@ namespace Antmicro.Renode.UnitTests
         {
             const uint memorySize = 3u * 1024 * 1024 * 1024;
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var memory = new MappedMemory(machine, memorySize);
             var start = (ulong)100.MB();
-            machine.SystemBus.Register(memory, start);
+            sysbus.Register(memory, start);
             var offset1 = start + 16;
             var offset2 = start + memorySize - 16;
-            machine.SystemBus.WriteByte(offset1, 0x1);
-            machine.SystemBus.WriteByte(offset2, 0x2);
+            sysbus.WriteByte(offset1, 0x1);
+            sysbus.WriteByte(offset2, 0x2);
 
-            Assert.AreEqual(0x1, machine.SystemBus.ReadByte(offset1));
-            Assert.AreEqual(0x2, machine.SystemBus.ReadByte(offset2));
+            Assert.AreEqual(0x1, sysbus.ReadByte(offset1));
+            Assert.AreEqual(0x2, sysbus.ReadByte(offset2));
         }
 
         [Test]

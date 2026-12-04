@@ -1,11 +1,12 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
 using System;
+using System.Linq;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
@@ -26,10 +27,11 @@ namespace Antmicro.Renode.UnitTests
         public void ShouldThrowOnRegisteringAnotherPeripheralWithTheSameName()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var peripheral1 = new Mock<IDoubleWordPeripheral>().Object;
             var peripheral2 = new Mock<IDoubleWordPeripheral>().Object;
-            machine.SystemBus.Register(peripheral1, 0.By(10));
-            machine.SystemBus.Register(peripheral2, 10.By(10));
+            sysbus.Register(peripheral1, 0.By(10));
+            sysbus.Register(peripheral2, 10.By(10));
             machine.SetLocalName(peripheral1, "name");
 
             Assert.Throws(typeof(RecoverableException), () => machine.SetLocalName(peripheral2, "name"));
@@ -39,8 +41,9 @@ namespace Antmicro.Renode.UnitTests
         public void ShouldFindPeripheralByPath()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var peripheral1 = new Mock<IDoubleWordPeripheral>().Object;
-            machine.SystemBus.Register(peripheral1, 0.By(10));
+            sysbus.Register(peripheral1, 0.By(10));
             machine.SetLocalName(peripheral1, "name");
 
             Assert.AreEqual(peripheral1, machine["sysbus.name"]);
@@ -50,10 +53,11 @@ namespace Antmicro.Renode.UnitTests
         public void ShouldFindPeripheralByPathWhenThereAreTwo()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var peripheral1 = new Mock<IDoubleWordPeripheral>().Object;
             var peripheral2 = new Mock<IDoubleWordPeripheral>().Object;
-            machine.SystemBus.Register(peripheral1, 0.By(10));
-            machine.SystemBus.Register(peripheral2, 10.By(10));
+            sysbus.Register(peripheral1, 0.By(10));
+            sysbus.Register(peripheral2, 10.By(10));
             machine.SetLocalName(peripheral1, "first");
             machine.SetLocalName(peripheral2, "second");
 
@@ -65,8 +69,9 @@ namespace Antmicro.Renode.UnitTests
         public void ShouldThrowOnNullOrEmptyPeripheralName()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var peripheral1 = new Mock<IDoubleWordPeripheral>().Object;
-            machine.SystemBus.Register(peripheral1, 0.By(10));
+            sysbus.Register(peripheral1, 0.By(10));
 
             Assert.Throws(typeof(RecoverableException), () => machine.SetLocalName(peripheral1, ""));
             Assert.Throws(typeof(RecoverableException), () => machine.SetLocalName(peripheral1, null));

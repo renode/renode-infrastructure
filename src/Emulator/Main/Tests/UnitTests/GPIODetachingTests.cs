@@ -26,12 +26,11 @@ namespace Antmicro.Renode.UnitTests
     [TestFixture]
     public class GPIODetachingTests
     {
-        IMachine machine = null!;
-
         [SetUp]
         public void SetUp()
         {
             machine = new Machine();
+            sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
         }
 
         [Test]
@@ -42,8 +41,8 @@ namespace Antmicro.Renode.UnitTests
             var gpioReceiverMock = new MockReceiver();
 
             gpioByNumberConnectorPeripheralMock.Connections[0].Connect(gpioReceiverMock, 1);
-            machine.SystemBus.Register(gpioByNumberConnectorPeripheralMock, new BusRangeRegistration(0x0, 0x10));
-            machine.SystemBus.Register(gpioReceiverMock, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(gpioByNumberConnectorPeripheralMock, new BusRangeRegistration(0x0, 0x10));
+            sysbus.Register(gpioReceiverMock, new BusRangeRegistration(0x10, 0x10));
 
             //act
             var connections = gpioByNumberConnectorPeripheralMock.Connections;
@@ -68,9 +67,9 @@ namespace Antmicro.Renode.UnitTests
             var sender = new SiFive_GPIO(machine);
             var receiver = new MockReceiver();
             var otherReceiver = new MockReceiver();
-            machine.SystemBus.Register(sender, new BusPointRegistration(0x1000));
-            machine.SystemBus.Register(receiver, new BusRangeRegistration(0x0, 0x10));
-            machine.SystemBus.Register(otherReceiver, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(sender, new BusPointRegistration(0x1000));
+            sysbus.Register(receiver, new BusRangeRegistration(0x0, 0x10));
+            sysbus.Register(otherReceiver, new BusRangeRegistration(0x10, 0x10));
             sender.IRQs[2].Connect(receiver, 0);
             sender.IRQs[2].Connect(receiver, 1);
             sender.IRQs[2].Connect(otherReceiver, 0);
@@ -90,11 +89,11 @@ namespace Antmicro.Renode.UnitTests
             var gpioReceiverMock = new MockReceiver();
 
             gpioByNumberConnectorPeripheralMock.Connections[0].Connect(gpioReceiverMock, 1);
-            machine.SystemBus.Register(gpioByNumberConnectorPeripheralMock, new BusRangeRegistration(0x0, 0x10));
-            machine.SystemBus.Register(gpioReceiverMock, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(gpioByNumberConnectorPeripheralMock, new BusRangeRegistration(0x0, 0x10));
+            sysbus.Register(gpioReceiverMock, new BusRangeRegistration(0x10, 0x10));
 
             //act
-            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)machine.SystemBus).Unregister(gpioReceiverMock);
+            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)sysbus).Unregister(gpioReceiverMock);
 
             //assert
             var connections = gpioByNumberConnectorPeripheralMock.Connections;
@@ -113,13 +112,13 @@ namespace Antmicro.Renode.UnitTests
             gpioByNumberConnectorPeripheralMock.Connections[0].Connect(gpioReceiverMock, 1);
             gpioByNumberConnectorPeripheralMock.Connections[1].Connect(gpioReceiverMock2, 2);
             gpioByNumberConnectorPeripheralMock.Connections[2].Connect(gpioReceiverMock3, 3);
-            machine.SystemBus.Register(gpioByNumberConnectorPeripheralMock, new BusRangeRegistration(0x00, 0x10));
-            machine.SystemBus.Register(gpioReceiverMock, new BusRangeRegistration(0x10, 0x10));
-            machine.SystemBus.Register(gpioReceiverMock2, new BusRangeRegistration(0x20, 0x10));
-            machine.SystemBus.Register(gpioReceiverMock3, new BusRangeRegistration(0x30, 0x10));
+            sysbus.Register(gpioByNumberConnectorPeripheralMock, new BusRangeRegistration(0x00, 0x10));
+            sysbus.Register(gpioReceiverMock, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(gpioReceiverMock2, new BusRangeRegistration(0x20, 0x10));
+            sysbus.Register(gpioReceiverMock3, new BusRangeRegistration(0x30, 0x10));
 
             //act
-            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)machine.SystemBus).Unregister(gpioReceiverMock);
+            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)sysbus).Unregister(gpioReceiverMock);
 
             //assert
             var connections = gpioByNumberConnectorPeripheralMock.Connections;
@@ -135,12 +134,12 @@ namespace Antmicro.Renode.UnitTests
             var gpioReceiverMock = new MockReceiver();
             var gpioSender = new MockIrqSender();
 
-            machine.SystemBus.Register(gpioReceiverMock, new BusRangeRegistration(0x0, 0x10));
-            machine.SystemBus.Register(gpioSender, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(gpioReceiverMock, new BusRangeRegistration(0x0, 0x10));
+            sysbus.Register(gpioSender, new BusRangeRegistration(0x10, 0x10));
             gpioSender.Irq.Connect(gpioReceiverMock, 1);
 
             //act
-            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)machine.SystemBus).Unregister(gpioReceiverMock);
+            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)sysbus).Unregister(gpioReceiverMock);
             //assert
             Assert.IsFalse(gpioSender.Irq.IsConnected);
         }
@@ -157,10 +156,10 @@ namespace Antmicro.Renode.UnitTests
             var c = new MockReceiver();
             var d = new MockReceiver();
 
-            machine.SystemBus.Register(a, new BusRangeRegistration(0x0, 0x10));
-            machine.SystemBus.Register(b, new BusRangeRegistration(0x10, 0x10));
-            machine.SystemBus.Register(c, new BusRangeRegistration(0x20, 0x10));
-            machine.SystemBus.Register(d, new BusRangeRegistration(0x30, 0x10));
+            sysbus.Register(a, new BusRangeRegistration(0x0, 0x10));
+            sysbus.Register(b, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(c, new BusRangeRegistration(0x20, 0x10));
+            sysbus.Register(d, new BusRangeRegistration(0x30, 0x10));
 
             a.Connections[0].Connect(b, 1);
             b.Connections[0].Connect(c, 1);
@@ -168,7 +167,7 @@ namespace Antmicro.Renode.UnitTests
             a.Connections[1].Connect(c, 2);
 
             //act
-            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)machine.SystemBus).Unregister(b);
+            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)sysbus).Unregister(b);
             var aConnections = a.Connections;
             var bConnections = b.Connections;
 
@@ -187,9 +186,9 @@ namespace Antmicro.Renode.UnitTests
             var b = new MockGPIOByNumberConnectorPeripheral(1);
             var c = new MockReceiver();
 
-            machine.SystemBus.Register(a, new BusRangeRegistration(0x0, 0x10));
-            machine.SystemBus.Register(b, new BusRangeRegistration(0x10, 0x10));
-            machine.SystemBus.Register(c, new BusRangeRegistration(0x20, 0x10));
+            sysbus.Register(a, new BusRangeRegistration(0x0, 0x10));
+            sysbus.Register(b, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(c, new BusRangeRegistration(0x20, 0x10));
 
             // act
             a.Connections[0].Connect(b, 1);
@@ -202,7 +201,7 @@ namespace Antmicro.Renode.UnitTests
             a.Connections[0].Connect(c, 1);
             Assert.True(a.Connections[0].Endpoints.Count(x => x.Receiver == c && x.Number == 1) == 1);
 
-            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)machine.SystemBus).Unregister(c);
+            ((IRegisterablePeripheral<IBusPeripheral, BusRangeRegistration>)sysbus).Unregister(c);
 
             Assert.True(a.Connections[0].Endpoints.Count == 1);
             Assert.True(a.Connections[0].Endpoints[0].Receiver == b);
@@ -216,8 +215,8 @@ namespace Antmicro.Renode.UnitTests
             var gpioByNumberConnectorPeripheralMock = new MockGPIOByNumberConnectorPeripheral(3);
             var gpioReceiverMock = new MockReceiver();
 
-            machine.SystemBus.Register(gpioByNumberConnectorPeripheralMock, new BusRangeRegistration(0x0, 0x10));
-            machine.SystemBus.Register(gpioReceiverMock, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(gpioByNumberConnectorPeripheralMock, new BusRangeRegistration(0x0, 0x10));
+            sysbus.Register(gpioReceiverMock, new BusRangeRegistration(0x10, 0x10));
             gpioByNumberConnectorPeripheralMock.Connections[0].Connect(gpioReceiverMock, 1);
 
             //act
@@ -242,8 +241,8 @@ namespace Antmicro.Renode.UnitTests
             var connector = new GPIOConnector();
 
             manager.AddExternal(connector, "connector");
-            machine.SystemBus.Register(sender, new BusRangeRegistration(0x0, 0x10));
-            machine.SystemBus.Register(receiver, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(sender, new BusRangeRegistration(0x0, 0x10));
+            sysbus.Register(receiver, new BusRangeRegistration(0x10, 0x10));
 
             // act
             EmulationManager.Instance.CurrentEmulation.AddMachine(machine);
@@ -270,6 +269,7 @@ namespace Antmicro.Renode.UnitTests
             EmulationManager.Instance.Clear();
 
             var machine2 = new Machine();
+            var sysbus2 = machine2.GetPeripheralsOfType<IBusController>().Single();
 
             var sender = new MockGPIOByNumberConnectorPeripheral(1);
             var receiver = new MockGPIOByNumberConnectorPeripheral(1);
@@ -277,8 +277,8 @@ namespace Antmicro.Renode.UnitTests
             var connector = new GPIOConnector();
 
             manager.AddExternal(connector, "connector");
-            machine.SystemBus.Register(sender, new BusRangeRegistration(0x0, 0x10));
-            machine2.SystemBus.Register(receiver, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(sender, new BusRangeRegistration(0x0, 0x10));
+            sysbus2.Register(receiver, new BusRangeRegistration(0x10, 0x10));
 
             // act
             EmulationManager.Instance.CurrentEmulation.AddMachine(machine);
@@ -318,8 +318,8 @@ namespace Antmicro.Renode.UnitTests
             var connector = new GPIOConnector();
 
             manager.AddExternal(connector, "connector");
-            machine.SystemBus.Register(sender, new BusRangeRegistration(0x0, 0x10));
-            machine.SystemBus.Register(receiver, new BusRangeRegistration(0x10, 0x10));
+            sysbus.Register(sender, new BusRangeRegistration(0x0, 0x10));
+            sysbus.Register(receiver, new BusRangeRegistration(0x10, 0x10));
 
             // act
             EmulationManager.Instance.CurrentEmulation.AddMachine(machine);
@@ -338,7 +338,7 @@ namespace Antmicro.Renode.UnitTests
             Assert.IsTrue(sourcePin.Endpoints.Count() == 1);
             Assert.IsTrue(sourcePin.IsConnected);
 
-            ((SystemBus)machine.SystemBus).Unregister(sender);
+            ((SystemBus)sysbus).Unregister(sender);
 
             Assert.IsTrue(connectorPin.Endpoints.Count() == 1);
             Assert.IsTrue(connectorPin.IsConnected);
@@ -352,6 +352,9 @@ namespace Antmicro.Renode.UnitTests
             var field = type.GetField(fieldname, bindingFlags);
             return field?.GetValue(instance) ?? throw new AssertionException($"Expected a value for {type.Name}.{fieldname}.");
         }
+
+        private IBusController sysbus = null!;
+        private IMachine machine = null!;
 
         private class PeripheralWithIRQCollection : IPeripheral
         {

@@ -1,11 +1,12 @@
 //
-// Copyright (c) 2010-2018 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
 using System;
 using System.IO;
+using System.Linq;
 
 using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Peripherals.Bus;
@@ -24,6 +25,7 @@ namespace Antmicro.Renode.UnitTests
         public void Init()
         {
             currentMachine = new Machine();
+            sysbus = currentMachine.GetPeripheralsOfType<IBusController>().Single();
         }
 
         #region Format tests
@@ -33,8 +35,7 @@ namespace Antmicro.Renode.UnitTests
         {
             Assert.Throws<RecoverableException>(() =>
             {
-                currentMachine = new Machine();
-                device = new SVDParser(Path.Combine("invalid", "path.svd"), currentMachine.SystemBus);
+                device = new SVDParser(Path.Combine("invalid", "path.svd"), sysbus);
             });
         }
 
@@ -1023,18 +1024,19 @@ namespace Antmicro.Renode.UnitTests
         {
             var fileName = TemporaryFilesManager.Instance.GetTemporaryFile();
             File.WriteAllText(fileName, (littleEndian ? Prefix : BigEndianPrefix) + infix + Postfix);
-            device = new SVDParser(fileName, currentMachine.SystemBus);
+            device = new SVDParser(fileName, sysbus);
         }
 
         private void SetUpDeviceWithString(string content)
         {
             var fileName = TemporaryFilesManager.Instance.GetTemporaryFile();
             File.WriteAllText(fileName, content);
-            device = new SVDParser(fileName, currentMachine.SystemBus);
+            device = new SVDParser(fileName, sysbus);
         }
 
         private Machine currentMachine;
         private SVDParser device;
+        private IBusController sysbus;
 
         private const string Prefix = @"<?xml version=""1.0"" encoding=""utf-8"" standalone=""no""?>
             <device>

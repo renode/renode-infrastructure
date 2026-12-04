@@ -37,7 +37,7 @@ namespace Antmicro.Renode.UnitTests
             arrayMemorySource = new ArrayMemory(MemorySize);
             arrayMemoryDestination = new ArrayMemory(MemorySize);
 
-            sysbus = machine.SystemBus;
+            sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             sysbus.Register(mappedMemorySource, new BusPointRegistration(MappedMemorySourceStartAddress));
             sysbus.Register(mappedMemoryDestination, new BusPointRegistration(MappedMemoryDestinationStartAddress));
             sysbus.Register(arrayMemorySource, new BusPointRegistration(ArrayMemorySourceStartAddress));

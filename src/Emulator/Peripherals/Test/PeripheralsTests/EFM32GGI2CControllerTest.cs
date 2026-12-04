@@ -1,10 +1,11 @@
 //
-// Copyright (c) 2010-2018 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System.Linq;
 using System.Threading;
 
 using Antmicro.Renode.Core;
@@ -24,8 +25,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void InitTest()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var efm32ggi2ccontroller = new EFM32GGI2CController(machine);
-            machine.SystemBus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
             efm32ggi2ccontroller.Reset();
             Assert.AreEqual(efm32ggi2ccontroller.ReadDoubleWord(0x00), 0);
             // Enable I2C controller
@@ -55,8 +57,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void CtrlTest()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var efm32ggi2ccontroller = new EFM32GGI2CController(machine);
-            machine.SystemBus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
             efm32ggi2ccontroller.Reset();
             uint ctrlValue = 0x1;
             efm32ggi2ccontroller.WriteDoubleWord(0x0, ctrlValue);
@@ -67,8 +70,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void InterruptTest()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var efm32ggi2ccontroller = new EFM32GGI2CController(machine);
-            machine.SystemBus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
             efm32ggi2ccontroller.Reset();
 
             // Enable I2C controller
@@ -95,8 +99,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void ReadFromSlaveTest()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var efm32ggi2ccontroller = new EFM32GGI2CController(machine);
-            machine.SystemBus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
             efm32ggi2ccontroller.Reset();
             var bmp180 = new BMP180();
             bmp180.Reset();
@@ -165,8 +170,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void TemperatureMeasurementTest()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var efm32ggi2ccontroller = new EFM32GGI2CController(machine);
-            machine.SystemBus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
             efm32ggi2ccontroller.Reset();
             var bmp180 = new BMP180();
             bmp180.Reset();
@@ -270,8 +276,9 @@ namespace Antmicro.Renode.PeripheralsTests
         public void DualI2CAddressBMC050Test()
         {
             var machine = new Machine();
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             var efm32ggi2ccontroller = new EFM32GGI2CController(machine);
-            machine.SystemBus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
+            sysbus.Register(efm32ggi2ccontroller, new BusRangeRegistration(0x4000A000, 0x400));
             efm32ggi2ccontroller.Reset();
             var bmc050 = new BMC050();
             bmc050.Reset();

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -79,8 +79,8 @@ namespace Antmicro.Renode.MonitorTests.CommandTests
             const string message = "MAGIC MESSAGE";
             const uint address = MemoryOffset;
             var bytes = Encoding.ASCII.GetBytes(message);
-            machine.SystemBus.ZeroRange(new Range(MemoryOffset, MemoryOffset));
-            machine.SystemBus.WriteBytes(bytes, address);
+            sysbus.ZeroRange(new Range(MemoryOffset, MemoryOffset));
+            sysbus.WriteBytes(bytes, address);
             monitor.Parse(String.Format("dump {0} {1}", address, bytes.Length), commandEater);
             var result = commandEater.GetContents();
             var splitResult = result.Split(new[]{ '|' }, StringSplitOptions.RemoveEmptyEntries);
@@ -118,7 +118,7 @@ namespace Antmicro.Renode.MonitorTests.CommandTests
             const string message = "MAGIC MESSAGE";
             const uint address = MemoryOffset;
             var bytes = Encoding.ASCII.GetBytes(message);
-            machine.SystemBus.WriteBytes(bytes, address);
+            sysbus.WriteBytes(bytes, address);
             var file = TemporaryFilesManager.Instance.GetTemporaryFile();
             try
             {
@@ -143,12 +143,14 @@ namespace Antmicro.Renode.MonitorTests.CommandTests
         {
             monitor.Parse("mach create", commandEater);
             machine = EmulationManager.Instance.CurrentEmulation.Machines.First() as Machine;
-            machine.SystemBus.Register(new MappedMemory(machine, 0x1000), new BusPointRegistration(MemoryOffset));
+            sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
+            sysbus.Register(new MappedMemory(machine, 0x1000), new BusPointRegistration(MemoryOffset));
         }
 
         private CommandInteractionEater commandEater;
         private Monitor monitor;
         private IMachine machine;
+        private IBusController sysbus;
 
         private const uint MemoryOffset = 0x1000;
     }

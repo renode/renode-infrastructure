@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2018 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -112,7 +112,7 @@ namespace Antmicro.Renode.UnitTests
             peripheral2 = new PeripheralMock();
             container = new NullRegistrationPointPeripheralContainerMock(machine);
             registrationPoint = NullRegistrationPoint.Instance;
-            machine.SystemBus.Register(container, sysbusRegistrationPoint);
+            machine.GetPeripheralsOfType<IBusController>().Single().Register(container, sysbusRegistrationPoint);
         }
 
         private IMachine machine;

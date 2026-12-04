@@ -1,11 +1,14 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System.Linq;
+
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Extensions.Mocks;
+using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Utilities;
 
 using NUnit.Framework;
@@ -22,11 +25,12 @@ namespace Antmicro.Renode.PeripheralsTests
         public void Setup()
         {
             machine = new Machine();
+            sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             peripheral = new SPI(machine);
             spiHost = new SpiHost(peripheral);
             hostMachine = new HostMachine();
             hostMachine.AddHostMachineElement(spiHost, "spiHostMock");
-            machine.SystemBus.Register(peripheral, new Peripherals.Bus.BusRangeRegistration(new Range(PeripheralRegistrationPoint, 0x2000)));
+            sysbus.Register(peripheral, new Peripherals.Bus.BusRangeRegistration(new Range(PeripheralRegistrationPoint, 0x2000)));
         }
 
         [Test]
@@ -168,7 +172,7 @@ namespace Antmicro.Renode.PeripheralsTests
             var writeAddress = (ulong)SPI.Registers.Buffer + transmitWriteBase + transmitWritePointer;
             foreach(var b in bytes)
             {
-                machine.SystemBus.WriteByte(PeripheralRegistrationPoint + writeAddress, b);
+                sysbus.WriteByte(PeripheralRegistrationPoint + writeAddress, b);
                 writeAddress += 1;
                 if(writeAddress == transmitWriteLimit)
                 {
@@ -199,17 +203,17 @@ namespace Antmicro.Renode.PeripheralsTests
 
         private void WriteToPeripheral(SPI.Registers register, uint value)
         {
-            machine.SystemBus.WriteDoubleWord(PeripheralRegistrationPoint + (ulong)register, value);
+            sysbus.WriteDoubleWord(PeripheralRegistrationPoint + (ulong)register, value);
         }
 
         private void WriteToPeripheral(SPI.Registers register, byte value)
         {
-            machine.SystemBus.WriteByte(PeripheralRegistrationPoint + (ulong)register, value);
+            sysbus.WriteByte(PeripheralRegistrationPoint + (ulong)register, value);
         }
 
         private uint ReadFromPeripheral(SPI.Registers register)
         {
-            return machine.SystemBus.ReadDoubleWord(PeripheralRegistrationPoint + (ulong)register);
+            return sysbus.ReadDoubleWord(PeripheralRegistrationPoint + (ulong)register);
         }
 
         private void ReadFifoAddresses(out uint readBase, out uint readLimit, out uint writeBase, out uint writeLimit)
@@ -246,6 +250,7 @@ namespace Antmicro.Renode.PeripheralsTests
         private IMachine machine;
         private SPI peripheral;
         private SpiHost spiHost;
+        private IBusController sysbus;
         private HostMachine hostMachine;
 
         private const uint PeripheralRegistrationPoint = 0x1000;

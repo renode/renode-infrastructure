@@ -32,9 +32,9 @@ namespace Antmicro.Renode.UnitTests
         [SetUp]
         public void SetUp()
         {
-            var machine = new Machine();
+            machine = new Machine();
             EmulationManager.Instance.CurrentEmulation.AddMachine(machine);
-            sysbus = machine.SystemBus;
+            sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
             bytes = new byte[] { 0, 1, 2, 3, 4, 5, 6, 7 };
         }
 
@@ -214,24 +214,18 @@ namespace Antmicro.Renode.UnitTests
         [Test]
         public void ShouldPauseAndResumeOnlyOnce()
         {
-            using(var emulation = new Emulation())
-            using(var machine = new Machine())
-            {
-                emulation.AddMachine(machine);
-                var sb = machine.SystemBus;
-                var mock = new Mock<IHasOwnLife>();
-                sb.Register(mock.As<IDoubleWordPeripheral>().Object, 0.To(100));
+            var mock = new Mock<IHasOwnLife>();
+            sysbus.Register(mock.As<IDoubleWordPeripheral>().Object, 0.To(100));
 
-                var cpuMock = new Mock<ICPU>();
-                cpuMock.Setup(cpu => cpu.Architecture).Returns("mock");  // Required by InitializeInvalidatedAddressesList.
-                sb.Register(cpuMock.Object, new CPURegistrationPoint());
+            var cpuMock = new Mock<ICPU>();
+            cpuMock.Setup(cpu => cpu.Architecture).Returns("mock");  // Required by InitializeInvalidatedAddressesList.
+            sysbus.Register(cpuMock.Object, new CPURegistrationPoint());
 
-                machine.Start();
-                PauseResumeRetries.Times(machine.Pause);
-                mock.Verify(x => x.Pause(), Times.Once());
-                PauseResumeRetries.Times(machine.Start);
-                mock.Verify(x => x.Resume(), Times.Once());
-            }
+            machine.Start();
+            PauseResumeRetries.Times(machine.Pause);
+            mock.Verify(x => x.Pause(), Times.Once());
+            PauseResumeRetries.Times(machine.Start);
+            mock.Verify(x => x.Resume(), Times.Once());
         }
 
         [Test]
@@ -408,30 +402,30 @@ namespace Antmicro.Renode.UnitTests
             var machine = new Machine();
             if(isFirstMemory)
             {
-                machine.SystemBus.Register(new MappedMemory(machine, 100), new BusPointRegistration(50));
+                sysbus.Register(new MappedMemory(machine, 100), new BusPointRegistration(50));
             }
             else
             {
                 var mock = new Mock<IBytePeripheral>();
                 mock.Setup(x => x.WriteByte(It.IsAny<long>(), It.IsAny<byte>())).Callback<long, byte>((x, y) => peri1Values.Add(x, y));
                 mock.Setup(x => x.ReadByte(It.IsAny<long>())).Returns<long>(x => peri1Values[x]);
-                machine.SystemBus.Register(mock.Object, new BusRangeRegistration(50, 100));
+                sysbus.Register(mock.Object, new BusRangeRegistration(50, 100));
             }
 
             if(isSecondMemory)
             {
-                machine.SystemBus.Register(new MappedMemory(machine, 100), new BusPointRegistration(200));
+                sysbus.Register(new MappedMemory(machine, 100), new BusPointRegistration(200));
             }
             else
             {
                 var mock = new Mock<IBytePeripheral>();
                 mock.Setup(x => x.WriteByte(It.IsAny<long>(), It.IsAny<byte>())).Callback<long, byte>((x, y) => peri2Values.Add(x, y));
                 mock.Setup(x => x.ReadByte(It.IsAny<long>())).Returns<long>(x => peri2Values[x]);
-                machine.SystemBus.Register(mock.Object, new BusRangeRegistration(200, 100));
+                sysbus.Register(mock.Object, new BusRangeRegistration(200, 100));
             }
             var testArray = Enumerable.Range(0, 350).Select(x => (byte)(x % byte.MaxValue)).ToArray();
-            machine.SystemBus.WriteBytes(testArray, 0);
-            var resultArray = machine.SystemBus.ReadBytes(0, 350);
+            sysbus.WriteBytes(testArray, 0);
+            var resultArray = sysbus.ReadBytes(0, 350);
             int i = 0;
             for(; i < 50; ++i)
             {
@@ -494,7 +488,7 @@ namespace Antmicro.Renode.UnitTests
         {
             var machine = new Machine();
             var cpu = new EmptyCPU(machine);
-            Assert.Throws(typeof(RegistrationException), () => machine.SystemBus.Register(cpu, null));
+            Assert.Throws(typeof(RegistrationException), () => sysbus.Register(cpu as ICPU, null));
         }
 
         [Test]
@@ -521,7 +515,7 @@ namespace Antmicro.Renode.UnitTests
         {
             using(var machine = new Machine())
             {
-                var sb = machine.SystemBus;
+                var sb = sysbus;
                 var memory = new MappedMemory(machine, 16);
                 sb.Register(memory, 0.By(16));
                 sb.Register(memory, 0xC0000000.By(16));
@@ -581,6 +575,7 @@ namespace Antmicro.Renode.UnitTests
             }
         }
 
+        private Machine machine;
         private IBusController sysbus;
         private byte[] bytes;
         private const int PauseResumeRetries = 5;

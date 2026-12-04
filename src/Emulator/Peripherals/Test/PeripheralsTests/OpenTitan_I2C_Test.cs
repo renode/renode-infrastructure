@@ -1,11 +1,14 @@
 //
-// Copyright (c) 2010-2022 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System.Linq;
+
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
+using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.I2C;
 using Antmicro.Renode.Peripherals.Sensors;
 
@@ -25,7 +28,8 @@ namespace Antmicro.Renode.PeripheralsTests
             this.sensor1 = new BMP180();
             this.sensor2 = new PAC1934();
             this.peripheral = new OpenTitan_I2C(machine);
-            machine.SystemBus.Register(peripheral, new Peripherals.Bus.BusRangeRegistration(new Range(0x1000, 0x1000)));
+            var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
+            sysbus.Register(peripheral, new Peripherals.Bus.BusRangeRegistration(new Range(0x1000, 0x1000)));
             peripheral.Register(sensor1, new NumberRegistrationPoint<int>(Sensor1Address));
             peripheral.Register(sensor2, new NumberRegistrationPoint<int>(Sensor2Address));
         }

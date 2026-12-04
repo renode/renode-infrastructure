@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -738,8 +739,9 @@ namespace UnitTests
             var machineFactory = new Func<Machine>(() =>
             {
                 var result = new Machine();
+                var sysbus = result.GetPeripheralsOfType<IBusController>().Single();
                 var peripheral = new PeripheralMock(result);
-                result.SystemBus.Register(peripheral, 0.By(1));
+                sysbus.Register(peripheral, 0.By(1));
                 result.SetLocalName(peripheral, "mock");
                 return result;
             });

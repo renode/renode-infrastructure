@@ -1,13 +1,15 @@
 //
-// Copyright (c) 2010-2024 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System.Linq;
 using System.Threading;
 
 using Antmicro.Renode.Core;
+using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.CPU;
 using Antmicro.Renode.UnitTests.Mocks;
 using Antmicro.Renode.Utilities;
@@ -28,7 +30,7 @@ namespace Antmicro.Renode.UnitTests
             var cpus = new ICPU[numberOfCpus];
             using(var machine = new Machine())
             {
-                var sysbus = machine.SystemBus;
+                var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
                 for(var i = 0; i < cpus.Length; i++)
                 {
                     var mock = new Mock<ICPU>();
@@ -50,7 +52,7 @@ namespace Antmicro.Renode.UnitTests
             using(var machine = new Machine())
             {
                 emulation.AddMachine(machine);
-                var sysbus = machine.SystemBus;
+                var sysbus = machine.GetPeripheralsOfType<IBusController>().Single();
                 cpuCount.Times(() => sysbus.Register(new ActivelyAskingCPU(machine, 0), new CPURegistrationPoint()));
                 var peripheral = new ActivelyAskedPeripheral();
                 sysbus.Register(peripheral, 0.By(1000));
