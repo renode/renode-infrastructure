@@ -972,10 +972,7 @@ public partial class ARM_EthosU55
         public ActivationKind Function;
         public int InputByteLength;
         public bool InputSigned;
-        // OFM zero point and ACTIVATION_MIN/MAX clip bounds.
-        public long OutputZeroPoint;
-        public long ClipMinimum;
-        public long ClipMaximum;
+
         // Final OFM precision bounds, applied after the activation function.
         public long OutputMinimum;
         public long OutputMaximum;

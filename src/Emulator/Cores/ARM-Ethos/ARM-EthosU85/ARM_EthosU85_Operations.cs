@@ -6,6 +6,7 @@
 //
 
 using System;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
 using Antmicro.Renode.Logging;
@@ -122,29 +123,62 @@ public partial class ARM_EthosU85
             this.ErrorLog("Reserved activation function: {0}", function);
             return false;
         }
-        if(kind != ActivationKind.None)
-        {
-            // Unlike U55, U85 also implements tanh and sigmoid through a
-            // programmable LUT. DMA loading of that table is not implemented.
-            this.ErrorLog("Lookup table activations are not implemented for U85 elementwise operations");
-            return false;
-        }
 
         var outputByteLength = GetElementByteLength(FeatureMap.Ofm);
         var outputSigned = IsSigned(FeatureMap.Ofm);
         var activation = new FusedActivationU85
         {
-            ClipRange = clipRange,
             OutputZeroPoint = GetZeroPoint(FeatureMap.Ofm, outputSigned),
-            ClipMinimum = outputSigned ? (short)commandRegisters.ActivationMin : commandRegisters.ActivationMin,
-            ClipMaximum = outputSigned ? (short)commandRegisters.ActivationMax : commandRegisters.ActivationMax,
             OutputSigned = outputSigned,
             OutputByteLength = outputByteLength,
+            Function = kind,
+            Table = BitHelper.GetValue(commandRegisters.Activation, 5, 3),
         };
-        if(clipRange == ActivationClipRange.B16 && activation.ClipMinimum > activation.ClipMaximum)
+
+        if(activation.Function == ActivationKind.Tanh)
+        {
+            activation.ClipMinimum = -0x10000;
+            activation.ClipMaximum = 0xffff;
+            activation.Clip = true;
+        }
+        else if(activation.Function == ActivationKind.Sigmoid)
+        {
+            activation.ClipMinimum = -0x1f000;
+            activation.ClipMaximum = 0x1efff;
+            activation.Clip = true;
+        }
+        else
+        {
+            activation.ClipMinimum = outputSigned ? (short)commandRegisters.ActivationMin : commandRegisters.ActivationMin;
+            activation.ClipMaximum = outputSigned ? (short)commandRegisters.ActivationMax : commandRegisters.ActivationMax;
+            activation.Clip = clipRange == ActivationClipRange.B16;
+        }
+
+        if(activation.Clip && activation.ClipMinimum > activation.ClipMaximum)
         {
             this.ErrorLog("Activation minimum exceeds maximum");
             return false;
+        }
+
+        if(activation.Function != ActivationKind.None)
+        {
+            var tableLimit = activation.Function switch
+            {
+                ActivationKind.LutU8U8 => 8,
+                ActivationKind.LutS8S8 => 8,
+                ActivationKind.LutS8S16 => 4,
+                ActivationKind.LutS8S32 => 2,
+                ActivationKind.LutS16S16 => 1,
+                ActivationKind.LutS16S32 => 1,
+                ActivationKind.Tanh => 1,
+                ActivationKind.Sigmoid => 1,
+                _ => throw new UnreachableException("Activation out of enum"),
+            };
+            if(activation.Table >= tableLimit)
+            {
+                this.ErrorLog($"Table index: {activation.Table} out of range for the chosen activation function: {activation.Function}");
+                return false;
+            }
         }
 
         returnActivation = activation;
@@ -163,10 +197,12 @@ public partial class ARM_EthosU85
         // The activation input is int32, including after a wider rescale.
         value = unchecked((int)(value + activation.OutputZeroPoint));
 
-        if(activation.ClipRange == ActivationClipRange.B16)
+        if(activation.Clip)
         {
             value = Math.Clamp(value, activation.ClipMinimum, activation.ClipMaximum);
         }
+
+        value = ApplyLookupTable(value, activation);
 
         return value;
     }
@@ -410,6 +446,87 @@ public partial class ARM_EthosU85
         return true;
     }
 
+    private long ApplyLookupTable(long value, FusedActivationU85 activation)
+    {
+        switch(activation.Function)
+        {
+        case ActivationKind.None:
+            break;
+
+        case ActivationKind.LutU8U8:
+        {
+            int offset = (activation.Table << 8) + (int)(value & 0xFF);
+            value = ReadValue(lookupTable, offset, 1, signed: false);
+            break;
+        }
+
+        case ActivationKind.LutS8S8:
+        {
+            int offset = (activation.Table << 8) + (int)((value + 128) & 0xFF);
+            value = ReadValue(lookupTable, offset, 1, signed: true);
+            break;
+        }
+
+        case ActivationKind.LutS8S16:
+        {
+            int offset = 2 * ((activation.Table << 8) + (int)((value + 128) & 0xFF));
+            value = ReadValue(lookupTable, offset, 2, signed: true);
+            break;
+        }
+
+        case ActivationKind.LutS8S32:
+        {
+            int offset = 4 * ((activation.Table << 8) + (int)((value + 128) & 0xFF));
+            value = ReadValue(lookupTable, offset, 4, signed: true);
+            break;
+        }
+
+        case ActivationKind.LutS16S16:
+        {
+            int index = 256 + (int)(value >> 7);
+            long baseVal = ReadValue(lookupTable, (2 * index + 0) * 2, 2, signed: true);
+            long slope = ReadValue(lookupTable, (2 * index + 1) * 2, 2, signed: true);
+            value = ((baseVal << 7) + (value & 0x7F) * slope + 64) >> 7;
+            value = (short)value; // Truncate to 16-bit signed
+            break;
+        }
+
+        case ActivationKind.LutS16S32:
+        {
+            int index = 256 + (int)(value >> 7);
+            long baseVal = ReadValue(lookupTable, (2 * index + 0) * 2, 2, signed: true);
+            long slope = ReadValue(lookupTable, (2 * index + 1) * 2, 2, signed: true);
+            value = (baseVal << 7) + (value & 0x7F) * slope;
+            break;
+        }
+
+        case ActivationKind.Tanh:
+        {
+            int index = 256 + (int)(value >> 8);
+            long baseVal = ReadValue(lookupTable, (2 * index + 0) * 2, 2, signed: true);
+            long slope = ReadValue(lookupTable, (2 * index + 1) * 2, 2, signed: true);
+            long round = (value >= 0) ? 0x80 : 0x7F;
+            value = ((baseVal << 8) + (value & 0xFF) * slope + round) >> 8;
+            break;
+        }
+
+        case ActivationKind.Sigmoid:
+        {
+            int index = 256 + (int)(value >> 9);
+            long baseVal = ReadValue(lookupTable, (2 * index + 0) * 2, 2, signed: true);
+            long slope = ReadValue(lookupTable, (2 * index + 1) * 2, 2, signed: true);
+            long round = (value >= 0) ? 0x1000200 : 0x10001FF;
+            value = ((baseVal << 9) + (value & 0x1FF) * slope + round) >> 10;
+            break;
+        }
+
+        default:
+            throw new ArgumentOutOfRangeException("Activation function set to reserved type");
+        }
+
+        return value;
+    }
+
     // U85 TRM scale_a/scale_b: input scaling applies to 8-bit inputs and to
     // signed 16-bit inputs only.
     private long ScaleInput(FeatureMap map, long value)
@@ -545,12 +662,11 @@ public partial class ARM_EthosU85
 
     private class FusedActivationU85 : FusedActivation
     {
-        public ActivationClipRange ClipRange;
-        public long OutputZeroPoint;
-        public long ClipMinimum;
-        public long ClipMaximum;
+        public ActivationKind Function;
+        public bool Clip; // Whether activation input value should be clipped to ClipMaximum/Minimum
         public bool OutputSigned;
         public int OutputByteLength;
+        public int Table;
     }
 
     private enum ActivationReverse

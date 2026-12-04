@@ -478,7 +478,13 @@ public abstract partial class ARM_EthosBase
     // U55: 31 (Vela pooling scale); U85: 30 (TRM rescale).
     protected abstract int AveragePoolReciprocalBits { get; }
 
-    protected class FusedActivation;
+    protected class FusedActivation
+    {
+        // OFM zero point and ACTIVATION_MIN/MAX clip bounds.
+        public long OutputZeroPoint;
+        public long ClipMinimum;
+        public long ClipMaximum;
+    }
 
     // Tile 0/1/2/3 are the top-left, top-right, bottom-left and bottom-right tiles.
     protected class FeatureMapTiles
