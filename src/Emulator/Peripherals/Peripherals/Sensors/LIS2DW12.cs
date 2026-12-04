@@ -391,7 +391,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
                 feederThread?.Stop();
                 resdStream?.Dispose();
 
-                if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                if(machine.TryGetCurrentCPU(out var cpu))
                 {
                     cpu.SyncTime();
                 }

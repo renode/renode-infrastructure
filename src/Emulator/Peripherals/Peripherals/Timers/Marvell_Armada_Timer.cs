@@ -60,7 +60,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 {(long)Registers.Timer0Value, new DoubleWordRegister(this)
                     .WithValueField(0, 32, valueProviderCallback: _ =>
                     {
-                        if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                        if(machine.TryGetCurrentCPU(out var cpu))
                         {
                             cpu.SyncTime();
                         }

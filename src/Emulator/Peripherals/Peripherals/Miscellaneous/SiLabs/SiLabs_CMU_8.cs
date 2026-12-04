@@ -382,7 +382,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         private void BusFault(uint exception)
         {
             this.Log(LogLevel.Error, "CMU is locked, BusFault!!");
-            if(machine.SystemBus.TryGetCurrentCPU(out var cpu)
+            if(machine.TryGetCurrentCPU(out var cpu)
                 && cpu is TranslationCPU translationCPU)
             {
                 translationCPU.RaiseException(exception);

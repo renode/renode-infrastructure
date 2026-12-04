@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -135,7 +135,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                             {
                                 return;
                             }
-                            if(!machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                            if(!machine.TryGetCurrentCPU(out var cpu))
                             {
                                 this.Log(LogLevel.Error, "Tried to initialize a software reset, but no CPU is detected. Ignoring this operation");
                                 return;

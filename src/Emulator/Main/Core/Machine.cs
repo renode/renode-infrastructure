@@ -615,7 +615,7 @@ namespace Antmicro.Renode.Core
 
         public void ScheduleAction(TimeInterval delay, Action<TimeInterval> action, string name = null)
         {
-            if(SystemBus.TryGetCurrentCPU(out var cpu))
+            if(TryGetCurrentCPU(out var cpu))
             {
                 cpu.SyncTime();
             }
@@ -652,7 +652,7 @@ namespace Antmicro.Renode.Core
         // restart is not critical, the quiet parameter should be used to silence logging.
         public bool TryRestartTranslationBlockOnCurrentCpu(bool quiet = false)
         {
-            if(!SystemBus.TryGetCurrentCPU(out var icpu))
+            if(!TryGetCurrentCPU(out var icpu))
             {
                 if(!quiet)
                 {
@@ -1139,7 +1139,7 @@ namespace Antmicro.Renode.Core
             var exitLock = false;
             try
             {
-                if(!SystemBus.TryGetCurrentCPU(out var cpu) || !cpu.OnPossessedThread)
+                if(!TryGetCurrentCPU(out var cpu) || !cpu.OnPossessedThread)
                 {
                     Monitor.Enter(pausingSync, ref exitLock);
                     if(!IsPaused)
@@ -1274,6 +1274,16 @@ namespace Antmicro.Renode.Core
             State = MachineState.Aborted;
         }
 
+        public bool TryGetCurrentCPU(out ICPU cpu)
+        {
+            if(SystemBus.TryGetCurrentCPU(out cpu))
+            {
+                return true;
+            }
+            cpu = null;
+            return false;
+        }
+
         public string PreservableName => $"Machine:{this.ToString()}";
 
         public DateTime RealTimeClockStart
@@ -1332,7 +1342,7 @@ namespace Antmicro.Renode.Core
         {
             get
             {
-                if(SystemBus.TryGetCurrentCPU(out var cpu))
+                if(TryGetCurrentCPU(out var cpu))
                 {
                     cpu.SyncTime();
                 }

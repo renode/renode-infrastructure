@@ -267,18 +267,6 @@ namespace Antmicro.Renode.Peripherals.UART
 
         protected override bool IsReceiveEnabled => receiverEnableFlag.Value;
 
-        private bool TrySyncTime()
-        {
-            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
-            {
-                cpu.SyncTime();
-                return true;
-            }
-            return false;
-        }
-
-        private TimeInterval GetTime() => machine.LocalTimeSource.ElapsedVirtualTime;
-
         private void DeferTimerLimitReached()
         {
             deferTimer.Enabled = false;

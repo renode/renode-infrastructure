@@ -12,7 +12,6 @@ using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
-using Antmicro.Renode.Time;
 
 namespace Antmicro.Renode.Peripherals.GPIOPort
 {
@@ -196,18 +195,6 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
 
             return GetPinNumber(port, (pinGroup * 4) + pinSelect);
         }
-
-        private bool TrySyncTime()
-        {
-            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
-            {
-                cpu.SyncTime();
-                return true;
-            }
-            return false;
-        }
-
-        private TimeInterval GetTime() => machine.LocalTimeSource.ElapsedVirtualTime;
 
         private uint ReadRegister(long offset, bool internal_read = false)
         {

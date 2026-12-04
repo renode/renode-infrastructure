@@ -627,7 +627,7 @@ namespace Antmicro.Renode.Peripherals.Timers
 
             private void TrySyncTime()
             {
-                if(parent.machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                if(parent.machine.TryGetCurrentCPU(out var cpu))
                 {
                     cpu?.SyncTime();
                 }
@@ -635,7 +635,7 @@ namespace Antmicro.Renode.Peripherals.Timers
 
             private void TryRequestReturn()
             {
-                if(parent.machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                if(parent.machine.TryGetCurrentCPU(out var cpu))
                 {
                     (cpu as IControllableCPU)?.RequestReturn();
                 }

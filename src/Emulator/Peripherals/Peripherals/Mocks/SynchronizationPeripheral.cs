@@ -120,7 +120,7 @@ namespace Antmicro.Renode.Peripherals.Mocks
 
         private string GetCurrentCpuName()
         {
-            if(!Machine.SystemBus.TryGetCurrentCPU(out var cpu))
+            if(!Machine.TryGetCurrentCPU(out var cpu))
             {
                 throw new Exception("this method must be executed as a result of cpu access from translated code");
             }

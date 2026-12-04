@@ -733,7 +733,7 @@ namespace Antmicro.Renode.Peripherals.Memory
             }
         }
 
-        private bool IsOnCPUThread => (machine?.SystemBus.TryGetCurrentCPU(out var cpu) ?? false) && cpu.OnPossessedThread;
+        private bool IsOnCPUThread => (machine?.TryGetCurrentCPU(out var cpu) ?? false) && cpu.OnPossessedThread;
 
         private bool delayedInvalidation;
 

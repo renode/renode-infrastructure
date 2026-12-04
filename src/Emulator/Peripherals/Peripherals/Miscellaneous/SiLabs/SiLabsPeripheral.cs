@@ -286,7 +286,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             get
             {
                 // Monitor and test writes have no executing CPU; GetCurrentCPU() throws in that case.
-                if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                if(machine.TryGetCurrentCPU(out var cpu))
                 {
                     return cpu;
                 }

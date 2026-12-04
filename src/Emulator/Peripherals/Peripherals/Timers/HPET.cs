@@ -52,7 +52,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 {(long)Registers.MainCounterValue, new QuadWordRegister(this)
                     .WithValueField(0, 64, valueProviderCallback: _ =>
                     {
-                        if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                        if(machine.TryGetCurrentCPU(out var cpu))
                         {
                             cpu.SyncTime();
                         }

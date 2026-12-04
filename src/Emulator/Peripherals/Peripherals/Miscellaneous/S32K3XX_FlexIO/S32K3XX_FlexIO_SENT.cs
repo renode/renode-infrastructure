@@ -8,7 +8,6 @@ using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Logging;
-using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.Miscellaneous.S32K3XX_FlexIOModel;
 using Antmicro.Renode.Peripherals.SENT;
 using Antmicro.Renode.Peripherals.Timers;
@@ -32,7 +31,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 throw new ConstructionException($"Timer with id: {timerId} could not be reserved");
             }
 
-            sysbus = flexIO.GetMachine().GetSystemBus(flexIO);
             innerTimer = new LimitTimer(Machine.ClockSource, frequency ?? flexIO.Frequency, this, $"SENT Timer{timerId}", TimerLimit, divider: timer.Divider);
             timer.ConfigurationChanged += ConfigureTimer;
             timer.ControlChanged += ConfigureTimer;
@@ -66,7 +64,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 return;
             }
 
-            if(sysbus.TryGetCurrentCPU(out var cpu))
+            if(Machine.TryGetCurrentCPU(out var cpu))
             {
                 cpu.SyncTime();
             }
@@ -99,7 +97,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private S32K3XX_FlexIO flexIO;
         private Timer timer;
         private LimitTimer innerTimer;
-        private IBusController sysbus;
 
         private readonly uint timerId;
         private readonly ulong? frequency;

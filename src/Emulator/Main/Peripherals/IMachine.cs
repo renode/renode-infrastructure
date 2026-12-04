@@ -128,6 +128,8 @@ namespace Antmicro.Renode.Core
 
         bool TryGetBusController(IBusPeripheral peripheral, out IBusController controller);
 
+        bool TryGetCurrentCPU(out ICPU cpu);
+
         bool TryGetByName<T>(string name, out T peripheral, out string longestMatch) where T : class, IPeripheral;
 
         bool TryGetByName<T>(string name, out T peripheral) where T : class, IPeripheral;

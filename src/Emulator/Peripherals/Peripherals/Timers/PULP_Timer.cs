@@ -98,7 +98,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                         writeCallback: (_, val) => timers[j].Value = val,
                         valueProviderCallback: _ =>
                         {
-                            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+                            if(machine.TryGetCurrentCPU(out var cpu))
                             {
                                 // being here means we are on the CPU thread
                                 cpu.SyncTime();

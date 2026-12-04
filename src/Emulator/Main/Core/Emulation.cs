@@ -293,7 +293,7 @@ namespace Antmicro.Renode.Core
         {
             foreach(var m in Machines)
             {
-                if(m.SystemBus.TryGetCurrentCPU(out cpu))
+                if(m.TryGetCurrentCPU(out cpu))
                 {
                     machine = m;
                     return true;

@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -351,7 +351,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
                 return false;
             }
 
-            if(machine.SystemBus.TryGetCurrentCPU(out var cpu))
+            if(machine.TryGetCurrentCPU(out var cpu))
             {
                 cpu.SyncTime();
             }

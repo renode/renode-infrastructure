@@ -618,7 +618,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
 
         private bool IsSecureEngineCpu()
         {
-            if(!machine.SystemBus.TryGetCurrentCPU(out var contextCpu))
+            if(!machine.TryGetCurrentCPU(out var contextCpu))
             {
                 return false;
             }
