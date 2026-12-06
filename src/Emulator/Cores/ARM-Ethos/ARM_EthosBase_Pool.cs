@@ -81,16 +81,13 @@ public abstract partial class ARM_EthosBase
             }
         }
 
-        var (inputWidth, inputHeight, inputDepth) = GetTensorDimensions(FeatureMap.Ifm);
-
-        // An upscaled IFM is read in its 2x coordinates and mapped back to the
-        // stored elements, so bounds checks use the upscaled dimensions.
-        var upscaleFactor = upscale == IfmUpscaleMode.None ? 1 : 2;
-        var upscaledWidth = inputWidth * upscaleFactor;
-        var upscaledHeight = inputHeight * upscaleFactor;
-
+        // An upscaled IFM is stored at half size, rounded up: (InputWidth + 1) / 2.
+        // OFM channel oc reads only IFM channel oc; only reduce sum reads every IFM channel.
+        var storedWidth = upscale == IfmUpscaleMode.None ? geometry.InputWidth : (geometry.InputWidth + 1) / 2;
+        var storedHeight = upscale == IfmUpscaleMode.None ? geometry.InputHeight : (geometry.InputHeight + 1) / 2;
+        var storedDepth = mode == PoolMode.ReduceSum ? geometry.InputDepth : geometry.OutputDepth;
         FeatureMapTiles? input = null;
-        if(useIfm && !TryReadFeatureMap(FeatureMap.Ifm, inputWidth, inputHeight, inputDepth, out input))
+        if(useIfm && !TryReadFeatureMap(FeatureMap.Ifm, storedWidth, storedHeight, storedDepth, out input))
         {
             return false;
         }
@@ -157,7 +154,7 @@ public abstract partial class ARM_EthosBase
 
                     if(mode == PoolMode.ReduceSum)
                     {
-                        for(var iC = 0; iC < inputDepth; iC++)
+                        for(var iC = 0; iC < geometry.InputDepth; iC++)
                         {
                             var value = GetFeatureMapValue(input!, oY, oX, iC);
                             accumulator = unchecked(accumulator + value);
@@ -172,7 +169,7 @@ public abstract partial class ARM_EthosBase
                                 var iX = -geometry.PadLeft + oX * geometry.StrideX + kX * geometry.DilationX;
                                 var iY = -geometry.PadTop + oY * geometry.StrideY + kY * geometry.DilationY;
                                 var iC = oD;
-                                var pad = iX < 0 || iY < 0 || iX >= upscaledWidth || iY >= upscaledHeight;
+                                var pad = iX < 0 || iY < 0 || iX >= geometry.InputWidth || iY >= geometry.InputHeight;
 
                                 // Don't include padding in calculations
                                 if(pad)
@@ -250,6 +247,9 @@ public abstract partial class ARM_EthosBase
 
         return new PoolGeometry(
             OutputWidth: outputWidth, OutputHeight: outputHeight, OutputDepth: outputDepth,
+            InputWidth: (outputWidth - 1) * strideX + CommonRegisters.KernelWidthM1 + 1 - padLeft - padRight,
+            InputHeight: (outputHeight - 1) * strideY + CommonRegisters.KernelHeightM1 + 1 - padTop - padBottom,
+            InputDepth: CommonRegisters.IfmDepthM1 + 1,
             KernelWidth: CommonRegisters.KernelWidthM1 / dilationX + 1,
             KernelHeight: CommonRegisters.KernelHeightM1 / dilationY + 1,
             StrideX: strideX, StrideY: strideY, DilationX: dilationX, DilationY: dilationY,
@@ -273,6 +273,7 @@ public abstract partial class ARM_EthosBase
 
     protected sealed record PoolGeometry(
         long OutputWidth, long OutputHeight, long OutputDepth,
+        long InputWidth, long InputHeight, long InputDepth,
         int KernelWidth, int KernelHeight,
         int StrideX, int StrideY,
         int DilationX, int DilationY,
