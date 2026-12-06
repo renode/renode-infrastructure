@@ -36,7 +36,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     interrupts[irq, cpu] = new Interrupt(this, irq, cpu);
                 }
             }
-            interCoreIrqSources = new int[ProcessorCount, ProcessorCount];
+            interCoreIrqSources = new uint[ProcessorCount, ProcessorCount];
 
             DefineRegisters();
             Reset();
@@ -61,11 +61,14 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 irq.Reset();
             }
 
-            for(var i = 0; i < interCoreIrqSources.GetLength(0); i++)
+            lock(locker)
             {
-                for(var j = 0; j < interCoreIrqSources.GetLength(1); j++)
+                for(var i = 0; i < interCoreIrqSources.GetLength(0); i++)
                 {
-                    interCoreIrqSources[i, j] = UnsignaledInterCoreIrq;
+                    for(var j = 0; j < interCoreIrqSources.GetLength(1); j++)
+                    {
+                        interCoreIrqSources[i, j] = 0;
+                    }
                 }
             }
         }
@@ -153,14 +156,25 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     var irqNumber = index % 4;
                     reg.WithReservedBits(4, 28)
                         .WithFlags(0, 4, FieldMode.Read | FieldMode.WriteOneToClear,
-                            valueProviderCallback: (sourceCpu, _) => interCoreIrqSources[destinationCpu, irqNumber] == sourceCpu,
+                            valueProviderCallback: (sourceCpu, _) =>
+                            {
+                                lock(locker)
+                                {
+                                    return (interCoreIrqSources[destinationCpu, irqNumber] & (1u << sourceCpu)) != 0;
+                                }
+                            },
                             writeCallback: (sourceCpu, _, value) =>
                             {
                                 if(value)
                                 {
-                                    // Clear both the interrupt and the source CPU
-                                    interCoreIrqSources[destinationCpu, irqNumber] = UnsignaledInterCoreIrq;
-                                    interrupts[irqNumber, destinationCpu].Value = false;
+                                    lock(locker)
+                                    {
+                                        interCoreIrqSources[destinationCpu, irqNumber] &= ~(1u << sourceCpu);
+                                        if(interCoreIrqSources[destinationCpu, irqNumber] == 0)
+                                        {
+                                            interrupts[irqNumber, destinationCpu].Value = false;
+                                        }
+                                    }
                                 }
                             },
                             name: "CPn_INT");
@@ -175,10 +189,13 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                             FieldMode.Write,
                             writeCallback: (_, value) =>
                             {
-                                if(sysbus.TryGetCurrentCPU(out var cpu))
+                                if(value && sysbus.TryGetCurrentCPU(out var cpu) && cpu.MultiprocessingId < ProcessorCount)
                                 {
-                                    interrupts[irqNumber, destinationCpu].Value = true;
-                                    interCoreIrqSources[destinationCpu, irqNumber] = (int)cpu.MultiprocessingId;
+                                    lock(locker)
+                                    {
+                                        interCoreIrqSources[destinationCpu, irqNumber] |= 1u << (int)cpu.MultiprocessingId;
+                                        interrupts[irqNumber, destinationCpu].Value = true;
+                                    }
                                 }
                                 // 7.4.3.38 - Noncore (and nondebugger) bus masters are treated as RAZ/WI.
                             },
@@ -310,16 +327,15 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
         private readonly WordRegisterCollection wordRegisterCollection;
         private readonly List<NVIC> nvics;
         private readonly Interrupt[,] interrupts;
-        // For a pair of Core ID + inter-core interrupt number stores
-        // the Core ID of the processor that signaled this interrupt
-        // or `UnsignaledInterCoreIrq` if the IRQ is not pending.
-        private readonly int[,] interCoreIrqSources;
+        // For a pair of destination Core ID + inter-core interrupt number stores
+        // a bitmask of source CPUs that currently have a pending interrupt.
+        private readonly uint[,] interCoreIrqSources;
+        private readonly object locker = new object();
 
         private const uint ProcessorCount = 4;
         private const uint ProcessorConfigurationCount = ProcessorCount + 1;
         private const uint InterruptRouterRegisterCount = ProcessorCount * ProcessorCount;
         private const uint InterruptRouterSharedRegisterCount = 240;
-        private const int UnsignaledInterCoreIrq = -1;
 
         public enum Registers
         {
