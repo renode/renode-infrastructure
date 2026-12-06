@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using Antmicro.Renode.Core;
@@ -304,16 +305,13 @@ namespace Antmicro.Renode.Peripherals.CPU
                 GetPSCIVersion();
                 break;
             case Function.CPUOn:
-                UnhaltCpu((uint)x1, x2);
+                SetRegister((int)ARMv8ARegisters.X0, UnhaltCpu(x1, x2, x3));
                 break;
             default:
                 this.Log(LogLevel.Error, "Encountered an unexpected PSCI call request: 0x{0:X}", x0);
                 SetRegister((int)ARMv8ARegisters.X0, PSCICallResultNotSupported);
-                return;
+                break;
             }
-
-            // Set return code to success
-            SetRegister((int)ARMv8ARegisters.X0, PSCICallResultSuccess);
         }
 
         [Export]
@@ -324,20 +322,42 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private void GetPSCIVersion()
         {
-            SetRegister((int)ARMv8ARegisters.X1, PSCIVersion);
+            SetRegister((int)ARMv8ARegisters.X0, PSCIVersion);
         }
 
-        private void UnhaltCpu(uint cpuId, ulong entryPoint)
+        private int UnhaltCpu(ulong targetMpidr, ulong entryPoint, ulong contextId)
         {
+            // PSCI target_cpu affinity encoding: Aff3 in [39:32], Aff2..Aff0 in [23:0]; all other bits must be 0.
+            // tlib packs Aff3 into MultiprocessingId[31:24] and Aff2..Aff0 into [23:0].
+            if((targetMpidr & ~0x000000FF00FFFFFFUL) != 0)
+            {
+                this.Log(LogLevel.Error, "Invalid PSCI CPU_ON target MPIDR: 0x{0:X}", targetMpidr);
+                return PSCICallResultInvalidParameters;
+            }
+
+            var cpuId = (uint)((targetMpidr & 0x00FFFFFFUL) | ((targetMpidr >> 8) & 0xFF000000UL));
             var cpu = machine.SystemBus.GetCPUs().Where(x => x.MultiprocessingId == cpuId).SingleOrDefault();
             if(cpu == null)
             {
                 this.Log(LogLevel.Error, "Could not find CPU with given ID: 0x{0:X}", cpuId);
-                return;
+                return PSCICallResultInvalidParameters;
             }
-            this.Log(LogLevel.Info, "Starting {0} (MPIDR=0x{1:X}) with PSCI CPU_ON function at 0x{2:X}", cpu.GetName(), cpu.MultiprocessingId, entryPoint);
-            cpu.PC = entryPoint;
-            cpu.IsHalted = false;
+            lock(psciCpuOnLocks.GetOrCreateValue(machine))
+            {
+                if(!cpu.IsHalted)
+                {
+                    this.Log(LogLevel.Warning, "CPU {0} (MPIDR=0x{1:X}) is already on", cpu.GetName(), targetMpidr);
+                    return PSCICallResultAlreadyOn;
+                }
+                this.Log(LogLevel.Info, "Starting {0} (MPIDR=0x{1:X}) with PSCI CPU_ON function at 0x{2:X} (contextId=0x{3:X})", cpu.GetName(), targetMpidr, entryPoint, contextId);
+                cpu.PC = entryPoint;
+                if(cpu is BaseARMv8 armv8Cpu)
+                {
+                    armv8Cpu.SetRegister((int)ARMv8ARegisters.X0, contextId);
+                }
+                cpu.IsHalted = false;
+            }
+            return PSCICallResultSuccess;
         }
 
         private Dictionary<uint, SystemRegister> systemRegisters;
@@ -365,7 +385,10 @@ namespace Antmicro.Renode.Peripherals.CPU
         private readonly Dictionary<ulong, Action> customFunctionHandlers;
         private const int PSCICallResultSuccess = 0;
         private const int PSCICallResultNotSupported = -1;
+        private const int PSCICallResultInvalidParameters = -2;
+        private const int PSCICallResultAlreadyOn = -4;
         private const int PSCIVersion = 2;
+        private static readonly ConditionalWeakTable<IMachine, object> psciCpuOnLocks = new ConditionalWeakTable<IMachine, object>();
 
         public enum PSCIConduitEmulationMethod
         {
