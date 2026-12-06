@@ -54,11 +54,7 @@ public abstract partial class ARM_EthosBase
         }
         var useIfm2 = accumulatorInput == AccumulatorInput.Ifm2;
 
-        var kernelXDilation = BitHelper.GetBits(CommonRegisters.KernelStride)[3] ? 2 : 1;
-        var kernelYDilation = BitHelper.GetBits(CommonRegisters.KernelStride)[4] ? 2 : 1;
-        var kernelWidth = (CommonRegisters.KernelWidthM1 / kernelXDilation) + 1;
-        var kernelHeight = (CommonRegisters.KernelHeightM1 / kernelYDilation) + 1;
-        var (kernelStrideX, kernelStrideY) = GetKernelStrides();
+        var geometry = DecodePoolGeometry(accumulatorBits);
 
         if(mode == PoolMode.ReduceSum)
         {
@@ -78,7 +74,7 @@ public abstract partial class ARM_EthosBase
                 return false;
             }
             // Padding is applied after upscale, so a 2x2 upscale must use a stride of 1x1.
-            if(upscale != IfmUpscaleMode.None && (kernelStrideX != 1 || kernelStrideY != 1))
+            if(upscale != IfmUpscaleMode.None && (geometry.StrideX != 1 || geometry.StrideY != 1))
             {
                 this.ErrorLog("A 2x2 IFM upscale requires a stride of 1x1");
                 return false;
@@ -86,7 +82,6 @@ public abstract partial class ARM_EthosBase
         }
 
         var (inputWidth, inputHeight, inputDepth) = GetTensorDimensions(FeatureMap.Ifm);
-        var (outputWidth, outputHeight, outputDepth) = GetOfmStripeDimensions();
 
         // An upscaled IFM is read in its 2x coordinates and mapped back to the
         // stored elements, so bounds checks use the upscaled dimensions.
@@ -101,34 +96,28 @@ public abstract partial class ARM_EthosBase
         }
 
         FeatureMapTiles? ifm2Accumulators = null;
-        if(useIfm2 && !TryReadFeatureMap(FeatureMap.Ifm2, outputWidth, outputHeight, outputDepth, out ifm2Accumulators))
+        if(useIfm2 && !TryReadFeatureMap(FeatureMap.Ifm2, geometry.OutputWidth, geometry.OutputHeight, geometry.OutputDepth, out ifm2Accumulators))
         {
             return false;
         }
 
         // U85 TRM write_ofm: storage none writes no OFM, only the result flag. The U55 always has storage.
         var writesOfm = GetActivationStorage(FeatureMap.Ofm) != TileStorage.None;
-        if(writesOfm && !TryReadFeatureMap(FeatureMap.Ofm, outputWidth, outputHeight, outputDepth, out output))
+        if(writesOfm && !TryReadFeatureMap(FeatureMap.Ofm, geometry.OutputWidth, geometry.OutputHeight, geometry.OutputDepth, out output))
         {
             return false;
         }
 
-        var topPad = BitHelper.GetValue(CommonRegisters.IfmPadTop, 0, 15);
-        var leftPad = BitHelper.GetValue(CommonRegisters.IfmPadLeft, 0, 15);
-        var bottomPad = BitHelper.GetValue(CommonRegisters.IfmPadBottom, 0, 16);
-        var rightPad = BitHelper.GetValue(CommonRegisters.IfmPadRight, 0, 16);
-        var hasPadding = topPad != 0 || leftPad != 0 || bottomPad != 0 || rightPad != 0;
-
         // TODO: Validate all configuration options
         // Table 4-124: a 40-bit accumulator is only available for average
         // pooling without padding; Table 4-127 allows it for reduction.
-        if(accumulatorBits == 40 && (mode == PoolMode.Max || (mode == PoolMode.Average && hasPadding)))
+        if(accumulatorBits == 40 && (mode == PoolMode.Max || (mode == PoolMode.Average && geometry.HasPadding)))
         {
             this.ErrorLog("A 40-bit accumulator is not supported for {0} pooling", mode);
             return false;
         }
 
-        var rescaleMode = GetRescaleMode(mode, hasPadding);
+        var rescaleMode = GetRescaleMode(mode, geometry.HasPadding);
         if(rescaleMode == RescaleMode.Normal && (((CommonRegisters.OfmPrecision >> 8) & 1) == 0))
         {
             if(!TryUpdateBiasScaleShiftStream())
@@ -137,15 +126,13 @@ public abstract partial class ARM_EthosBase
             }
         }
 
-        this.Log(LogLevel.Debug,
-            "POOL configuration: kernel={0}x{1}, stride={2}x{3}, dilation={4}x{5}, output={6}x{7}x{8}, pad={9},{10},{11},{12}, mode={13}",
-            kernelWidth, kernelHeight, kernelStrideX, kernelStrideY, kernelXDilation, kernelYDilation,
-            outputWidth, outputHeight, outputDepth, topPad, leftPad, bottomPad, rightPad, mode);
+        this.DebugLog("POOL {0}: {1}, upscale {2}, rescale {3}, IFM2 accumulator input {4}",
+            mode, geometry, upscale, rescaleMode, useIfm2);
 
         // OPTIMIZATION: decode the IFM once when windows overlap. Decoded values use stored IFM coordinates,
         // so only without upscale, and only when OFM channel oc reads IFM channel oc (not reduce sum).
-        var inputValues = input != null && mode != PoolMode.ReduceSum && upscale == IfmUpscaleMode.None && input.Depth == outputDepth
-            ? DecodeInputForReuseIfBeneficial(input, (double)outputHeight * outputWidth * outputDepth * kernelHeight * kernelWidth)
+        var inputValues = input != null && mode != PoolMode.ReduceSum && upscale == IfmUpscaleMode.None && input.Depth == geometry.OutputDepth
+            ? DecodeInputForReuseIfBeneficial(input, (double)geometry.OutputHeight * geometry.OutputWidth * geometry.OutputDepth * geometry.KernelHeight * geometry.KernelWidth)
             : null;
 
         // The reset value of read_accumulator().
@@ -156,11 +143,11 @@ public abstract partial class ARM_EthosBase
             _ => 0,
         };
 
-        for(var oY = 0; oY < outputHeight; oY++)
+        for(var oY = 0; oY < geometry.OutputHeight; oY++)
         {
-            for(var oX = 0; oX < outputWidth; oX++)
+            for(var oX = 0; oX < geometry.OutputWidth; oX++)
             {
-                for(var oD = 0; oD < outputDepth; oD++)
+                for(var oD = 0; oD < geometry.OutputDepth; oD++)
                 {
                     // read_accumulator(): acc_input = ifm2 starts from the IFM2 accumulator (U85 only).
                     var accumulator = ifm2Accumulators is not null
@@ -178,12 +165,12 @@ public abstract partial class ARM_EthosBase
                     }
                     else if(mode != PoolMode.None)
                     {
-                        for(var kY = 0; kY < kernelHeight; kY++)
+                        for(var kY = 0; kY < geometry.KernelHeight; kY++)
                         {
-                            for(var kX = 0; kX < kernelWidth; kX++)
+                            for(var kX = 0; kX < geometry.KernelWidth; kX++)
                             {
-                                var iX = -leftPad + oX * kernelStrideX + kX * kernelXDilation;
-                                var iY = -topPad + oY * kernelStrideY + kY * kernelYDilation;
+                                var iX = -geometry.PadLeft + oX * geometry.StrideX + kX * geometry.DilationX;
+                                var iY = -geometry.PadTop + oY * geometry.StrideY + kY * geometry.DilationY;
                                 var iC = oD;
                                 var pad = iX < 0 || iY < 0 || iX >= upscaledWidth || iY >= upscaledHeight;
 
@@ -251,6 +238,25 @@ public abstract partial class ARM_EthosBase
 
     protected abstract RescaleMode GetRescaleMode(PoolMode mode, bool hasPadding);
 
+    private PoolGeometry DecodePoolGeometry(int accumulatorBits)
+    {
+        var kernelStride = CommonRegisters.KernelStride;
+        var dilationX = BitHelper.IsBitSet(kernelStride, 3) ? 2 : 1;
+        var dilationY = BitHelper.IsBitSet(kernelStride, 4) ? 2 : 1;
+        var (strideX, strideY) = GetKernelStrides();
+        int padTop = CommonRegisters.IfmPadTop, padLeft = CommonRegisters.IfmPadLeft;
+        int padBottom = CommonRegisters.IfmPadBottom, padRight = CommonRegisters.IfmPadRight;
+        var (outputWidth, outputHeight, outputDepth) = GetOfmStripeDimensions();
+
+        return new PoolGeometry(
+            OutputWidth: outputWidth, OutputHeight: outputHeight, OutputDepth: outputDepth,
+            KernelWidth: CommonRegisters.KernelWidthM1 / dilationX + 1,
+            KernelHeight: CommonRegisters.KernelHeightM1 / dilationY + 1,
+            StrideX: strideX, StrideY: strideY, DilationX: dilationX, DilationY: dilationY,
+            PadTop: padTop, PadLeft: padLeft, PadBottom: padBottom, PadRight: padRight,
+            AccumulatorBits: accumulatorBits);
+    }
+
     // NPU_OP_POOL modes. The U55 defines Max, Average and ReduceSum (U55 TRM Table 4-112),
     // the U85 keeps those values and adds the rest (U85 TRM Table 3-104).
     protected enum PoolMode
@@ -264,4 +270,15 @@ public abstract partial class ARM_EthosBase
         ArgMaxX,
         ArgMaxY,
     };
+
+    protected sealed record PoolGeometry(
+        long OutputWidth, long OutputHeight, long OutputDepth,
+        int KernelWidth, int KernelHeight,
+        int StrideX, int StrideY,
+        int DilationX, int DilationY,
+        int PadTop, int PadLeft, int PadBottom, int PadRight,
+        int AccumulatorBits)
+    {
+        public bool HasPadding => PadTop != 0 || PadLeft != 0 || PadBottom != 0 || PadRight != 0;
+    }
 }
