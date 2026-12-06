@@ -104,8 +104,6 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
         {
             LockExecuteAndUpdate(() =>
                 {
-                    ackControl = false;
-                    enableFIQ = ArchitectureVersionAtLeast3;
                     disabledSecurity = false;
                     affinityRoutingEnabledSecure = false;
                     affinityRoutingEnabledNonSecure = false;
@@ -1640,18 +1638,18 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                         {
                             if(!ArchitectureVersionAtLeast3)
                             {
-                                enableFIQ = val;
+                                GetAskingCPUEntry().EnableFIQ = val;
                             }
                             else
                             {
                                 this.Log(LogLevel.Warning, "Modifying EnableFIQ flag is not supported in this architecture version");
                             }
                         },
-                        valueProviderCallback: _ => enableFIQ
+                        valueProviderCallback: _ => GetAskingCPUEntry().EnableFIQ
                     )
                     .WithFlag(2, name: "AcknowledgementControl",
-                        writeCallback: (_, val) => { if(val) this.Log(LogLevel.Warning, "Setting deprecated GICC_CTLR.AckCtl flag!"); ackControl = val; },
-                        valueProviderCallback: _ => ackControl
+                        writeCallback: (_, val) => { if(val) this.Log(LogLevel.Warning, "Setting deprecated GICC_CTLR.AckCtl flag!"); GetAskingCPUEntry().AckControl = val; },
+                        valueProviderCallback: _ => GetAskingCPUEntry().AckControl
                     )
                     .WithFlag(1, name: "EnableGroup1",
                         writeCallback: (_, val) => GetAskingCPUEntry().Groups[GroupType.Group1].Enabled = val,
@@ -2118,8 +2116,6 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             }
         }
 
-        private bool ackControl;
-        private bool enableFIQ;
         private bool disabledSecurity;
         private bool affinityRoutingEnabledSecure;
         private bool affinityRoutingEnabledNonSecure;
@@ -2306,6 +2302,8 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                 {
                     VirtualInterrupts[i] = new VirtualInterrupt();
                 }
+                AckControl = false;
+                EnableFIQ = gic.ArchitectureVersionAtLeast3;
             }
 
             public virtual void Reset()
@@ -2331,6 +2329,8 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                 EndOfInterruptModeEL1NonSecure = EndOfInterruptModes.PriorityDropAndDeactivation;
                 EndOfInterruptModeEL1Secure = EndOfInterruptModes.PriorityDropAndDeactivation;
                 EndOfInterruptModeVirtual = EndOfInterruptModes.PriorityDropAndDeactivation;
+                AckControl = false;
+                EnableFIQ = gic.ArchitectureVersionAtLeast3;
                 VirtualFIQEnabled = false;
                 IsSleeping = true;
                 RunningInterrupts.Clear();
@@ -2360,7 +2360,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                     // In GICv2, Secure (Group 0) access can acknowledge Group 1 interrupt if GICC_CTLR.AckCtl is set. Otherwise, the returned Interrupt ID is 1022 (NoPending=1023).
                     if(!isVirtualized && gic.ArchitectureVersion == ARM_GenericInterruptControllerVersion.GICv2 && groupTypeRegister == GroupTypeSecurityAgnostic.Group0)
                     {
-                        if(!gic.ackControl)
+                        if(!AckControl)
                         {
                             gic.Log(LogLevel.Warning, "Trying to acknowledge pending Group 1 interrupt (#{0}) with secure GIC access while GICC_CTLR.AckCtl isn't set", (uint)pendingIrq.Identifier);
                             return gic.IrqsDecoder.NonMaskableInterruptOrGICv2GroupMismatch;
@@ -2412,7 +2412,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                     // In GICv2, Secure (Group 0) access can affect Group 1 interrupts if GICC_CTLR.AckCtl is set.
                     if(!isVirtualized && gic.ArchitectureVersion == ARM_GenericInterruptControllerVersion.GICv2 && groupTypeRegister == GroupTypeSecurityAgnostic.Group0)
                     {
-                        if(!gic.ackControl)
+                        if(!AckControl)
                         {
                             gic.Log(LogLevel.Warning, "Trying to end the running Group 1 interrupt (#{0}) with secure GIC access while GICC_CTLR.AckCtl isn't set, request ignored.", (uint)runningIrq.Identifier);
                             return;
@@ -2606,6 +2606,10 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
             public Interrupt BestPending { get; set; }
 
+            public bool AckControl { get; set; }
+
+            public bool EnableFIQ { get; set; }
+
             public bool VirtualFIQEnabled { get; set; }
 
             public bool VirtualCPUInterfaceEnabled { get; set; }
@@ -2700,7 +2704,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                     }
                     return InterruptSignalType.vIRQ;
                 }
-                if(gic.enableFIQ && BestPending.Config.GroupType == GroupType.Group0)
+                if(EnableFIQ && BestPending.Config.GroupType == GroupType.Group0)
                 {
                     return InterruptSignalType.FIQ;
                 }
@@ -3156,7 +3160,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
                 var groupType = BestPending.Config.GroupType;
                 cpu.GetAtomicExceptionLevelAndSecurityState(out var exceptionLevel, out var securityState);
-                if(gic.enableFIQ && (groupType == GroupType.Group0
+                if(EnableFIQ && (groupType == GroupType.Group0
                     || (groupType == GroupType.Group1NonSecure && securityState == SecurityState.Secure) // Includes the case when the current EL is EL3_MonitorMode
                     || (groupType == GroupType.Group1Secure && securityState == SecurityState.NonSecure)
                     || (groupType == GroupType.Group1Secure && exceptionLevel == ExceptionLevel.EL3_MonitorMode && !cpu.IsEL3UsingAArch32State)))
