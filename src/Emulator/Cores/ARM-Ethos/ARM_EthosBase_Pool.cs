@@ -164,17 +164,17 @@ public abstract partial class ARM_EthosBase
                     {
                         for(var kY = 0; kY < geometry.KernelHeight; kY++)
                         {
+                            var iY = -geometry.PadTop + oY * geometry.StrideY + kY * geometry.DilationY;
+                            if(iY < 0 || iY >= geometry.InputHeight)
+                            {
+                                continue; // padding is not included
+                            }
                             for(var kX = 0; kX < geometry.KernelWidth; kX++)
                             {
                                 var iX = -geometry.PadLeft + oX * geometry.StrideX + kX * geometry.DilationX;
-                                var iY = -geometry.PadTop + oY * geometry.StrideY + kY * geometry.DilationY;
-                                var iC = oD;
-                                var pad = iX < 0 || iY < 0 || iX >= geometry.InputWidth || iY >= geometry.InputHeight;
-
-                                // Don't include padding in calculations
-                                if(pad)
+                                if(iX < 0 || iX >= geometry.InputWidth)
                                 {
-                                    continue;
+                                    continue; // padding is not included
                                 }
                                 validCount++;
 
