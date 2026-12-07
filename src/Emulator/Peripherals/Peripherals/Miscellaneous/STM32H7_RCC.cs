@@ -1244,7 +1244,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             Registers.C1APB2SleepClock.Define(this)
                 .WithValueField(0, 32, valueProviderCallback: _ => this.ReadDoubleWord((long)Registers.APB2SleepClock));
             Registers.C1APB4SleepClock.Define(this)
-                .WithValueField(0, 32, valueProviderCallback: _ => this.ReadDoubleWord((long)Registers.C1APB4SleepClock));
+                .WithValueField(0, 32, valueProviderCallback: _ => this.ReadDoubleWord((long)Registers.APB4SleepClock));
         }
 
         // List of all timer peripherals that are registered at APB1 bus. Their clock frequencies can be configured independently from APB2
