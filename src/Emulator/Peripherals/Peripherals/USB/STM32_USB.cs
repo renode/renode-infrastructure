@@ -379,7 +379,7 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
             return Misc.ToDebugString(this);
         }
 
-        public uint BufferSize => BlockSize ? (uint)NumberOfBlocks * 32 : (uint)NumberOfBlocks * 2;
+        public uint BufferSize => BlockSize ? (uint)(NumberOfBlocks + 1) * 32 : (uint)NumberOfBlocks * 2;
 
 #pragma warning disable CS0649 // Fields are assigned via `Packet.Decode()`
         [PacketField, Offset(words:0), Width(bits: 16)]
