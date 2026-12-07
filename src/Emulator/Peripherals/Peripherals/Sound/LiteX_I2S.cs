@@ -51,8 +51,13 @@ namespace Antmicro.Renode.Peripherals.Sound
 
         public GPIO IRQ { get; }
 
-        protected LiteX_I2S(IMachine machine, DataFormat format, uint sampleWidth, uint samplingRate, uint fifoIrqThreshold = 256) : base(machine)
+        protected LiteX_I2S(IMachine machine, DataFormat format, uint sampleWidth, uint samplingRate, uint fifoIrqThreshold = 256, uint csrDataWidth = 8) : base(machine)
         {
+            if(csrDataWidth != 8 && csrDataWidth != 32)
+            {
+                throw new ConstructionException($"Wrong CSR data width: {csrDataWidth}. Should be 8 or 32");
+            }
+
             if(format != DataFormat.Standard)
             {
                 throw new ConstructionException("Only Standard format is supported at the moment");
@@ -67,6 +72,7 @@ namespace Antmicro.Renode.Peripherals.Sound
             this.dataFormat = format;
             this.samplingRate = samplingRate;
             this.sampleWidth = sampleWidth;
+            this.csrDataWidth = csrDataWidth;
 
             buffer = new Queue<uint>();
             IRQ = new GPIO();
@@ -196,6 +202,20 @@ namespace Antmicro.Renode.Peripherals.Sound
                 .WithReservedBits(2, 30)
             ;
 
+            if(csrDataWidth == 32)
+            {
+                Registers.Status.Define(this)
+                    .WithValueField(0, 32, FieldMode.Read, valueProviderCallback: _ => GetStatus(), name: "status")
+                ;
+
+                RegistersCSR32.Config.Define(this)
+                    .WithEnumField<DoubleWordRegister, DataFormat>(0, 2, FieldMode.Read, valueProviderCallback: _ => dataFormat, name: "format")
+                    .WithValueField(2, 6, FieldMode.Read, valueProviderCallback: _ => sampleWidth, name: "sample_width")
+                    .WithValueField(8, 24, FieldMode.Read, valueProviderCallback: _ => samplingRate, name: "sampling_rate")
+                ;
+                return;
+            }
+
             // Status0 contains the most significant 8 bits
             Registers.Status.DefineMany(this, 4, (reg, idx) =>
             {
@@ -229,6 +249,7 @@ namespace Antmicro.Renode.Peripherals.Sound
         private readonly DataFormat dataFormat;
         private readonly uint sampleWidth;
         private readonly uint samplingRate;
+        private readonly uint csrDataWidth;
 
         public enum DataFormat
         {
@@ -244,7 +265,7 @@ namespace Antmicro.Renode.Peripherals.Sound
             EventEnable  = 0x008,
             Control      = 0x00C,
 
-            // Status and Config are single 32-bit LiteX CSRs
+            // with 8-bit CSRs Status and Config are single 32-bit LiteX CSRs
             // scattered across 4 regular 32-bit registers each
             Status       = 0x010,
 
@@ -252,6 +273,12 @@ namespace Antmicro.Renode.Peripherals.Sound
             Config1      = 0x020 + 0x4,
             Config2      = 0x020 + 0x8,
             Config3      = 0x020 + 0xC
+        }
+
+        // with 32-bit CSRs registers up to Status are at the same offsets
+        protected enum RegistersCSR32
+        {
+            Config       = 0x014
         }
     }
 }

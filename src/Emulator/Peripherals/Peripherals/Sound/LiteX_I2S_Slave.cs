@@ -13,7 +13,7 @@ namespace Antmicro.Renode.Peripherals.Sound
 {
     public class LiteX_I2S_Slave : LiteX_I2S
     {
-        public LiteX_I2S_Slave(IMachine machine, DataFormat format, uint sampleWidthBits, uint samplingRateHz, uint numberOfChannels) : base(machine, format, sampleWidthBits, samplingRateHz)
+        public LiteX_I2S_Slave(IMachine machine, DataFormat format, uint sampleWidthBits, uint samplingRateHz, uint numberOfChannels, uint csrDataWidth = 8) : base(machine, format, sampleWidthBits, samplingRateHz, csrDataWidth: csrDataWidth)
         {
             decoder = new PCMDecoder(sampleWidthBits, samplingRateHz, numberOfChannels, false, this);
             SamplesPushFrequency = 100;
