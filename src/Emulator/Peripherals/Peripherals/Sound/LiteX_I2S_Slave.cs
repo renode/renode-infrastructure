@@ -7,6 +7,7 @@
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Time;
+using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.Sound
 {
@@ -57,6 +58,20 @@ namespace Antmicro.Renode.Peripherals.Sound
         protected override bool IsReady()
         {
             return (buffer.Count >= fifoIrqThreshold);
+        }
+
+        // rx_stat: dataready (2), empty (3), fifo_depth (22-30); concatenate_channels (31)
+        // stays 0, as concatenated channels are not supported
+        protected override uint GetStatus()
+        {
+            lock(buffer)
+            {
+                // fifo_depth is a 9-bit field, LiteX limits the depth to 504
+                var status = (fifoIrqThreshold & 0x1FF) << 22;
+                BitHelper.SetBit(ref status, 2, IsReady());
+                BitHelper.SetBit(ref status, 3, buffer.Count == 0);
+                return status;
+            }
         }
 
         protected override void HandleEnable(bool enabled)

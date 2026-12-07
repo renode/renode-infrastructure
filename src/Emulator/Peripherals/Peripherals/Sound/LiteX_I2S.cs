@@ -156,8 +156,13 @@ namespace Antmicro.Renode.Peripherals.Sound
             // by default do nothing
         }
 
+        // value of the rx_stat/tx_stat LiteX CSR, the layouts differ between directions
+        protected abstract uint GetStatus();
+
         protected readonly uint fifoIrqThreshold;
         protected readonly Queue<uint> buffer;
+
+        protected const int FifoDepth = 512;
 
         private void DefineRegisters()
         {
@@ -191,6 +196,12 @@ namespace Antmicro.Renode.Peripherals.Sound
                 .WithReservedBits(2, 30)
             ;
 
+            // Status0 contains the most significant 8 bits
+            Registers.Status.DefineMany(this, 4, (reg, idx) =>
+            {
+                reg.WithValueField(0, 8, FieldMode.Read, valueProviderCallback: _ => (byte)(GetStatus() >> (24 - idx * 8)), name: $"status{idx}");
+            });
+
             Registers.Config0.Define(this)
                 .WithValueField(0, 8, FieldMode.Read, valueProviderCallback: _ => (byte)(samplingRate >> 16), name: "sampling_rate")
             ;
@@ -219,8 +230,6 @@ namespace Antmicro.Renode.Peripherals.Sound
         private readonly uint sampleWidth;
         private readonly uint samplingRate;
 
-        private const int FifoDepth = 512;
-
         public enum DataFormat
         {
             Standard = 1,
@@ -234,10 +243,11 @@ namespace Antmicro.Renode.Peripherals.Sound
             EventPending = 0x004,
             EventEnable  = 0x008,
             Control      = 0x00C,
+
+            // Status and Config are single 32-bit LiteX CSRs
+            // scattered across 4 regular 32-bit registers each
             Status       = 0x010,
 
-            // this is a single 32-bit LiteX CSR
-            // scattered accross 4 regular 32-bit registers
             Config0      = 0x020,
             Config1      = 0x020 + 0x4,
             Config2      = 0x020 + 0x8,
