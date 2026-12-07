@@ -294,8 +294,8 @@ public class STM32_USB : BasicWordPeripheral, IUSBDevice, IKnownSize
                 parent.WarningLog("Endpoint #{0}: Attempting to write {1} bytes of data to a buffer of size {2}. Dropping overflow bytes", endpointNumber, data.Length, bufferTableEntry.BufferSize);
             }
             parent.usbSRAM.WriteBytes(bufferTableEntry.ReceptionBufferAddress, data, 0, (int)Math.Min(data.Length, bufferTableEntry.BufferSize));
-            // Write the number of bytes written to the count field in the buffer table
-            bufferTableEntry.ReceptionByteCount = (ushort)data.Length;
+            // Write the number of bytes written to the count field in the buffer table, with a guard in case the buffer overflowed
+            bufferTableEntry.ReceptionByteCount = (ushort)Math.Min((ushort)data.Length, bufferTableEntry.BufferSize);
             var encoded = Packet.Encode(bufferTableEntry);
             parent.usbSRAM.WriteBytes(parent.ReadWord((long)Registers.BufferTableAddress) + endpointNumber * encoded.Length, encoded, 0, encoded.Length, parent);
             if(!setupComplete.Value)
