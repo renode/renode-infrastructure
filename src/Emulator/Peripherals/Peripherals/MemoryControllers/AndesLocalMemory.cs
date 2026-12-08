@@ -19,8 +19,8 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers;
 
 public class AndesLocalMemory : IPeripheral
 {
-    public AndesLocalMemory(IMachine machine, MappedMemory instructionMemory, MappedMemory dataMemory,
-        BaseRiscV cpu, ulong instructionAddress = 0, ulong dataAddress = 0x200000,
+    public AndesLocalMemory(IMachine machine, BaseRiscV cpu, MappedMemory? instructionMemory = null, MappedMemory? dataMemory = null,
+        ulong instructionAddress = 0, ulong dataAddress = 0x200000,
         MappedMemory? systemMemory = null, bool eccEnabled = false, ulong systemAddress = 0)
     {
         if(cpu.AndesExtension == null)
@@ -28,16 +28,25 @@ public class AndesLocalMemory : IPeripheral
             throw new ConstructionException("Andes local memory requires a CPU with the Andes extension.");
         }
 
+        if(instructionMemory == null && dataMemory == null)
+        {
+            throw new ConstructionException("At least one local memory must be provided.");
+        }
+
         var instructionConfiguration = GetConfiguration(instructionMemory, instructionAddress, eccEnabled);
         var dataConfiguration = GetConfiguration(dataMemory, dataAddress, eccEnabled);
-        if(new Range(instructionAddress, (ulong)instructionMemory.Size).Intersects(new Range(dataAddress, (ulong)dataMemory.Size)))
+        if(instructionMemory != null && dataMemory != null
+            && new Range(instructionAddress, (ulong)instructionMemory.Size).Intersects(new Range(dataAddress, (ulong)dataMemory.Size)))
         {
             throw new ConstructionException("Instruction and data local memory ranges must not overlap.");
         }
 
-        if(systemMemory != null)
+        if(systemMemory != null && instructionMemory != null)
         {
             ValidateSystemMemoryRange(systemMemory, systemAddress, instructionAddress, instructionMemory.Size);
+        }
+        if(systemMemory != null && dataMemory != null)
+        {
             ValidateSystemMemoryRange(systemMemory, systemAddress, dataAddress, dataMemory.Size);
         }
 
@@ -51,35 +60,58 @@ public class AndesLocalMemory : IPeripheral
         this.systemAddress = systemAddress;
 
         // Register twice to keep the storage alive when the last address mapping is removed.
-        sysbus.Register((IPeripheral)instructionMemory, NullRegistrationPoint.Instance);
-        sysbus.Register((IPeripheral)dataMemory, NullRegistrationPoint.Instance);
+        if(instructionMemory != null)
+        {
+            sysbus.Register((IPeripheral)instructionMemory, NullRegistrationPoint.Instance);
+        }
+        if(dataMemory != null)
+        {
+            sysbus.Register((IPeripheral)dataMemory, NullRegistrationPoint.Instance);
+        }
         if(systemMemory != null)
         {
             sysbus.Register((IPeripheral)systemMemory, NullRegistrationPoint.Instance);
         }
 
-        instructionControl = DefineControl(instructionMemory, instructionAddress, eccEnabled, out instructionEnabled);
-        dataControl = DefineControl(dataMemory, dataAddress, eccEnabled, out dataEnabled);
-        cpu.RegisterCSR(0x7c0, instructionControl.Read, value => instructionControl.Write(0, value), "milmb");
-        cpu.RegisterCSR(0x7c1, dataControl.Read, value => dataControl.Write(0, value), "mdlmb");
+        if(instructionMemory != null)
+        {
+            instructionControl = DefineControl(instructionMemory, instructionAddress, eccEnabled, out instructionEnabled);
+            cpu.RegisterCSR(0x7c0, instructionControl.Read, value => instructionControl.Write(0, value), "milmb");
+        }
+        if(dataMemory != null)
+        {
+            dataControl = DefineControl(dataMemory, dataAddress, eccEnabled, out dataEnabled);
+            cpu.RegisterCSR(0x7c1, dataControl.Read, value => dataControl.Write(0, value), "mdlmb");
+        }
         cpu.AndesExtension.InstructionMemoryConfiguration = instructionConfiguration;
         cpu.AndesExtension.DataMemoryConfiguration = dataConfiguration;
     }
 
     public void Reset()
     {
-        instructionControl.Reset();
-        dataControl.Reset();
-        UpdateMapping(instructionAddress, instructionMemory, InstructionMemoryEnabled);
-        UpdateMapping(dataAddress, dataMemory, DataMemoryEnabled);
+        instructionControl?.Reset();
+        dataControl?.Reset();
+        if(instructionMemory != null)
+        {
+            UpdateMapping(instructionAddress, instructionMemory, InstructionMemoryEnabled);
+        }
+        if(dataMemory != null)
+        {
+            UpdateMapping(dataAddress, dataMemory, DataMemoryEnabled);
+        }
     }
 
-    public bool InstructionMemoryEnabled => instructionEnabled.Value;
+    public bool InstructionMemoryEnabled => instructionEnabled?.Value ?? false;
 
-    public bool DataMemoryEnabled => dataEnabled.Value;
+    public bool DataMemoryEnabled => dataEnabled?.Value ?? false;
 
-    private static ulong GetConfiguration(MappedMemory memory, ulong address, bool eccEnabled)
+    private static ulong GetConfiguration(MappedMemory? memory, ulong address, bool eccEnabled)
     {
+        if(memory == null)
+        {
+            return 0UL;
+        }
+
         var size = (ulong)memory.Size;
         if(size < 1024 || size > 16 * 1024 * 1024 || (size & (size - 1)) != 0 || address % size != 0)
         {
@@ -150,14 +182,14 @@ public class AndesLocalMemory : IPeripheral
 
     private readonly SystemBus sysbus;
     private readonly BaseRiscV cpu;
-    private readonly MappedMemory instructionMemory;
-    private readonly MappedMemory dataMemory;
+    private readonly MappedMemory? instructionMemory;
+    private readonly MappedMemory? dataMemory;
     private readonly MappedMemory? systemMemory;
     private readonly ulong instructionAddress;
     private readonly ulong dataAddress;
     private readonly ulong systemAddress;
-    private readonly QuadWordRegister instructionControl;
-    private readonly QuadWordRegister dataControl;
-    private readonly IFlagRegisterField instructionEnabled;
-    private readonly IFlagRegisterField dataEnabled;
+    private readonly QuadWordRegister? instructionControl;
+    private readonly QuadWordRegister? dataControl;
+    private readonly IFlagRegisterField? instructionEnabled;
+    private readonly IFlagRegisterField? dataEnabled;
 }
