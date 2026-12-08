@@ -751,7 +751,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
         private const int NumberOfPins = 16;
         private const int NumberOfExternalInterrupts = 16;
         private const int NumberOfEM4WakeUpInterrupts = 16;
-        // Pin (port * NumberOfPins + pin) bonded to each EM4WU line, -1 where the line is not bonded. 
+        // Pin (port * NumberOfPins + pin) bonded to each EM4WU line, -1 where the line is not bonded.
         // From the reference manual.
         private static readonly int[] EM4WakeUpPins =
         {
@@ -772,6 +772,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             -1,
             -1,
         };
+
         private const int UnlockCode = 0xA534;
         private const int PortOffset = 0x30;
 

@@ -741,6 +741,7 @@ namespace Antmicro.Renode.Peripherals.GPIOPort
             -1,
             -1,
         };
+
         private const int UnlockCode = 0xA534;
         private const int PortOffset = 0x30;
 
