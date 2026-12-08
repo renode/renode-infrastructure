@@ -29,7 +29,13 @@ namespace Antmicro.Renode.Peripherals.CPU
 
             // stub CSRs to make software happy
             cpu.RegisterCSR((ushort)CustomCSR.MachineExtendedStatus, () => 0x0, value => { cpu.Log(LogLevel.Warning, "Writing to the Machine Extended Status CSR (0x7c4) is currently not supported"); });
-            cpu.RegisterCSR((ushort)CustomCSR.MachineCacheControl, () => 0xffffffff, value => { cpu.Log(LogLevel.Warning, "Writing to the Machine Cache Control CSR (0x7ca) is currently not supported"); });
+            cpu.RegisterCSR((ushort)CustomCSR.MachineCacheControl, () => machineCacheControlValue, value =>
+            {
+                // Caches are not modelled, so report coherence enable/disable as completing immediately.
+                machineCacheControlValue = MaskAddress(value);
+                BitHelper.ReplaceBits(ref machineCacheControlValue, value, 1,
+                    destinationPosition: CacheControlCoherenceStatusBit, sourcePosition: CacheControlCoherenceEnableBit);
+            }, "mcache_ctl");
             cpu.RegisterCSRStub((ushort)CustomCSR.MachineCacheControlBeginAddress, "MCCTLBEGINADDR");
             cpu.RegisterCSRStub((ushort)CustomCSR.MachineCacheControlCommand, "MCCTLCOMMAND");
             cpu.RegisterCSRStub((ushort)CustomCSR.MachineCacheControlData, "MCCTLDATA");
@@ -136,6 +142,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         public void Reset()
         {
+            machineCacheControlValue = 0;
             stackProtectionControl = 0;
             stackPointerBound = MaskAddress(ulong.MaxValue);
             stackPointerBase = MaskAddress(ulong.MaxValue);
@@ -487,6 +494,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         private bool IsBigEndian => cpu.Endianness == Endianess.BigEndian;
 
         private ulong machineMiscellaneousControlValue;
+        private ulong machineCacheControlValue;
 
         private ulong stackProtectionControl;
         private ulong stackPointerBound;
@@ -507,6 +515,8 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private const int AllowUnalignedAccessesBit = 6;
         private const int MemoryOperationsImpliedRegister = 3;
+        private const int CacheControlCoherenceEnableBit = 19;
+        private const int CacheControlCoherenceStatusBit = 20;
 
         private enum AccessWidth
         {
