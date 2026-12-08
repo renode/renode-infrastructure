@@ -612,7 +612,7 @@ namespace Antmicro.Renode.Peripherals.UART
             Registers.CommonStatus.Define(this)
                 .WithTag("RDRF", 31, 1)
                 .WithFlag(30, FieldMode.Read, valueProviderCallback: _ => true, name: "TEND")
-                .WithTag("TDRE", 29, 1)
+                .WithFlag(29, FieldMode.Read, valueProviderCallback: _ => true, name: "TDRE")
                 .WithTag("FER", 28, 1)
                 .WithTag("PER", 27, 1)
                 .WithTag("MFF", 26, 1)
