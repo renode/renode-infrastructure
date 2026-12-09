@@ -33,6 +33,13 @@ public partial class ARM_EthosU55
         }
         else
         {
+            // Table 4-124: average pool: 0-3 top/left, 0-4 bottom/right
+            if(mode == PoolMode.Average && (geometry.PadTop > 3 || geometry.PadLeft > 3 || geometry.PadBottom > 4 || geometry.PadRight > 4))
+            {
+                this.ErrorLog("Average pooling allows padding up to 3 top/left and 4 bottom/right");
+                return false;
+            }
+
             // Table 4-124: max pooling only supports nearest-neighbor upscale.
             if(upscale == IfmUpscaleMode.InsertZeros && mode == PoolMode.Max)
             {
