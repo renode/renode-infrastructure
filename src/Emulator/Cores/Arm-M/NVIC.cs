@@ -907,7 +907,12 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                 {
                     throw new ConstructionException($"Only {nameof(MPUVersion.PMSAv8)} is supported with TrustZone");
                 }
-                systick.SecureVal = new SysTick(machine, this, systick.NonSecureVal.Frequency, true);
+
+                // Frequency and divider are set on non-secure systick before CPU gets attached.
+                systick.SecureVal = new SysTick(machine, this, systick.NonSecureVal.Frequency, true)
+                {
+                    Divider = systick.NonSecureVal.Divider,
+                };
             }
 
             if(cpu.Model == "cortex-m7")
@@ -972,20 +977,20 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
         public ulong Frequency
         {
-            get => systick.Get(IsCurrentCPUInSecureState(out var _)).Frequency;
-            set
-            {
-                systick.Get(IsCurrentCPUInSecureState(out var _)).Frequency = value;
-            }
+            get => systick.Get(IsCurrentCPUInSecureState(out var _, returnFalseIfNotRegistered: true)).Frequency;
+
+            // Establishing CPU is impossible if either NVIC or CPU are not registered.
+            // In such cases, the value is saved in the non-secure systick and it'll be copied to secure in `AttachCPU`.
+            set => systick.Get(IsCurrentCPUInSecureState(out var _, returnFalseIfNotRegistered: true)).Frequency = value;
         }
 
         public ulong Divider
         {
-            get => systick.Get(IsCurrentCPUInSecureState(out var _)).Divider;
-            set
-            {
-                systick.Get(IsCurrentCPUInSecureState(out var _)).Divider = value;
-            }
+            get => systick.Get(IsCurrentCPUInSecureState(out var _, returnFalseIfNotRegistered: true)).Divider;
+
+            // Establishing CPU is impossible if either NVIC or CPU are not registered.
+            // In such cases, the value is saved in the non-secure systick and it'll be copied to secure in `AttachCPU`.
+            set => systick.Get(IsCurrentCPUInSecureState(out var _, returnFalseIfNotRegistered: true)).Divider = value;
         }
 
         public bool Clocked
@@ -2785,26 +2790,28 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
          * otherwise this will return `false` - also for CPUs with disabled TrustZone
          * or for Monitor access. If the CPU was not the originator (e.g. Monitor), then `currentCpu` will be `null`
          */
-        private bool IsCurrentCPUInSecureState(out ICPU currentCpu)
+        private bool IsCurrentCPUInSecureState(out ICPU currentCpu, bool returnFalseIfNotRegistered = false)
         {
             currentCpu = null;
-            try
+            if(!machine.TryGetBusController(this, out var busController))
             {
-                currentCpu = machine.GetSystemBus(this).GetCurrentCPU();
-                // Checking if TZ is enabled is a short-cut to avoid lengthy lookups into CPU state
-                // and stack unwinding if an exception is thrown.
-                // It results in a significant speed-up
-                if(currentCpu is CortexM mcpu && mcpu.TrustZoneEnabled)
+                // Establishing CPU is impossible if NVIC isn't registered, eg. during construction.
+                // Sometimes it's ok to just return false in such cases.
+                if(returnFalseIfNotRegistered)
                 {
-                    return mcpu.SecureState;
+                    return false;
                 }
-                return false;
+                throw new RecoverableException("Security state of the current CPU can't be established before registration");
             }
-            catch(RecoverableException)
+
+            // Checking if TZ is enabled is a short-cut to avoid lengthy lookups into CPU state
+            // and stack unwinding if an exception is thrown.
+            // It results in a significant speed-up
+            if(busController.TryGetCurrentCPU(out currentCpu) && currentCpu is CortexM mcpu && mcpu.TrustZoneEnabled)
             {
-                // TrustZone might not be enabled
-                return false;
+                return mcpu.SecureState;
             }
+            return false;
         }
 
         private bool canResetOnlyFromSecure;
