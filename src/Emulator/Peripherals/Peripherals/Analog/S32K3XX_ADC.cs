@@ -145,7 +145,7 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
             .WithFlag(16, out bctuConversionStarted, mode: FieldMode.Read, name: "BCTUSTART")
             .WithValueField(9, 7, mode: FieldMode.Read, name: "CHADDR", valueProviderCallback: (_) =>
             {
-                if(currentChannel is (var type, var index, _))
+                if(currentChannel is (var type, var index, _, _))
                 {
                     return (ulong)TypeAndIndexToChannel(type, index);
                 }
@@ -464,6 +464,41 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
         pendingBCTUTrigger = null;
         conversionThread.Stop();
         adcState.Value = ADCState.PowerDown;
+    }
+
+    public void TriggerBCTUConversion(uint channel, Action<ushort> doneCallback)
+    {
+        if(!bctuEnable.Value)
+        {
+            this.ErrorLog($"Attempted to trigger a BCTU conversion for channel {channel} while BCTU triggers are disabled. Trigger was ignored, and the BCTU will have to be reset");
+            return;
+        }
+        if(pendingBCTUTrigger is not null)
+        {
+            // This should not happen, the BCTU tracks ADCs in use, so this means a desync between the BCTU and the ADC
+            // Not a hard throw, as a bad enough driver resetting the BCTU mid run and then immediately queueing another conversion could trigger it
+            this.ErrorLog($"Attempted to trigger a BCTU conversion for channel {channel} while another one is still pending, ignoring");
+        }
+        else
+        {
+            if(ChannelToTypeAndIndex((int)channel) is (var type, var index))
+            {
+                this.NoisyLog($"Queueing BCTU trigger for channel {channel}");
+                pendingBCTUTrigger = (type, index, doneCallback);
+                if(adcState.Value == ADCState.Idle)
+                {
+                    // If the ADC was idle, we need to also start the conversion thread and set the correct starting frequency
+                    SetupBCTUConversion(type, index, doneCallback);
+                    var newFrequency = ConversionClockFrequency / ConversionCyclesForType(type);
+                    conversionThread.Frequency = newFrequency;
+                    conversionThread.Start();
+                }
+            }
+            else
+            {
+                this.ErrorLog($"BCTU attempted to start conversion on an invalid channel (channel: {channel}), ignoring");
+            }
+        }
     }
 
     public ulong Frequency { get; set; }
@@ -842,19 +877,13 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
         {
             // If we are interrupting a normal chain, we stop the current conversion, and it is later resumed when the injected chain finishes
             // We need to put the current item back on top the of the queue. Queue<T> does not support this so we have to re-create the queue
-            (var type, var index, var _) = currentChannel.Value;
+            (var type, var index, var _, var _) = currentChannel.Value;
             normalChain = new Queue<(ChannelType, int)>(normalChain.Prepend((type, index)));
             currentChannel = null;
             // Immediatly start the injected conversion
             var firstChannel = injectedChain.Dequeue();
             SetupInjectedConversion(firstChannel);
         }
-    }
-
-    private void TriggerBCTUConversion(uint channel)
-    {
-        // TODO: Implement BCTU trigger
-        throw new NotImplementedException();
     }
 
     private void AbortChain()
@@ -875,7 +904,7 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
     {
         // Aborts the current conversion, but continues the chain
         // Has no effect on a BCTU triggered conversion
-        if(currentChannel is (var type, var index, var source))
+        if(currentChannel is (var type, var index, var source, var _))
         {
             if(source == ConversionDataType.BCTU)
             {
@@ -906,9 +935,9 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
 
     private void ConvertNextChannel()
     {
-        if(currentChannel is (var currentType, var currentIndex, var currentSource))
+        if(currentChannel is (var currentType, var currentIndex, var currentSource, var callback))
         {
-            SampleChannel(currentType, currentIndex, currentSource);
+            SampleChannel(currentType, currentIndex, currentSource, callback);
             if(currentSource == ConversionDataType.Injected && injectedChain.Count == 0)
             {
                 // End of injected chain
@@ -932,15 +961,10 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
         // In both cases we just skip the conversion step and move into the next channel in the chain
 
         // Current conversion handled, now we figure out what to do next
-        if(pendingBCTUTrigger is (var bctuType, var bctuIndex))
+        if(pendingBCTUTrigger is (var bctuType, var bctuIndex, var doneCallback))
         {
             // BCTU triggers have highest priority, and preempts both types of chains
-            currentChannel = (bctuType, bctuIndex, ConversionDataType.BCTU);
-            pendingBCTUTrigger = null;
-            bctuConversionStarted.Value = true;
-            injectedConversionStarted.Value = false;
-            normalConversionStarted.Value = false;
-            adcState.Value = ADCState.Convert;
+            SetupBCTUConversion(bctuType, bctuIndex, doneCallback);
         }
         else if(injectedChain.TryDequeue(out var injectedChannel))
         {
@@ -971,7 +995,7 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
         }
         // Since the different types of channels have different sample times, we need to adjust the frequency of the thread
         // currentChannel is always non-null if we reach here
-        if(currentChannel is (var nextType, _, _))
+        if(currentChannel is (var nextType, _, _, _))
         {
             var newFrequency = ConversionClockFrequency / ConversionCyclesForType(nextType);
             conversionThread.Frequency = newFrequency;
@@ -979,10 +1003,20 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
         UpdateInterrupts();
     }
 
+    private void SetupBCTUConversion(ChannelType bctuType, int bctuIndex, Action<ushort> doneCallback)
+    {
+        currentChannel = (bctuType, bctuIndex, ConversionDataType.BCTU, doneCallback);
+        pendingBCTUTrigger = null;
+        bctuConversionStarted.Value = true;
+        injectedConversionStarted.Value = false;
+        normalConversionStarted.Value = false;
+        adcState.Value = ADCState.Convert;
+    }
+
     private void SetupNormalConversion((ChannelType, int) normalChannel)
     {
         (var type, var index) = normalChannel;
-        currentChannel = (type, index, ConversionDataType.Normal);
+        currentChannel = (type, index, ConversionDataType.Normal, null);
         bctuConversionStarted.Value = false;
         injectedConversionStarted.Value = false;
         normalConversionStarted.Value = true;
@@ -992,14 +1026,14 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
     private void SetupInjectedConversion((ChannelType, int) injectedChannel)
     {
         (var type, var index) = injectedChannel;
-        currentChannel = (type, index, ConversionDataType.Injected);
+        currentChannel = (type, index, ConversionDataType.Injected, null);
         bctuConversionStarted.Value = false;
         injectedConversionStarted.Value = true;
         normalConversionStarted.Value = false;
         adcState.Value = ADCState.Convert;
     }
 
-    private void SampleChannel(ChannelType type, int index, ConversionDataType conversionSource)
+    private void SampleChannel(ChannelType type, int index, ConversionDataType conversionSource, Action<ushort>? callback)
     {
         // Get the sample and calculate the result
         var channel = TypeAndIndexToChannel(type, index);
@@ -1085,6 +1119,8 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
                 DMA.Set(false);
             }
         }
+        // Fire any post conversion callback (Used for the BCTU)
+        callback?.Invoke((ushort)scaledValue);
         // Intentionally no call to UpdateInterrupts() here, as we don't want to trigger interrupt handling until at the end of the calling function
     }
 
@@ -1122,8 +1158,8 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
     private bool isSingleItemInjectedChain = false;
     private bool isSingleItemNormalChain = false;
 
-    private (ChannelType, int)? pendingBCTUTrigger = null;
-    private (ChannelType, int, ConversionDataType)? currentChannel = null;
+    private (ChannelType, int, Action<ushort>)? pendingBCTUTrigger = null;
+    private (ChannelType, int, ConversionDataType, Action<ushort>?)? currentChannel = null;
 
     private Queue<(ChannelType, int)> normalChain = new Queue<(ChannelType, int)>(); // Can't be readonly due to the need to recreate the normal chain when it gets preempted
     private readonly Queue<(ChannelType, int)> injectedChain = new Queue<(ChannelType, int)>();
