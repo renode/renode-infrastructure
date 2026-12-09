@@ -17,6 +17,8 @@ namespace Antmicro.Renode.Time
 {
     public class BaseClockSource : IClockSource, IDisposable
     {
+        private readonly Dictionary<Action, int> clockEntryIndexCache = new Dictionary<Action, int>();
+
         public BaseClockSource(bool skipAdvancesHigherThanNearestLimit = false)
         {
             this.skipAdvancesHigherThanNearestLimit = skipAdvancesHigherThanNearestLimit;
@@ -185,6 +187,7 @@ namespace Antmicro.Renode.Time
                 clockEntries.RemoveAt(indexToRemove);
                 clockEntriesUpdateHandlers.RemoveAt(indexToRemove);
                 unaccountedTimes.RemoveAt(indexToRemove);
+                clockEntryIndexCache.Remove(handler);
                 UpdateLimits();
             }
             NotifyNumberOfEntriesChanged(oldCount, clockEntries.Count);
@@ -443,16 +446,25 @@ namespace Antmicro.Renode.Time
             }
         }
 
+        // Index hint for FindClockEntryIndex: used only when clockEntries[index].Handler still equals the handler.
+        // Handlers are unique in the clock source (AddClockEntry rejects duplicates), so a verified hit is the same entry
+        // the scan would return. Misses fall back to the scan and refresh the hint.
         private int FindClockEntryIndex(Action handler)
         {
-            // A simple for loop gives a huge performance boost over `clockEntries.FindIndex(x => x.Handler == handler)`.
+            int cached;
+            if(clockEntryIndexCache.TryGetValue(handler, out cached) && cached < clockEntries.Count && clockEntries[cached].Handler == handler)
+            {
+                return cached;
+            }
             for(var i = 0; i < clockEntries.Count; i++)
             {
                 if(clockEntries[i].Handler == handler)
                 {
+                    clockEntryIndexCache[handler] = i;
                     return i;
                 }
             }
+            clockEntryIndexCache.Remove(handler);
             return -1;
         }
 
