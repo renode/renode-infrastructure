@@ -57,6 +57,11 @@ public abstract partial class ARM_EthosBase
             return false;
         }
 
+        if(!AddOperationToChain(useIfm, useIfm2, append: false))
+        {
+            return false;
+        }
+
         // An upscaled IFM is stored at half size, rounded up: (InputWidth + 1) / 2.
         // OFM channel oc reads only IFM channel oc; only reduce sum reads every IFM channel.
         var storedWidth = upscale == IfmUpscaleMode.None ? geometry.InputWidth : (geometry.InputWidth + 1) / 2;
