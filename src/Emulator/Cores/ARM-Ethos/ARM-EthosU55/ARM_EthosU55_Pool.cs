@@ -30,6 +30,13 @@ public partial class ARM_EthosU55
                 this.ErrorLog("Channel reduction does not support IFM upscale");
                 return false;
             }
+
+            // Table 4-127: channel reduction has no input padding.
+            if(geometry.HasPadding)
+            {
+                this.ErrorLog("Channel reduction does not support IFM padding");
+                return false;
+            }
         }
         else
         {
