@@ -250,6 +250,17 @@ public partial class ARM_EthosU85
         var storage = GetActivationStorage(precision);
         var reverse = GetOfmActivationReverse(precision);
         var transpose = GetOfmActivationTranspose(precision);
+        var (signed, byteLength) = GetElementType(FeatureMap.Ofm);
+
+        if(storage == TileStorage.Chained)
+        {
+            if(reverse != ActivationReverse.None || transpose != ActivationTranspose.HWC)
+            {
+                this.ErrorLog("A chained OFM cannot be reversed or transposed");
+                return false;
+            }
+            return TryWriteChainingFifo(commandRegisters.OfmRegion, TruncateToActivationType(value, byteLength, signed));
+        }
 
         if(storage == TileStorage.None)
         {
@@ -283,7 +294,6 @@ public partial class ARM_EthosU85
             return false;
         }
 
-        var byteLength = GetElementByteLength(FeatureMap.Ofm);
         var bytes = new byte[byteLength];
         WriteValue(bytes, 0, value, byteLength);
         BusController.WriteBytes(bytes, address);
