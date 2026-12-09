@@ -61,6 +61,10 @@ public partial class ARM_EthosU85
         }
         var useIfm2 = !(isUnary || ifm2Scalar);
 
+        if(!AddOperationToChain(useIfm: true, useIfm2, append: true))
+        {
+            return false;
+        }
         if(!TryGetIfmUpscale(out var upscale))
         {
             return false;
@@ -278,6 +282,19 @@ public partial class ARM_EthosU85
             value = scalar;
             return true;
         }
+        if(IsChained(tiles.Map))
+        {
+            // U85 TRM 3.6.5 read_ifm/read_ifm2: a chained input comes from its FIFO in y, x, c order,
+            // so the coordinates are not used.
+            var region = tiles.Map == FeatureMap.Ifm ? commandRegisters.IfmRegion : commandRegisters.Ifm2Region;
+            if(!TryReadChainingFifo(region, out var raw))
+            {
+                value = 0;
+                return false;
+            }
+            value = raw - GetZeroPoint(tiles.Map);
+            return true;
+        }
         value = GetFeatureMapValue(tiles, BroadcastIndex(broadcast, row, 0x1), BroadcastIndex(broadcast, column, 0x2), BroadcastIndex(broadcast, channel, 0x4));
         return true;
     }
@@ -401,11 +418,6 @@ public partial class ARM_EthosU85
             return false;
         }
         var storage = GetActivationStorage(precision);
-        if(storage == TileStorage.Chained)
-        {
-            this.ErrorLog("Chained {0} storage is not implemented", map);
-            return false;
-        }
         if(scalar && storage != TileStorage.None)
         {
             this.ErrorLog("Scalar {0} requires disabled activation storage", map);
