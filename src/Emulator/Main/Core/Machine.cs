@@ -995,9 +995,17 @@ namespace Antmicro.Renode.Core
                 return true;
             }
 
-            peripheralsBusControllers.Add(peripheral, SystemBus);
-            controller = SystemBus;
-            return true;
+            // `systemBus` is returned for peripherals registered in this machine and added to the dictionary.
+            if(IsRegistered(peripheral))
+            {
+                peripheralsBusControllers.Add(peripheral, SystemBus);
+                controller = SystemBus;
+                return true;
+            }
+
+            // False is returned for peripherals not registered in this machine.
+            controller = null;
+            return false;
         }
 
         public bool TryRemoveBusControllerWrapper(IBusPeripheral peripheral)
@@ -1018,8 +1026,8 @@ namespace Antmicro.Renode.Core
                 return controller;
             }
 
-            // TryGetBusController currently always succeeds.
-            throw new UnreachableException();
+            // This is the only case the TryGetBusController doesn't get bus controller.
+            throw new RecoverableException($"Tried to get {nameof(SystemBus)} for a peripheral not registered in this {this} machine: {peripheral}");
         }
 
         public bool IsRegistered(IPeripheral peripheral)
