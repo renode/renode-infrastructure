@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -48,9 +48,6 @@ namespace Antmicro.Renode.Peripherals.USBDeprecated
             periodicThread = machine.ObtainManagedThread(PeriodicListScheduleThread, 100);
 
             SoftReset(); //soft reset must be done before attaching devices
-
-            periodic_qh = new QueueHead(sysbus);
-            async_qh = new QueueHead(sysbus);
         }
 
         public virtual uint ReadDoubleWord(long address)
