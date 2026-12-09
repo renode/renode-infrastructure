@@ -41,10 +41,7 @@ public partial class ARM_EthosBase
         // while U55 documentation specifies padding to be below 31/32.
         // Testing on hardware showed that U55 is able to process padding above 31/32 and it seems it can process them to around 127/255.
         // Actual value still needs to be tested.
-        var padY = BitHelper.GetValue(CommonRegisters.IfmPadTop, 0, 7);
-        var padX = BitHelper.GetValue(CommonRegisters.IfmPadLeft, 0, 7);
-        var padBottom = BitHelper.GetValue(CommonRegisters.IfmPadBottom, 0, 8);
-        var padRight = BitHelper.GetValue(CommonRegisters.IfmPadRight, 0, 8);
+        var (padY, padX, padBottom, padRight) = GetIfmPadding();
 
         var padHeight = padY + padBottom;
         var padWidth = padX + padRight;
