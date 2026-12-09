@@ -94,6 +94,17 @@ public partial class ARM_EthosBase
             return false;
         }
 
+        if(!TryGetAccumulatorInputType(out var accumulatorInput))
+        {
+            return false;
+        }
+
+        var useIfm2 = weightsIfm2 || accumulatorInput == AccumulatorInput.Ifm2;
+        if(!AddOperationToChain(useIfm: true, useIfm2, append: false))
+        {
+            return false;
+        }
+
         if(!TryPrepareActivation(out var activation))
         {
             this.ErrorLog("Activation {0} is invalid", CommonRegisters.Activation);
