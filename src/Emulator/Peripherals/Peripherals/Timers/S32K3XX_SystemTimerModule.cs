@@ -31,7 +31,10 @@ namespace Antmicro.Renode.Peripherals.Timers
                 channelTimer[i] = new LimitTimer(machine.ClockSource, clockFrequency, this, $"channel#{j}", workMode: WorkMode.OneShot, direction: Direction.Ascending);
                 channelTimer[i].LimitReached += () =>
                 {
-                    this.DebugLog("Channel #{0} triggered at time 0x{1:X}", j, Value);
+                    // `j` must be used here as it holds the "current" value of `i` and will have
+                    // it when this logic is going to be evaluated (so after this `for` ends) while
+                    // `i` is going to be equal to `ChannelCount` then.
+                    this.DebugLog($"Channel #{j} triggered at time 0x{Value:X}");
                     UpdateInterrupts();
                 };
             }
@@ -44,7 +47,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                     channelTimer[i].Enabled = channelTimer[i].EventEnabled;
                     if(channelTimer[i].Enabled)
                     {
-                        this.DebugLog("Channel #{0} will trigger at 0x{1:X}", i, channelTimer[i].Limit);
+                        this.DebugLog($"Channel #{i} will trigger at 0x{channelTimer[i].Limit:X}");
                     }
                 }
             };
