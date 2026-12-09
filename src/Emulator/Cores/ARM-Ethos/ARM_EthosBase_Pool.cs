@@ -210,8 +210,7 @@ public abstract partial class ARM_EthosBase
         var dilationX = BitHelper.IsBitSet(kernelStride, 3) ? 2 : 1;
         var dilationY = BitHelper.IsBitSet(kernelStride, 4) ? 2 : 1;
         var (strideX, strideY) = GetKernelStrides();
-        int padTop = CommonRegisters.IfmPadTop, padLeft = CommonRegisters.IfmPadLeft;
-        int padBottom = CommonRegisters.IfmPadBottom, padRight = CommonRegisters.IfmPadRight;
+        var (padTop, padLeft, padBottom, padRight) = GetIfmPadding();
         var (outputWidth, outputHeight, outputDepth) = GetOfmStripeDimensions();
 
         return new PoolGeometry(

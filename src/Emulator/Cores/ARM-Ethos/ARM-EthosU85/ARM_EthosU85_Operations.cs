@@ -282,6 +282,23 @@ public partial class ARM_EthosU85
         return true;
     }
 
+    // U85 TRM 3.10.34-3.10.37: pad is 7 bits for top/left ([22:16]) and 8 bits for bottom/right ([23:16]), with reserved bits above.
+    // The pseudocode reads only the pad field, so the reserved bits are dropped.
+    protected override (int Top, int Left, int Bottom, int Right) GetIfmPadding()
+    {
+        if(CommonRegisters.IfmPadTop > 0x7F || CommonRegisters.IfmPadLeft > 0x7F
+            || CommonRegisters.IfmPadBottom > 0xFF || CommonRegisters.IfmPadRight > 0xFF)
+        {
+            this.WarningLog("Reserved bits set in the IFM padding (top 0x{0:X}, left 0x{1:X}, bottom 0x{2:X}, right 0x{3:X}); "
+                + "using only the 7-bit top/left and 8-bit bottom/right pad fields",
+                CommonRegisters.IfmPadTop, CommonRegisters.IfmPadLeft, CommonRegisters.IfmPadBottom, CommonRegisters.IfmPadRight);
+        }
+        return ((int)BitHelper.GetValue(CommonRegisters.IfmPadTop, 0, 7),
+            (int)BitHelper.GetValue(CommonRegisters.IfmPadLeft, 0, 7),
+            (int)BitHelper.GetValue(CommonRegisters.IfmPadBottom, 0, 8),
+            (int)BitHelper.GetValue(CommonRegisters.IfmPadRight, 0, 8));
+    }
+
     // NPU_SET_IFM/IFM2/OFM_PRECISION: activation_storage [15:14].
     private TileStorage GetActivationStorage(ushort precision)
     {

@@ -399,6 +399,21 @@ public partial class ARM_EthosU55
         return ValidateOperationRegisters(elementwise: false);
     }
 
+    // U55 TRM Table 4-112: the NPU_SET_IFM_PAD_* parameter is the pad value itself, 0-127 for top/left and 0-128 for bottom/right.
+    protected override (int Top, int Left, int Bottom, int Right) GetIfmPadding()
+    {
+        var padTop = (int)commandRegisters.IfmPadTop;
+        var padLeft = (int)commandRegisters.IfmPadLeft;
+        var padBottom = (int)commandRegisters.IfmPadBottom;
+        var padRight = (int)commandRegisters.IfmPadRight;
+
+        if(padTop > 127 || padLeft > 127 || padBottom > 128 || padRight > 128)
+        {
+            this.WarningLog("IFM padding out of range (top {0}, left {1}, bottom {2}, right {3}). Clamping to the U55 limits of 127 top/left and 128 bottom/right", padTop, padLeft, padBottom, padRight);
+        }
+        return (Math.Min(padTop, 127), Math.Min(padLeft, 127), Math.Min(padBottom, 128), Math.Min(padRight, 128));
+    }
+
     // Adapted from:
     // https://github.com/tensorflow/tflite-micro/blob/7b49bf8dd673394808938aae9a255323d2573a02/tensorflow/lite/micro/kernels/internal/reference/integer_ops/tanh.h#L95
     private static long EvaluateTanh(long value)
