@@ -520,26 +520,17 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         public void ResetMmuWindow(ulong id)
         {
-            if(AssertMmuEnabled())
-            {
-                TlibResetMmuWindow(id);
-            }
+            TlibResetMmuWindow(id);
         }
 
         public void ResetMmuWindowsCoveringAddress(ulong address)
         {
-            if(AssertMmuEnabled())
-            {
-                TlibResetMmuWindowsCoveringAddress(address);
-            }
+            TlibResetMmuWindowsCoveringAddress(address);
         }
 
         public void ResetAllMmuWindows()
         {
-            if(AssertMmuEnabled())
-            {
-                TlibResetAllMmuWindows();
-            }
+            TlibResetAllMmuWindows();
         }
 
         public ulong AcquireExternalMmuWindow(ExternalMmuBase.Privilege type)
