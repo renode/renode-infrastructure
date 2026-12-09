@@ -170,6 +170,7 @@ namespace Antmicro.Renode.Core
 
         string UserState { get; set; }
 
+        [Obsolete(SystemBusObsoleteMessage)]
         IBusController SystemBus { get; }
 
         IPeripheralsGroupsManager PeripheralsGroups { get; }
@@ -203,5 +204,10 @@ namespace Antmicro.Renode.Core
         event Action<IMachine> RealTimeClockModeChanged;
 
         event Action<IMachine, MachineStateChangedEventArgs> StateChanged;
+
+        const string SystemBusObsoleteMessage =
+            // `nameof` isn't used for `SystemBus` because it triggers this very message that the property is obsolete.
+            $"Machine's `SystemBus` property is going to be removed; use `{nameof(GetSystemBus)}(IPeripheral peripheral)` " +
+            $"in code related to a specific peripheral and `{nameof(GetBusControllerByName)}(string name)` otherwise";
     }
 }

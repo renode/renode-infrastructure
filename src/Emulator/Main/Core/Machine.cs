@@ -48,13 +48,13 @@ namespace Antmicro.Renode.Core
             PeripheralsGroups = new PeripheralsGroupsManager(this);
             ownLifes = new HashSet<IHasOwnLife>();
             pausedState = new PausedState(this);
-            SystemBus = new SystemBus(this);
-            registeredPeripherals = new MultiTree<IPeripheral, IRegistrationPoint>(SystemBus);
+            systemBus = new SystemBus(this);
+            registeredPeripherals = new MultiTree<IPeripheral, IRegistrationPoint>(systemBus);
             userStateHook = delegate
             {
             };
             userState = string.Empty;
-            SetLocalName(SystemBus, SystemBusName);
+            SetLocalName(systemBus, SystemBusName);
             gdbStubs = new Dictionary<int, GdbStub>();
 
             invalidatedAddressesByCpu = new Dictionary<TranslationCPU, List<long>>();
@@ -766,7 +766,7 @@ namespace Antmicro.Renode.Core
             if(splitPath.Length == 1 && name == SystemBusName)
             {
                 longestMatch = name;
-                peripheral = (T)(IPeripheral)SystemBus;
+                peripheral = (T)(IPeripheral)systemBus;
                 return true;
             }
 
@@ -778,7 +778,7 @@ namespace Antmicro.Renode.Core
             }
 
             MultiTreeNode<IPeripheral, IRegistrationPoint> result;
-            if(TryFindSubnodeByName(registeredPeripherals.GetNode(SystemBus), splitPath[1], out result, SystemBusName, out longestMatch))
+            if(TryFindSubnodeByName(registeredPeripherals.GetNode(systemBus), splitPath[1], out result, SystemBusName, out longestMatch))
             {
                 peripheral = result.Value as T;
                 return result.Value is T;
@@ -969,7 +969,7 @@ namespace Antmicro.Renode.Core
                     {
                         throw new RecoverableException(
                             $"Tried to change bus controller from {currentController} of type {currentController.GetType()} to" +
-                            $"{controller} for {peripheral} but only changing controllers of type {nameof(SystemBus)} is allowed"
+                            $"{controller} for {peripheral} but only changing controllers of type SystemBus is allowed"
                         );
                     }
                 }
@@ -981,7 +981,7 @@ namespace Antmicro.Renode.Core
         {
             return name switch
             {
-                SystemBusName => SystemBus,
+                SystemBusName => systemBus,
                 _ => throw new RecoverableException($"The '{this}' machine doesn't have a '{name ?? "null"}' system bus, valid names are: {SystemBusName}"),
             };
         }
@@ -998,8 +998,8 @@ namespace Antmicro.Renode.Core
             // `systemBus` is returned for peripherals registered in this machine and added to the dictionary.
             if(IsRegistered(peripheral))
             {
-                peripheralsBusControllers.Add(peripheral, SystemBus);
-                controller = SystemBus;
+                peripheralsBusControllers.Add(peripheral, systemBus);
+                controller = systemBus;
                 return true;
             }
 
@@ -1027,7 +1027,7 @@ namespace Antmicro.Renode.Core
             }
 
             // This is the only case the TryGetBusController doesn't get bus controller.
-            throw new RecoverableException($"Tried to get {nameof(SystemBus)} for a peripheral not registered in this {this} machine: {peripheral}");
+            throw new RecoverableException($"Tried to get SystemBus for a peripheral not registered in this {this} machine: {peripheral}");
         }
 
         public bool IsRegistered(IPeripheral peripheral)
@@ -1102,7 +1102,7 @@ namespace Antmicro.Renode.Core
 
             // Register CPU access flags
             var mappedMemoryCpus = GetPeripheralsOfType<ICPUWithMappedMemory>();
-            var memories = mappedMemoryCpus.SelectMany(cpu => SystemBus.GetRegistrationsForPeripheralType<IMemory>(cpu))
+            var memories = mappedMemoryCpus.SelectMany(cpu => systemBus.GetRegistrationsForPeripheralType<IMemory>(cpu))
                 .DistinctBy(reg => (reg.Peripheral, reg.RegistrationPoint.Range, reg.RegistrationPoint.Initiator))
                 // Handle global registrations first, to ensure that local registrations override them correctly
                 .OrderBy(reg => reg.RegistrationPoint.Initiator is null ? -1 : 1);
@@ -1304,7 +1304,7 @@ namespace Antmicro.Renode.Core
 
         public bool TryGetCurrentCPU(out ICPU cpu)
         {
-            if(SystemBus.TryGetCurrentCPU(out cpu))
+            if(systemBus.TryGetCurrentCPU(out cpu))
             {
                 return true;
             }
@@ -1400,7 +1400,8 @@ namespace Antmicro.Renode.Core
 
         public IPeripheralsGroupsManager PeripheralsGroups { get; private set; }
 
-        public IBusController SystemBus { get; private set; }
+        [Obsolete(IMachine.SystemBusObsoleteMessage)]
+        public IBusController SystemBus => systemBus;
 
         public string UserState
         {
@@ -1710,13 +1711,13 @@ namespace Antmicro.Renode.Core
             lock(collectionSync)
             {
                 var paths = new List<string>();
-                if(peripheral == SystemBus)
+                if(peripheral == systemBus)
                 {
                     paths.Add(SystemBusName);
                 }
                 else
                 {
-                    FindPaths(SystemBusName, peripheral, registeredPeripherals.GetNode(SystemBus), paths);
+                    FindPaths(SystemBusName, peripheral, registeredPeripherals.GetNode(systemBus), paths);
                 }
                 return new ReadOnlyCollection<string>(paths);
             }
@@ -1890,7 +1891,7 @@ namespace Antmicro.Renode.Core
                         if(parent is ICluster<ICPU>)
                         {
                             // Passing null will not register CPU on sysbus, but will do necessary cpu-specific actions.
-                            SystemBus.Register(cpu, null);
+                            systemBus.Register(cpu, null);
                         }
 
                         if(cpu.Architecture == null)
@@ -2028,6 +2029,9 @@ namespace Antmicro.Renode.Core
         private Player player;
         private Recorder recorder;
         private bool isHalted;
+
+        private readonly IBusController systemBus;
+
         private readonly PausedState pausedState;
 
         private readonly AtomicState atomicState;
