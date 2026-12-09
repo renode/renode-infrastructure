@@ -69,8 +69,6 @@ namespace Antmicro.Renode.Peripherals.CPU
         public void Register(TranslationCPU cpu, NullRegistrationPoint registrationPoint)
         {
             machine.RegisterAsAChildOf(this, cpu, NullRegistrationPoint.Instance);
-            // Passing null will not register CPU on sysbus, but will do necessary cpu-specific actions.
-            machine.SystemBus.Register(cpu, null);
             cpus.Add(cpu);
         }
 

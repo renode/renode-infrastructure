@@ -1846,17 +1846,26 @@ namespace Antmicro.Renode.Core
                     var parentNode = registeredPeripherals.GetNode(parent);
                     parentNode.AddChild(peripheral, registrationPoint);
                     var ownLife = peripheral as IHasOwnLife;
-                    if(peripheral is TranslationCPU cpu)
+
+                    if(peripheral is ICPU cpu)
                     {
+                        if(parent is ICluster<ICPU>)
+                        {
+                            // Passing null will not register CPU on sysbus, but will do necessary cpu-specific actions.
+                            SystemBus.Register(cpu, null);
+                        }
+
                         if(cpu.Architecture == null)
                         {
                             throw new RecoverableException($"{cpu.Model ?? "Unknown model"}: CPU architecture not provided");
                         }
-
-                        if(cpu is ICPUWithDirtyAdressesSharing)
+                    }
+                    if(peripheral is TranslationCPU translationCPU)
+                    {
+                        if(translationCPU is ICPUWithDirtyAdressesSharing)
                         {
-                            InitializeInvalidatedAddressesList(cpu);
-                            firstUnbroadcastedDirtyAddressIndex[cpu] = 0;
+                            InitializeInvalidatedAddressesList(translationCPU);
+                            firstUnbroadcastedDirtyAddressIndex[translationCPU] = 0;
                         }
                     }
                     if(ownLife != null)
