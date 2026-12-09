@@ -1069,37 +1069,40 @@ namespace Antmicro.Renode.Core
                 }
             }
 
-            // Register io_executable flags for all ArrayMemory peripherals
-            foreach(var context in SystemBus.GetAllContextKeys())
+            // Register CPU access flags
+            var mappedMemoryCpus = SystemBus.GetCPUs()
+                .OfType<ICPUWithMappedMemory>()
+                .ToArray();
+
+            var memories = mappedMemoryCpus.SelectMany(cpu => SystemBus.GetRegistrationsForPeripheralType<IMemory>(cpu))
+                .DistinctBy(reg => (reg.Peripheral, reg.RegistrationPoint.Range, reg.RegistrationPoint.Initiator))
+                // Handle global registrations first, to ensure that local registrations override them correctly
+                .OrderBy(reg => reg.RegistrationPoint.Initiator is null ? -1 : 1);
+
+            foreach(var registration in memories)
             {
-                foreach(var registration in SystemBus.GetRegistrationsForPeripheralType<IExecutableIO>(context))
+                var isIoMemory = registration.Peripheral is IExecutableIO;
+                var range = registration.RegistrationPoint.Range;
+                var perCore = registration.RegistrationPoint.Initiator;
+                if(perCore is null)
                 {
-                    var range = registration.RegistrationPoint.Range;
-                    var perCore = registration.RegistrationPoint.Initiator;
-                    if(perCore == null)
+                    foreach(var cpu in mappedMemoryCpus)
                     {
-                        var cpus = SystemBus.GetCPUs().OfType<ICPUWithMappedMemory>().ToArray();
-                        foreach(var cpu in cpus)
+                        try
                         {
-                            try
-                            {
-                                cpu.RegisterAccessFlags(range.StartAddress, range.Size, isIoMemory: true);
-                            }
-                            catch(RecoverableException e)
-                            {
-                                // It's a registration in a global context so we are fine with
-                                // ignoring a range that is outside of an address space of a particular CPU.
-                                this.DebugLog(e.Message);
-                            }
+                            cpu.RegisterAccessFlags(range.StartAddress, range.Size, isIoMemory);
+                        }
+                        catch(RecoverableException e)
+                        {
+                            // It's a registration in a global context so we are fine with
+                            // ignoring a range that is outside of an address space of a particular CPU.
+                            this.DebugLog(e.Message);
                         }
                     }
-                    else
-                    {
-                        if(perCore is ICPUWithMappedMemory cpuWithMappedMemory)
-                        {
-                            cpuWithMappedMemory.RegisterAccessFlags(range.StartAddress, range.Size, isIoMemory: true);
-                        }
-                    }
+                }
+                else
+                {
+                    (perCore as ICPUWithMappedMemory)?.RegisterAccessFlags(range.StartAddress, range.Size, isIoMemory);
                 }
             }
         }

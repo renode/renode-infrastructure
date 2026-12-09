@@ -146,8 +146,11 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         public void RegisterAccessFlags(ulong startAddress, ulong size, bool isIoMemory = false)
         {
-            // all ArrayMemory is set as executable by default
-            throw new ConstructionException($"Use of ArrayMemory with {nameof(KVMCPU)} core is not supported: Execution via IO accesses is not implemented");
+            if(isIoMemory)
+            {
+                // all ArrayMemory is set as executable by default
+                throw new ConstructionException($"Use of ArrayMemory with {nameof(KVMCPU)} core is not supported: Execution via IO accesses is not implemented");
+            }
         }
 
         public void SetPageAccessViaIo(ulong address)
