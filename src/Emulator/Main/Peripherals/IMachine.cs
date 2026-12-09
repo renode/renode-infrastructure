@@ -62,7 +62,7 @@ namespace Antmicro.Renode.Core
 
         IBusController GetBusControllerByName(string name);
 
-        IBusController GetSystemBus(IBusPeripheral peripheral);
+        IBusController GetSystemBus(IPeripheral peripheral);
 
         void HandleTimeDomainEvent<T>(Action<T> handler, T handlerArgument, TimeStamp eventTime, Action postAction = null);
 
@@ -94,7 +94,7 @@ namespace Antmicro.Renode.Core
 
         void RegisterAsAChildOf(IPeripheral peripheralParent, IPeripheral peripheralChild, IRegistrationPoint registrationPoint);
 
-        IBusController RegisterBusController(IBusPeripheral peripheral, IBusController controller);
+        void RegisterBusController(IPeripheral peripheral, IBusController controller);
 
         void RequestReset();
 
@@ -128,7 +128,7 @@ namespace Antmicro.Renode.Core
 
         bool TryGetAnyName(IPeripheral peripheral, out string name);
 
-        bool TryGetBusController(IBusPeripheral peripheral, out IBusController controller);
+        bool TryGetBusController(IPeripheral peripheral, out IBusController controller);
 
         bool TryGetCurrentCPU(out ICPU cpu);
 

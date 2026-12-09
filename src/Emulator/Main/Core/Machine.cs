@@ -50,7 +50,6 @@ namespace Antmicro.Renode.Core
             pausedState = new PausedState(this);
             SystemBus = new SystemBus(this);
             registeredPeripherals = new MultiTree<IPeripheral, IRegistrationPoint>(SystemBus);
-            peripheralsBusControllers = new Dictionary<IBusPeripheral, BusControllerWrapper>();
             userStateHook = delegate
             {
             };
@@ -954,24 +953,27 @@ namespace Antmicro.Renode.Core
             }
         }
 
-        public IBusController RegisterBusController(IBusPeripheral peripheral, IBusController controller)
+        public void RegisterBusController(IPeripheral peripheral, IBusController controller)
         {
             using(ObtainPausedState(true))
             {
-                if(!peripheralsBusControllers.TryGetValue(peripheral, out var wrapper))
+                if(peripheralsBusControllers.TryGetValue(peripheral, out var currentController))
                 {
-                    wrapper = new BusControllerWrapper(controller);
-                    peripheralsBusControllers.Add(peripheral, wrapper);
-                }
-                else
-                {
-                    if(wrapper.ParentController != SystemBus && wrapper.ParentController != controller)
+                    if(currentController == controller)
                     {
-                        throw new RecoverableException($"Trying to change the BusController from {wrapper.ParentController} to {controller} for the {peripheral} peripheral.");
+                        // No need to change anything.
+                        return;
                     }
-                    wrapper.ChangeWrapped(controller);
+
+                    if(currentController is not Antmicro.Renode.Peripherals.Bus.SystemBus)
+                    {
+                        throw new RecoverableException(
+                            $"Tried to change bus controller from {currentController} of type {currentController.GetType()} to" +
+                            $"{controller} for {peripheral} but only changing controllers of type {nameof(SystemBus)} is allowed"
+                        );
+                    }
                 }
-                return wrapper;
+                peripheralsBusControllers[peripheral] = controller;
             }
         }
 
@@ -984,25 +986,40 @@ namespace Antmicro.Renode.Core
             };
         }
 
-        public bool TryGetBusController(IBusPeripheral peripheral, out IBusController controller)
+        public bool TryGetBusController(IPeripheral peripheral, out IBusController controller)
         {
-            var exists = peripheralsBusControllers.TryGetValue(peripheral, out var wrapper);
-            controller = wrapper;
-            return exists;
-        }
-
-        public bool TryRemoveBusController(IBusPeripheral peripheral)
-        {
-            return peripheralsBusControllers.Remove(peripheral);
-        }
-
-        public IBusController GetSystemBus(IBusPeripheral peripheral)
-        {
-            if(!TryGetBusController(peripheral, out var controller))
+            // There are several special cases in which peripherals have specific bus controllers like `WindowIOMMU` which call
+            // `RegisterBusController` themselves and add wrappers to this dictionary.
+            if(peripheralsBusControllers.TryGetValue(peripheral, out controller))
             {
-                controller = RegisterBusController(peripheral, SystemBus);
+                return true;
             }
-            return controller;
+
+            peripheralsBusControllers.Add(peripheral, SystemBus);
+            controller = SystemBus;
+            return true;
+        }
+
+        public bool TryRemoveBusControllerWrapper(IBusPeripheral peripheral)
+        {
+            using var _ = ObtainPausedState(true);
+
+            if(peripheralsBusControllers.TryGetValue(peripheral, out var controller) && controller is not Antmicro.Renode.Peripherals.Bus.SystemBus)
+            {
+                return peripheralsBusControllers.Remove(peripheral);
+            }
+            return false;
+        }
+
+        public IBusController GetSystemBus(IPeripheral peripheral)
+        {
+            if(TryGetBusController(peripheral, out var controller))
+            {
+                return controller;
+            }
+
+            // TryGetBusController currently always succeeds.
+            throw new UnreachableException();
         }
 
         public bool IsRegistered(IPeripheral peripheral)
@@ -2025,7 +2042,7 @@ namespace Antmicro.Renode.Core
         private readonly object pausingSync;
         private readonly HashSet<IHasOwnLife> ownLifes;
         private readonly Dictionary<IPeripheral, string> localNames;
-        private readonly Dictionary<IBusPeripheral, BusControllerWrapper> peripheralsBusControllers;
+        private readonly Dictionary<IPeripheral, IBusController> peripheralsBusControllers = [];
 
         private readonly MultiTree<IPeripheral, IRegistrationPoint> registeredPeripherals;
         private readonly object disposedSync;
@@ -2105,18 +2122,6 @@ namespace Antmicro.Renode.Core
             private IHasOwnLife[] pausedLifes;
             private readonly Machine machine;
             private readonly object sync;
-        }
-
-        private class BusControllerWrapper : BusControllerProxy
-        {
-            public BusControllerWrapper(IBusController wrappedController) : base(wrappedController)
-            {
-            }
-
-            public void ChangeWrapped(IBusController wrappedController)
-            {
-                ParentController = wrappedController;
-            }
         }
 
         private sealed class PeripheralsGroupsManager : IPeripheralsGroupsManager
