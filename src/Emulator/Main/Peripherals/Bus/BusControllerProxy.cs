@@ -279,6 +279,11 @@ namespace Antmicro.Renode.Peripherals.Bus
             return ParentController.GetRegistrationPoints(peripheral);
         }
 
+        public virtual IEnumerable<BusRangeRegistration> GetRegistrationPoints(IBusPeripheral peripheral, IPeripheral context)
+        {
+            return ParentController.GetRegistrationPoints(peripheral, context);
+        }
+
         public virtual string DecorateWithCPUNameAndPC(string str)
         {
             return ParentController.DecorateWithCPUNameAndPC(str);

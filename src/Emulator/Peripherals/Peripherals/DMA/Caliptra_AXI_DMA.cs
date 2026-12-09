@@ -13,7 +13,6 @@ using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Debugging;
 using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Logging;
-using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.CPU;
 using Antmicro.Renode.Utilities;
 
@@ -28,7 +27,7 @@ public class Caliptra_AXI_DMA : BasicDoubleWordPeripheral, IKnownSize, IDMA
 
     public Caliptra_AXI_DMA(IMachine machine, IMemory mailboxSramBase, ICPU requestContext = null) : base(machine)
     {
-        var registrationPoints = (machine.SystemBus as SystemBus)?.GetRegistrationPoints(mailboxSramBase, requestContext);
+        var registrationPoints = machine.GetSystemBus(mailboxSramBase).GetRegistrationPoints(mailboxSramBase, requestContext);
         if(registrationPoints is null || !registrationPoints.Any())
         {
             throw new ConstructionException($"No accessible registration point available for {nameof(mailboxSramBase)}");
