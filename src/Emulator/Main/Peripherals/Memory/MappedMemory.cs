@@ -21,6 +21,7 @@ using Antmicro.Renode.Core;
 using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Peripherals.CPU;
 using Antmicro.Renode.Utilities;
 
 using K4os.Compression.LZ4;
@@ -680,16 +681,22 @@ namespace Antmicro.Renode.Peripherals.Memory
 
         private void InvalidateMemoryFragment(long start, int length)
         {
-            if(machine == null)
+            if(machine is null || !machine.TryGetBusController(this, out var busController))
             {
-                // this peripheral is not connected to any machine, so there is nothing we can do
+                // This peripheral is not connected to any machine or not registered at bus.
+                // There is nothing we can do but most probably the invalidation simply isn't needed in this case.
+                //
+                // For example, there's no need to invalidate memory attached to the flash controller when it fills it with
+                // a reset pattern during construction because:
+                // 1. the memory isn't registered at all (in typical cases when they're loaded together),
+                // 2. `TranslationCPU` didn't use memory (unless the flash controller is added to a running machine).
                 return;
             }
 
             this.NoisyLog("Invalidating memory fragment at 0x{0:X} of size {1} bytes.", start, length);
 
-            var registrationPoints = GetRegistrationPoints();
-            foreach(var cpu in machine.SystemBus.GetCPUs().OfType<CPU.TranslationCPU>())
+            var registrationPoints = GetRegistrationPoints(busController);
+            foreach(var cpu in machine.GetPeripheralsOfType<TranslationCPU>())
             {
                 foreach(var regPoint in registrationPoints)
                 {
@@ -698,11 +705,12 @@ namespace Antmicro.Renode.Peripherals.Memory
             }
         }
 
-        private List<long> GetRegistrationPoints()
+        private List<long> GetRegistrationPoints(IBusController busController)
         {
             if(registrationPointsCached == null)
             {
-                registrationPointsCached = machine.SystemBus.GetRegistrationPoints(this).Select(x => (long)(x.Range.StartAddress + x.Offset)).ToList();
+                var registrationPoints = busController.GetRegistrationPoints(this);
+                registrationPointsCached = registrationPoints.Select(static x => (long)(x.Range.StartAddress + x.Offset)).ToList();
             }
             return registrationPointsCached;
         }
