@@ -2612,13 +2612,12 @@ namespace Antmicro.Renode.Peripherals.CPU
             public IntPtr Allocate(IntPtr size)
             {
                 var ptr = Marshal.AllocHGlobal(size);
-                var sizeNormalized = Misc.NormalizeBinary((double)size);
                 if(!ourPointers.TryAdd(ptr, (long)size))
                 {
-                    throw new InvalidOperationException($"Trying to allocate a {sizeNormalized}B pointer that already exists is the memory database.");
+                    throw new InvalidOperationException($"Trying to allocate a {Misc.NormalizeBinary((double)size)}B pointer that already exists in the memory database.");
                 }
                 Interlocked.Add(ref allocated, (long)size);
-                parent.NoisyLog("Allocated {0}B pointer at 0x{1:X}.", sizeNormalized, ptr);
+                parent.NoisyLog($"Allocated {Misc.NormalizeBinary((double)size)}B pointer at 0x{ptr:X}.");
                 PrintAllocated();
                 return ptr;
             }
@@ -2639,7 +2638,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                     throw new InvalidOperationException($"Trying to reallocate a pointer at 0x{oldPointer:X} which wasn't allocated by this memory manager.");
                 }
                 var ptr = Marshal.ReAllocHGlobal(oldPointer, newSize);
-                parent.NoisyLog("Reallocated a pointer: old size {0}B at 0x{1:X}, new size {2}B at 0x{3:X}.", Misc.NormalizeBinary(oldSize), oldPointer, Misc.NormalizeBinary((double)newSize), ptr);
+                parent.NoisyLog($"Reallocated a pointer: old size {Misc.NormalizeBinary(oldSize)}B at 0x{oldPointer:X}, new size {Misc.NormalizeBinary((double)newSize)}B at 0x{ptr:X}.");
                 Interlocked.Add(ref allocated, (long)newSize - oldSize);
                 ourPointers.TryAdd(ptr, (long)newSize);
                 return ptr;
@@ -2651,7 +2650,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 {
                     throw new InvalidOperationException($"Trying to free a pointer at 0x{ptr:X} which wasn't allocated by this memory manager.");
                 }
-                parent.NoisyLog("Deallocated a {0}B pointer at 0x{1:X}.", Misc.NormalizeBinary(oldSize), ptr);
+                parent.NoisyLog($"Deallocated a {Misc.NormalizeBinary(oldSize)}B pointer at 0x{ptr:X}.");
                 Marshal.FreeHGlobal(ptr);
                 Interlocked.Add(ref allocated, -oldSize);
             }
@@ -2666,7 +2665,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
             private void PrintAllocated()
             {
-                parent.NoisyLog("Allocated is now {0}B.", Misc.NormalizeBinary(Interlocked.Read(ref allocated)));
+                parent.NoisyLog($"Allocated is now {Misc.NormalizeBinary(Interlocked.Read(ref allocated))}.");
             }
 
             private long allocated;
