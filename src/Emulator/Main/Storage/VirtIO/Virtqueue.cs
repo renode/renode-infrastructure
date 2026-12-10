@@ -44,43 +44,64 @@ namespace Antmicro.Renode.Storage.VirtIO
             IsReset = false;
         }
 
-        // A lenght that is smaller than the received buffers length will not read the entire buffer
-        // But also not report any problems. Length of the received buffer can be acquired to the 
-        // caller using the Descriptor field
+        /// <summary>
+        /// Tries to read data from buffers described in chained descriptors from available ring.
+        /// Partial reads of chained descriptor are supported. This means that if <paramref name="len"/>
+        /// is less than the sum of chained descriptor lengths, next calls to <c>TryReadFromBuffers</c>
+        /// will continue reading from the same descriptor chain. Partial reads of the current buffer
+        /// within the chain also work, bytes from current buffer not read will be consumed by next call.
+        /// </summary>
+        /// <param name="len">
+        /// Number of bytes to read from the current available buffer descriptors chain.
+        /// The current buffer length can be retrieved via the <c>Descriptor.Length</c> property.
+        /// </param>
+        /// <param name="data">
+        /// Buffer holding the data. Its content is valid when <c>TryReadFromBuffers</c> returns true.
+        /// Otherwise its content is undefined.
+        /// </param>
         public bool TryReadFromBuffers(int len, out byte[] data)
         {
+            int toRead = 0;
             var readLen = 0;
             data = new byte[len];
             while(readLen < len)
             {
                 ReadDescriptorMetadata();
-                var toRead = (int)Math.Min(Descriptor.Length, len - readLen);
-                parent.Log(LogLevel.Debug, "Reading data from buffer at addr 0x{0:X}, toRead {1}, length {2}, len {3}",
-                           Descriptor.BufferAddress, toRead, Descriptor.Length, len);
+                toRead = (int)Math.Min(Descriptor.Length - currentBufferIdx, len - readLen);
+                parent.Log(LogLevel.Debug, "Reading data from buffer at addr 0x{0:X}+{1}, toRead {2}, length {3}, len {4}",
+                           Descriptor.BufferAddress, currentBufferIdx, toRead, Descriptor.Length, len, currentBufferIdx);
 
-                var readData = parent.SystemBus.ReadBytes(Descriptor.BufferAddress, toRead, context: GetCurrentContext());
+                var readData = parent.SystemBus.ReadBytes(Descriptor.BufferAddress + (ulong)currentBufferIdx, toRead, context: GetCurrentContext());
                 parent.Log(LogLevel.Debug, "Read data: {0}", Misc.PrettyPrintCollection(readData));
 
                 Array.Copy(readData, 0, data, (int)readLen, toRead);
                 readLen += toRead;
 
-                /* Even if readLen == len, TrySetNextIndex must be called to make
-                 * DescriptorIndex points to the appropriate descriptor for the next call to
-                 * TryReadFromBuffers.
-                 */
-                var nextFlag = TrySetNextIndex();
-                parent.Log(LogLevel.Debug, "Next flag: {0}", nextFlag);
-                if(readLen < len)
+                if(currentBufferIdx + toRead == Descriptor.Length)
                 {
-                    if(!nextFlag)
+                    /* Even if readLen == len, TrySetNextIndex must be called to make
+                     * DescriptorIndex points to the appropriate descriptor for the next call to
+                     * TryReadFromBuffers.
+                     */
+                    var nextFlag = TrySetNextIndex();
+                    parent.Log(LogLevel.Debug, "Next flag: {0}", nextFlag);
+                    if(readLen < len)
                     {
-                        return false;
-                    }
-                    else
-                    {
-                        parent.Log(LogLevel.Debug, "Reading next buffer");
+                        if(!nextFlag)
+                        {
+                            return false;
+                        }
+                        else
+                        {
+                            parent.Log(LogLevel.Debug, "Reading next buffer");
+                        }
                     }
                 }
+            }
+            if(toRead + currentBufferIdx < Descriptor.Length)
+            {
+                parent.Log(LogLevel.Debug, "Partial read ({0}/{1}) that will be continued next call", toRead, Descriptor.Length);
+                currentBufferIdx += toRead;
             }
             return true;
         }
@@ -143,6 +164,7 @@ namespace Antmicro.Renode.Storage.VirtIO
                 BytesWritten = 0;
                 var descriptor = ReadDescriptorFromAvail();
                 DescriptorIndex = descriptor.Item1;
+                currentBufferIdx = 0;
 
                 if(!parent.ProcessChain(this))
                 {
@@ -263,6 +285,7 @@ namespace Antmicro.Renode.Storage.VirtIO
             return cpu;
         }
 
+        private int currentBufferIdx = 0;
         private readonly VirtIO parent;
         private const int DescriptorSizeOffset = 0x12;
 
