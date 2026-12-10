@@ -36,7 +36,6 @@ namespace Antmicro.Renode.Storage.VirtIO
             DescTableAddress = 0;
             AvailableAddress = 0;
             UsedAddress = 0;
-            AvailableIndex = 0;
             AvailableIndexFromDriver = 0;
             UsedIndex = 0;
             UsedIndexForDriver = 0;
@@ -152,13 +151,6 @@ namespace Antmicro.Renode.Storage.VirtIO
                 parent.Log(LogLevel.Warning, "{0} buffers to handle is greater than virtqueue size {1}", count, Size);
                 count = (ushort)Size;
             }
-            // Processing all available requests
-            // We're using 2 variables: availableIndex, availableIndexFromDriver
-            // because we have to compare this value to index field in driver's
-            // struct for available descriptors.
-            // This field is meant to start at 0, then only increase and wrap around 65535.
-            // That's why we have one variable for comparing and the other one for accessing tables.
-            // Source: https://docs.oasis-open.org/virtio/virtio/v1.1/csprd01/virtio-v1.1-csprd01.html#x1-5300013
             for(var i = 0; i < count; i++)
             {
                 BytesWritten = 0;
@@ -172,7 +164,6 @@ namespace Antmicro.Renode.Storage.VirtIO
                     return;
                 }
                 WriteVirtqueueUsed(descriptor.chainFirstIndex, descriptor.noInterruptOnUsed);
-                AvailableIndex = (AvailableIndex + 1u) % Size;
                 AvailableIndexFromDriver++;
             }
         }
@@ -226,8 +217,6 @@ namespace Antmicro.Renode.Storage.VirtIO
 
         public int DescriptorIndex { get; set; }
 
-        public ulong AvailableIndex { get; set; }
-
         public ulong AvailableIndexFromDriver { get; set; }
 
         public ulong UsedIndex { get; set; }
@@ -268,8 +257,9 @@ namespace Antmicro.Renode.Storage.VirtIO
             var context = GetCurrentContext();
             var flag = parent.SystemBus.ReadWord(AvailableAddress + (ulong)UsedAndAvailable.Flags, context: context);
             var noInterruptOnUsed = (flag == (ushort)UsedAndAvailableFlags.NoNotify);
+            ulong ringIndex = AvailableIndexFromDriver % Size;
             var chainFirstIndex = (int)parent.SystemBus.ReadWord(AvailableAddress +
-                (ulong)UsedAndAvailable.Ring + AvailableRingEntrySize * (ulong)AvailableIndex, context: context);
+                (ulong)UsedAndAvailable.Ring + AvailableRingEntrySize * ringIndex, context: context);
             DescriptorIndex = chainFirstIndex;
             parent.Log(LogLevel.Debug, "Chain starting at index {0}", chainFirstIndex);
 
