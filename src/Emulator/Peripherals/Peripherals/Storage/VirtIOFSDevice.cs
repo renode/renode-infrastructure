@@ -91,7 +91,10 @@ namespace Antmicro.Renode.Peripherals.Storage
             }
 
             this.Log(LogLevel.Debug, "FUSE request header: {0}", Misc.PrettyPrintCollection(fuseInHdr));
-            fsSocket.Send(fuseInHdr);
+            if(!TrySend(fuseInHdr))
+            {
+                return false;
+            }
 
             var fuseInLen = BitConverter.ToInt32(fuseInHdr, 0);
             if(!vqueue.TryReadFromBuffers(fuseInLen - FuseInHdrLen, out var fuseInData))
@@ -100,7 +103,10 @@ namespace Antmicro.Renode.Peripherals.Storage
                 return false;
             }
             this.Log(LogLevel.Debug, "FUSE request data: {0}", Misc.PrettyPrintCollection(fuseInData));
-            fsSocket.Send(fuseInData);
+            if(!TrySend(fuseInData))
+            {
+                return false;
+            }
 
             var fuseOpCode = (FuseOpCodes)BitConverter.ToInt32(fuseInHdr, 4);
             this.Log(LogLevel.Debug, "FUSE opcode: {0}", fuseOpCode.ToString());
@@ -110,7 +116,10 @@ namespace Antmicro.Renode.Peripherals.Storage
             }
             // Read response from UDS //
             var socketHdr = new byte[FuseOutHdrLen];
-            fsSocket.Receive(socketHdr);
+            if(!TryReceive(socketHdr))
+            {
+                return false;
+            }
             this.Log(LogLevel.Debug, "FUSE response header: {0}", Misc.PrettyPrintCollection(socketHdr));
             if(!vqueue.TryWriteToBuffers(socketHdr))
             {
@@ -122,7 +131,10 @@ namespace Antmicro.Renode.Peripherals.Storage
             if(fuseOutLen > FuseOutHdrLen)
             {
                 byte[] socketData = new byte[fuseOutLen-FuseOutHdrLen];
-                fsSocket.Receive(socketData);
+                if(!TryReceive(socketData))
+                {
+                    return false;
+                }
                 this.Log(LogLevel.Debug, "FUSE response data: {0}", Misc.PrettyPrintCollection(socketData));
                 vqueue.TryWriteToBuffers(socketData);
             }
@@ -158,6 +170,48 @@ namespace Antmicro.Renode.Peripherals.Storage
             FuseOpCodes.INTERRUPT => false,
             _ => true,
         };
+
+        private bool TrySend(byte[] data)
+        {
+            try
+            {
+                int bytesSent = 0;
+                while(bytesSent < data.Length)
+                {
+                    bytesSent += fsSocket.Send(data, bytesSent, data.Length - bytesSent, SocketFlags.None);
+                }
+                return true;
+            }
+            catch(SocketException e)
+            {
+                this.Log(LogLevel.Error, "Failed to send data on socket: {0}, message: {1}", e.ErrorCode, e.Message);
+                return false;
+            }
+        }
+
+        private bool TryReceive(byte[] data)
+        {
+            try
+            {
+                int bytesReceived = 0;
+                while(bytesReceived < data.Length)
+                {
+                    var received = fsSocket.Receive(data, bytesReceived, data.Length - bytesReceived, SocketFlags.None);
+                    if(received == 0)
+                    {
+                        this.Log(LogLevel.Error, "Socket closed ({0} bytes received of expected {1})", bytesReceived, data.Length);
+                        return false;
+                    }
+                    bytesReceived += received;
+                }
+                return true;
+            }
+            catch(SocketException e)
+            {
+                this.Log(LogLevel.Error, "Failed to receive data on socket: {0}, message: {1}", e.ErrorCode, e.Message);
+                return false;
+            }
+        }
 
         private uint queueSize;
         private Socket fsSocket;
