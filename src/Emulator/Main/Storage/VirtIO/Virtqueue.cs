@@ -55,7 +55,8 @@ namespace Antmicro.Renode.Storage.VirtIO
             {
                 ReadDescriptorMetadata();
                 var toRead = (int)Math.Min(Descriptor.Length, len - readLen);
-                parent.Log(LogLevel.Debug, "Reading data from buffer at addr {0}, toRead {1}, length {2}, len {3}", Descriptor.BufferAddress, toRead, Descriptor.Length, len);
+                parent.Log(LogLevel.Debug, "Reading data from buffer at addr 0x{0:X}, toRead {1}, length {2}, len {3}",
+                           Descriptor.BufferAddress, toRead, Descriptor.Length, len);
 
                 var readData = parent.SystemBus.ReadBytes(Descriptor.BufferAddress, toRead, context: GetCurrentContext());
                 parent.Log(LogLevel.Debug, "Read data: {0}", Misc.PrettyPrintCollection(readData));
