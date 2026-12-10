@@ -163,7 +163,7 @@ namespace Antmicro.Renode.Storage.VirtIO
             {
                 BytesWritten = 0;
                 var descriptor = ReadDescriptorFromAvail();
-                DescriptorIndex = descriptor.Item1;
+                DescriptorIndex = descriptor.chainFirstIndex;
                 currentBufferIdx = 0;
 
                 if(!parent.ProcessChain(this))
@@ -171,7 +171,7 @@ namespace Antmicro.Renode.Storage.VirtIO
                     BytesWritten = 0;
                     return;
                 }
-                WriteVirtqueueUsed(descriptor.Item1, descriptor.Item2);
+                WriteVirtqueueUsed(descriptor.chainFirstIndex, descriptor.noInterruptOnUsed);
                 AvailableIndex = (AvailableIndex + 1u) % Size;
                 AvailableIndexFromDriver++;
             }
@@ -263,7 +263,7 @@ namespace Antmicro.Renode.Storage.VirtIO
         }
 
         // Reads descriptor entry index and interrupt flag from available ring
-        private Tuple<int, bool> ReadDescriptorFromAvail()
+        private (int chainFirstIndex, bool noInterruptOnUsed) ReadDescriptorFromAvail()
         {
             var context = GetCurrentContext();
             var flag = parent.SystemBus.ReadWord(AvailableAddress + (ulong)UsedAndAvailable.Flags, context: context);
@@ -272,7 +272,8 @@ namespace Antmicro.Renode.Storage.VirtIO
                 (ulong)UsedAndAvailable.Ring + AvailableRingEntrySize * (ulong)AvailableIndex, context: context);
             DescriptorIndex = chainFirstIndex;
             parent.Log(LogLevel.Debug, "Chain starting at index {0}", chainFirstIndex);
-            return Tuple.Create(chainFirstIndex, noInterruptOnUsed);
+
+            return (chainFirstIndex, noInterruptOnUsed);
         }
 
         // Returns null if no context was found; then only global peripherals will be accessible by DMA
