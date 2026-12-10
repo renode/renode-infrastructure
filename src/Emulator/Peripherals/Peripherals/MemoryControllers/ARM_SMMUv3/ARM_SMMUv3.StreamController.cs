@@ -11,6 +11,8 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
     {
         bool Enabled { get; set; }
 
+        void Reset();
+
         void InvalidateTlb(ulong? virtualAddress = null);
     }
 }

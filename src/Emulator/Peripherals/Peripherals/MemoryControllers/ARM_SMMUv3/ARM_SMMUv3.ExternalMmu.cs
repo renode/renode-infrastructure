@@ -24,6 +24,12 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             cpu.AddHookOnMmuFault(MmuFaultHook);
         }
 
+        public override void Reset()
+        {
+            base.Reset();
+            InvalidateTlb();
+        }
+
         public void InvalidateTlb(ulong? virtualAddress = null)
         {
             if(virtualAddress is ulong va)

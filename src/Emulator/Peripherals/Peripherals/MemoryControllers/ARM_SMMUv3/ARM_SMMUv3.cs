@@ -119,6 +119,8 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
 
         public void Reset()
         {
+            RegistersCollection.Reset();
+            QuadWordRegisters.Reset();
             nonSecureDomain.Reset();
             secureDomain.Reset();
         }

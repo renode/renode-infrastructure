@@ -31,6 +31,10 @@ namespace Antmicro.Renode.Peripherals.MemoryControllers
             {
                 Enabled = false;
                 BlockEventQueue = false;
+                foreach(var controller in parent.streamControllers.Where(x => x.Key.SecurityState == SecurityState).Select(x => x.Value))
+                {
+                    controller.Reset();
+                }
             }
 
             public void CreateQueues()
