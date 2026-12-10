@@ -102,6 +102,12 @@ namespace Antmicro.Renode.Peripherals.Storage
             this.Log(LogLevel.Debug, "FUSE request data: {0}", Misc.PrettyPrintCollection(fuseInData));
             fsSocket.Send(fuseInData);
 
+            var fuseOpCode = (FuseOpCodes)BitConverter.ToInt32(fuseInHdr, 4);
+            this.Log(LogLevel.Debug, "FUSE opcode: {0}", fuseOpCode.ToString());
+            if(!ExpectResponse(fuseOpCode))
+            {
+                return true;
+            }
             // Read response from UDS //
             var socketHdr = new byte[FuseOutHdrLen];
             fsSocket.Receive(socketHdr);
@@ -145,6 +151,14 @@ namespace Antmicro.Renode.Peripherals.Storage
                 .WithValueField(0, 32, FieldMode.Read, name: "notify_buf_size", valueProviderCallback: _ => notifyBufSize);
         }
 
+        private bool ExpectResponse(FuseOpCodes opCode) => opCode switch
+        {
+            FuseOpCodes.FORGET => false,
+            FuseOpCodes.BATCH_FORGET => false,
+            FuseOpCodes.INTERRUPT => false,
+            _ => true,
+        };
+
         private uint queueSize;
         private Socket fsSocket;
         private uint numRequestQueues;
@@ -170,6 +184,61 @@ namespace Antmicro.Renode.Peripherals.Storage
             Tag = 0x100,
             NumRequestQueues = 0x124,
             NotifyBufSize = 0x128,
+        }
+
+        private enum FuseOpCodes
+        {
+            LOOKUP             = 1,
+            FORGET             = 2,
+            GETATTR            = 3,
+            SETATTR            = 4,
+            READLINK           = 5,
+            SYMLINK            = 6,
+            MKNOD              = 8,
+            MKDIR              = 9,
+            UNLINK             = 10,
+            RMDIR              = 11,
+            RENAME             = 12,
+            LINK               = 13,
+            OPEN               = 14,
+            READ               = 15,
+            WRITE              = 16,
+            STATFS             = 17,
+            RELEASE            = 18,
+            FSYNC              = 20,
+            SETXATTR           = 21,
+            GETXATTR           = 22,
+            LISTXATTR          = 23,
+            REMOVEXATTR        = 24,
+            FLUSH              = 25,
+            INIT               = 26,
+            OPENDIR            = 27,
+            READDIR            = 28,
+            RELEASEDIR         = 29,
+            FSYNCDIR           = 30,
+            GETLK              = 31,
+            SETLK              = 32,
+            SETLKW             = 33,
+            ACCESS             = 34,
+            CREATE             = 35,
+            INTERRUPT          = 36,
+            BMAP               = 37,
+            DESTROY            = 38,
+            IOCTL              = 39,
+            POLL               = 40,
+            NOTIFY_REPLY       = 41,
+            BATCH_FORGET       = 42,
+            FALLOCATE          = 43,
+            READDIRPLUS        = 44,
+            RENAME2            = 45,
+            LSEEK              = 46,
+            COPY_FILE_RANGE    = 47,
+            SETUPMAPPING       = 48,
+            REMOVEMAPPING      = 49,
+            SYNCFS             = 50,
+            TMPFILE            = 51,
+            STATX              = 52,
+            COPY_FILE_RANGE_64 = 53,
         }
     }
 }
