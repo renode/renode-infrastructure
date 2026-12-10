@@ -168,26 +168,6 @@ namespace Antmicro.Renode.Storage.VirtIO
             }
         }
 
-        // Write processed chain to used descriptors table.
-        // usedIndex and usedIndexForDriver work analogically
-        // to availableIndex and availableIndexFromDevice.
-        public void WriteVirtqueueUsed(int chainFirstIndex, bool noInterruptOnUsed)
-        {
-            var context = GetCurrentContext();
-            var ringAddress = UsedAddress + (ulong)UsedAndAvailable.Ring
-                    + UsedRingEntrySize * ((ulong)UsedIndex);
-            UsedIndex = (ushort)((UsedIndex + 1u) % Size);
-            UsedIndexForDriver++;
-            parent.SystemBus.WriteWord(UsedAddress + (ulong)UsedAndAvailable.Flags, 0, context: context);
-            parent.SystemBus.WriteDoubleWord(ringAddress + (ulong)UsedRing.Index, (uint)chainFirstIndex, context: context);
-            parent.SystemBus.WriteDoubleWord(ringAddress + (ulong)UsedRing.Length, (uint)BytesWritten, context: context);
-            parent.SystemBus.WriteWord(UsedAddress + (ulong)UsedAndAvailable.Index, (ushort)UsedIndexForDriver, context: context);
-            if(!noInterruptOnUsed)
-            {
-                parent.InterruptUsedBuffer();
-            }
-        }
-
         public void ReadDescriptorMetadata()
         {
             parent.Log(LogLevel.Debug, "Reading desc meta, queueIndex: {0}, descIndex: {1}", ArrayIndex, DescriptorIndex);
@@ -230,6 +210,26 @@ namespace Antmicro.Renode.Storage.VirtIO
         public const uint DescriptorSize = 0x10;
         public const uint QueueMaxSize = 1 << 15;
         public const uint MaxBufferSize = 1 << 20;
+
+        // Write processed chain to used descriptors table.
+        // usedIndex and usedIndexForDriver work analogically
+        // to availableIndex and availableIndexFromDevice.
+        private void WriteVirtqueueUsed(int chainFirstIndex, bool noInterruptOnUsed)
+        {
+            var context = GetCurrentContext();
+            var ringAddress = UsedAddress + (ulong)UsedAndAvailable.Ring
+                    + UsedRingEntrySize * ((ulong)UsedIndex);
+            UsedIndex = (ushort)((UsedIndex + 1u) % Size);
+            UsedIndexForDriver++;
+            parent.SystemBus.WriteWord(UsedAddress + (ulong)UsedAndAvailable.Flags, 0, context: context);
+            parent.SystemBus.WriteDoubleWord(ringAddress + (ulong)UsedRing.Index, (uint)chainFirstIndex, context: context);
+            parent.SystemBus.WriteDoubleWord(ringAddress + (ulong)UsedRing.Length, (uint)BytesWritten, context: context);
+            parent.SystemBus.WriteWord(UsedAddress + (ulong)UsedAndAvailable.Index, (ushort)UsedIndexForDriver, context: context);
+            if(!noInterruptOnUsed)
+            {
+                parent.InterruptUsedBuffer();
+            }
+        }
 
         private bool TrySetNextIndex()
         {
