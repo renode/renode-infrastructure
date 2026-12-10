@@ -1,5 +1,5 @@
 ﻿//
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -113,6 +113,16 @@ namespace Antmicro.Renode.Storage.VirtIO
         public void Handle()
         {
             var idx = (ushort)parent.SystemBus.ReadWord(AvailableAddress + (ulong)UsedAndAvailable.Index, context: GetCurrentContext());
+            /* Get available requests count. The index given by the driver starts at 0 and increases
+             * but as uint16_t, it wraps on overflow.
+             * https://docs.oasis-open.org/virtio/virtio/v1.4/virtio-v1.4.html#x1-490006
+             */
+            var count = (ushort)(idx - AvailableIndexFromDriver);
+            if(count > Size)
+            {
+                parent.Log(LogLevel.Warning, "{0} buffers to handle is greater than virtqueue size {1}", count, Size);
+                count = (ushort)Size;
+            }
             // Processing all available requests
             // We're using 2 variables: availableIndex, availableIndexFromDriver
             // because we have to compare this value to index field in driver's
@@ -120,7 +130,7 @@ namespace Antmicro.Renode.Storage.VirtIO
             // This field is meant to start at 0, then only increase and wrap around 65535.
             // That's why we have one variable for comparing and the other one for accessing tables.
             // Source: https://docs.oasis-open.org/virtio/virtio/v1.1/csprd01/virtio-v1.1-csprd01.html#x1-5300013
-            while(AvailableIndexFromDriver < idx)
+            for(var i = 0; i < count; i++)
             {
                 BytesWritten = 0;
                 var descriptor = ReadDescriptorFromAvail();
