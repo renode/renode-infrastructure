@@ -155,7 +155,6 @@ namespace Antmicro.Renode.Storage.VirtIO
             {
                 BytesWritten = 0;
                 var descriptor = ReadDescriptorFromAvail();
-                DescriptorIndex = descriptor.chainFirstIndex;
                 currentBufferIdx = 0;
 
                 if(!parent.ProcessChain(this))
