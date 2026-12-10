@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2018 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 // Copyright (c) 2011-2015 Realtime Embedded
 //
 // This file is licensed under the MIT License.
@@ -16,10 +16,11 @@ namespace Antmicro.Renode.Core
 {
     public sealed class SerializableMappedSegment : IMappedSegment, IDisposable
     {
-        public SerializableMappedSegment(ulong size, ulong startingOffset)
+        public SerializableMappedSegment(ulong size, ulong startingOffset, MappedAccess mappedAccess = MappedAccess.All)
         {
             Size = size;
             StartingOffset = startingOffset;
+            MappedAccess = mappedAccess;
             MakeSegment();
         }
 
@@ -49,6 +50,8 @@ namespace Antmicro.Renode.Core
         public ulong StartingOffset { get; private set; }
 
         public ulong Size { get; private set; }
+
+        public MappedAccess MappedAccess { get; private set; }
 
         [PreSerialization]
         private void PrepareBuffer()

@@ -614,7 +614,7 @@ namespace Antmicro.Renode.Peripherals.Memory
             describedSegments = new IMappedSegment[segmentsNo];
             for(var i = 0; i < describedSegments.Length - 1; i++)
             {
-                describedSegments[i] = new MappedSegment(this, i, (uint)SegmentSize);
+                describedSegments[i] = new MappedSegment(this, i, (uint)SegmentSize, MappedAccess.All);
             }
             var last = describedSegments.Length - 1;
             var sizeOfLast = (uint)(size % SegmentSize);
@@ -622,7 +622,7 @@ namespace Antmicro.Renode.Peripherals.Memory
             {
                 sizeOfLast = (uint)SegmentSize;
             }
-            describedSegments[last] = new MappedSegment(this, last, sizeOfLast);
+            describedSegments[last] = new MappedSegment(this, last, sizeOfLast, MappedAccess.All);
             sharedSegments = new SharedSegment[segmentsNo];
             for(var i = 0; i < sharedSegments.Length; i++)
             {
@@ -714,11 +714,12 @@ namespace Antmicro.Renode.Peripherals.Memory
 
         private class MappedSegment : IMappedSegment
         {
-            public MappedSegment(MappedMemory parent, int index, uint size)
+            public MappedSegment(MappedMemory parent, int index, uint size, MappedAccess mappedAccess)
             {
                 this.index = index;
                 this.parent = parent;
                 this.size = size;
+                MappedAccess = mappedAccess;
             }
 
             public void Touch()
@@ -754,6 +755,8 @@ namespace Antmicro.Renode.Peripherals.Memory
                     return checked((ulong)index * (ulong)parent.SegmentSize);
                 }
             }
+
+            public MappedAccess MappedAccess { get; }
 
             private readonly MappedMemory parent;
             private readonly int index;

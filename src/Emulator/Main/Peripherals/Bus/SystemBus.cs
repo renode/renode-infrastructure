@@ -2768,6 +2768,8 @@ namespace Antmicro.Renode.Peripherals.Bus
                 }
             }
 
+            public MappedAccess MappedAccess => wrappedSegment.MappedAccess;
+
             private readonly IMappedSegment wrappedSegment;
             private readonly ulong peripheralOffset;
             private readonly ulong usedSize;

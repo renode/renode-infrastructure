@@ -50,6 +50,11 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         public void MapMemory(IMappedSegment segment)
         {
+            if(!(segment.MappedAccess == MappedAccess.All || segment.MappedAccess == MappedAccess.KeepPrevious))
+            {
+                throw new RecoverableException($"Read-only and write-only mapping is not implemented for {nameof(KVMCPU)}");
+            }
+
             if(segment.StartingOffset > bitness.GetMaxAddress() || segment.StartingOffset + (segment.Size - 1) > bitness.GetMaxAddress())
             {
                 throw new RecoverableException($"Could not map memory segment: {segment.GetRange()} is not within addressable memory space");

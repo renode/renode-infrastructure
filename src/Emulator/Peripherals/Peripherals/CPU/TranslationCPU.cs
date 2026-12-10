@@ -76,7 +76,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             {
                 currentMappings.Add(new SegmentMapping(segment));
                 mappedMemory.Add(segment.GetRange());
-                SetAccessMethod(segment.GetRange(), true);
+                SetAccessMethod(segment.GetRange(), asMemory: true, segment.MappedAccess);
             }
             this.NoisyLog("Registered memory at 0x{0:X}, size 0x{1:X}.", segment.StartingOffset, segment.Size);
         }
@@ -109,7 +109,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 {
                     disabledMemory.Add(range);
                 }
-                SetAccessMethod(range, asMemory: enabled);
+                SetAccessMethod(range, asMemory: enabled, MappedAccess.KeepPrevious);
             }
         }
 
@@ -119,7 +119,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             {
                 // when unmapping memory, two things have to be done
                 // first is to flag address range as no-memory (that is, I/O)
-                SetAccessMethod(range, asMemory: false);
+                SetAccessMethod(range, asMemory: false, MappedAccess.All);
 
                 // remove mappings that are not used anymore
                 currentMappings = currentMappings.
@@ -1718,7 +1718,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             return true;
         }
 
-        private void SetAccessMethod(Range range, bool asMemory)
+        private void SetAccessMethod(Range range, bool asMemory, MappedAccess mappedAccess)
         {
             using(machine?.ObtainPausedState(true))
             {
@@ -1732,7 +1732,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
                 if(asMemory)
                 {
-                    TlibMapRange(range.StartAddress, range.Size);
+                    TlibMapRange(range.StartAddress, range.Size, (uint)mappedAccess);
                 }
                 else
                 {
@@ -2065,7 +2065,7 @@ namespace Antmicro.Renode.Peripherals.CPU
                 var range = mapping.Segment.GetRange();
                 if(!disabledMemory.ContainsOverlappingRange(range))
                 {
-                    SetAccessMethod(range, asMemory: true);
+                    SetAccessMethod(range, asMemory: true, mapping.Segment.MappedAccess);
                 }
             }
         }
@@ -2311,7 +2311,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         private readonly Action<uint> TlibSetSyncPcEveryInstructionDisabled;
 
         [Import]
-        private readonly Action<ulong, ulong> TlibMapRange;
+        private readonly Action<ulong, ulong, uint> TlibMapRange;
 
         [Import]
         private readonly Action<int> TlibSetOnBlockTranslationEnabled;
