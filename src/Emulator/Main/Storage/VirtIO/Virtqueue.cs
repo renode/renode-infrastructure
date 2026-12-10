@@ -188,16 +188,6 @@ namespace Antmicro.Renode.Storage.VirtIO
             }
         }
 
-        public bool TrySetNextIndex()
-        {
-            if((Descriptor.Flags & (ushort)DescriptorFlags.Next) != 0)
-            {
-                DescriptorIndex = Descriptor.Next;
-                return true;
-            }
-            return false;
-        }
-
         public void ReadDescriptorMetadata()
         {
             parent.Log(LogLevel.Debug, "Reading desc meta, queueIndex: {0}, descIndex: {1}", ArrayIndex, DescriptorIndex);
@@ -240,6 +230,16 @@ namespace Antmicro.Renode.Storage.VirtIO
         public const uint DescriptorSize = 0x10;
         public const uint QueueMaxSize = 1 << 15;
         public const uint MaxBufferSize = 1 << 20;
+
+        private bool TrySetNextIndex()
+        {
+            if((Descriptor.Flags & (ushort)DescriptorFlags.Next) != 0)
+            {
+                DescriptorIndex = Descriptor.Next;
+                return true;
+            }
+            return false;
+        }
 
         private bool CanSafelyWriteToBuffer()
         {
