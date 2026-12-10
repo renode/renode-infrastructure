@@ -63,15 +63,22 @@ namespace Antmicro.Renode.Storage.VirtIO
                 Array.Copy(readData, 0, data, (int)readLen, toRead);
                 readLen += toRead;
 
+                /* Even if readLen == len, TrySetNextIndex must be called to make
+                 * DescriptorIndex points to the appropriate descriptor for the next call to
+                 * TryReadFromBuffers.
+                 */
                 var nextFlag = TrySetNextIndex();
                 parent.Log(LogLevel.Debug, "Next flag: {0}", nextFlag);
-                if(!nextFlag)
-                {
-                    return false;
-                }
                 if(readLen < len)
                 {
-                    parent.Log(LogLevel.Debug, "Reading next buffer");
+                    if(!nextFlag)
+                    {
+                        return false;
+                    }
+                    else
+                    {
+                        parent.Log(LogLevel.Debug, "Reading next buffer");
+                    }
                 }
             }
             return true;
