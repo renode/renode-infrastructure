@@ -13,7 +13,7 @@ namespace Antmicro.Renode.Core
     {
         void Restart();
 
-        uint Frequency { get; set; }
+        ulong Frequency { get; set; }
 
         TimeInterval Period { get; set; }
     }

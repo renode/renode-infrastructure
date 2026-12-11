@@ -2272,9 +2272,9 @@ namespace Antmicro.Renode.Core
                 machine.ClockSource.ExchangeClockEntryWith(action, x => x.With(enabled: true, value: x.Direction == Direction.Ascending ? 0 : x.Period));
             }
 
-            public uint Frequency
+            public ulong Frequency
             {
-                get => (uint)machine.ClockSource.GetClockEntry(action).Frequency;
+                get => machine.ClockSource.GetClockEntry(action).Frequency;
                 set => machine.ClockSource.ExchangeClockEntryWith(action, entry => entry.With(frequency: value));
             }
 

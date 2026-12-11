@@ -243,7 +243,7 @@ namespace Antmicro.Renode.Peripherals.Sensors
                 }
             }
 
-            public uint Frequency
+            public ulong Frequency
             {
                 // We assume, that all threads have the same frequency
                 get => threads[0].Frequency;
