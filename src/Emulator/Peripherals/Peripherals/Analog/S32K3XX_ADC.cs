@@ -51,7 +51,7 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
         machine.PeripheralsChanged += defaultChildrenHook;
 
         // The actual intervals are adjusted dynamically by the model before starting the thread, so this is just a placeholder
-        conversionThread = machine.ObtainManagedThread(ConvertNextChannel, 1, name: $"ADC conversion thread", owner: this);
+        conversionThread = machine.ObtainManagedThread(ConvertNextChannel, 1, name: "ADC conversion thread", owner: this);
 
         // Define registers
         Registers.MainConfiguration.Define(this, 0x0000_0001, name: "MCR")
@@ -783,7 +783,7 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
             conversionThread.Stop();
             return;
         }
-        this.DebugLog("Starting normal chain with {0} channels to be converted", normalChain.Count);
+        this.DebugLog($"Starting normal chain with {normalChain.Count} channels to be converted");
         isSingleItemNormalChain = normalChain.Count == 1;
         // Setup the first channel, so we don't wait an extra conversion cycle
         var firstChannel = normalChain.Dequeue();
@@ -825,7 +825,7 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
             this.WarningLog("Attempted to start a injected chain with no channels");
             return;
         }
-        this.DebugLog("Starting injected chain with {0} channels to be converted", injectedChain.Count);
+        this.DebugLog($"Starting injected chain with {injectedChain.Count} channels to be converted");
         isSingleItemInjectedChain = injectedChain.Count == 1;
         if(adcState.Value == ADCState.Idle)
         {
@@ -1027,7 +1027,7 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
         // then we only overwrite if overwriteEnable is set, otherwise we do nothing
         if(conversionDataAvailableFlags[(int)type][index].Value && !overwriteEnable.Value)
         {
-            this.DebugLog("Sampled {0} channel {1} ({2}). No data written, as the register has not been read, and overwriteEnable is not set", type, index, TypeAndIndexToChannel(type, index));
+            this.DebugLog($"Sampled {type} channel {index} ({TypeAndIndexToChannel(type, index)}). No data written, as the register has not been read, and overwriteEnable is not set");
         }
         else
         {
@@ -1036,7 +1036,7 @@ public class S32K3XX_ADC : BasicDoubleWordPeripheral, IADC, IHasFrequency, IKnow
             conversionDataTypes[(int)type][index].Value = conversionSource;
             conversionDataAvailableFlags[(int)type][index].Value = true;
             conversionData[(int)type][index].Value = encoded;
-            this.NoisyLog("Sampled {0} channel {1} ({2}). Source voltage {3}V, encoded 0x{4:X}", type, index, TypeAndIndexToChannel(type, index), volts, encoded);
+            this.NoisyLog($"Sampled {type} channel {index} ({TypeAndIndexToChannel(type, index)}). Source voltage {volts}V, encoded 0x{encoded:X}");
         }
         // Finally set the end of conversion interrupt status and DMA request (if enabled)
         endOfConversionInterrupts[(int)type][index].Value = true;
