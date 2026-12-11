@@ -1731,8 +1731,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                 .WithReservedBits(28, 4)
                 .WithValueField(24, 4, out var interruptID, FieldMode.Write, name: "Interrupt ID")
                 .WithValueField(16, 8, out var affinity1, FieldMode.Write, name: "Affinity1")
-                .WithReservedBits(5, 11)
-                .WithValueField(0, 5, out var targetList)
+                .WithValueField(0, 16, out var targetList, FieldMode.Write, name: "Target List")
                 .WithWriteCallback((_, newValue) =>
                 {
                     var targetType = interruptRoutingMode.Value ? SoftwareGeneratedInterruptRequest.TargetType.AllCPUs : SoftwareGeneratedInterruptRequest.TargetType.TargetList;
