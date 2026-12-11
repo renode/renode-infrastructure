@@ -305,15 +305,14 @@ namespace Antmicro.Renode.Peripherals.CPU
                 break;
             case Function.CPUOn:
                 UnhaltCpu((uint)x1, x2);
+                // Set return code to success
+                SetRegister((int)ARMv8ARegisters.X0, PSCICallResultSuccess);
                 break;
             default:
                 this.Log(LogLevel.Error, "Encountered an unexpected PSCI call request: 0x{0:X}", x0);
                 SetRegister((int)ARMv8ARegisters.X0, PSCICallResultNotSupported);
                 return;
             }
-
-            // Set return code to success
-            SetRegister((int)ARMv8ARegisters.X0, PSCICallResultSuccess);
         }
 
         [Export]
@@ -324,7 +323,7 @@ namespace Antmicro.Renode.Peripherals.CPU
 
         private void GetPSCIVersion()
         {
-            SetRegister((int)ARMv8ARegisters.X1, PSCIVersion);
+            SetRegister((int)ARMv8ARegisters.X0, PSCIVersion);
         }
 
         private void UnhaltCpu(uint cpuId, ulong entryPoint)
