@@ -1792,29 +1792,34 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
         private IEnumerable<QuadWordRegister> BuildInterruptRoutingRegisters(InterruptId startId, InterruptId endId)
         {
+            bool CanAccessRouting(InterruptId id)
+            {
+                return IsAffinityRoutingEnabled(GetAskingCPUEntry()) && CheckInterruptAccess(() => sharedInterrupts[id], allowAccessWhenNonSecureGroup: true);
+            }
+
             return InterruptId.GetRange(startId, endId).Select(
                 id => new QuadWordRegister(this)
                     .WithReservedBits(40, 24)
                     .WithValueField(32, 8, name: $"Affinity3_{(uint)id}",
-                        writeCallback: (_, val) => { if(IsAffinityRoutingEnabled(GetAskingCPUEntry())) sharedInterrupts[id].TargetAffinity.SetLevel(3, (byte)val); },
-                        valueProviderCallback: _ => IsAffinityRoutingEnabled(GetAskingCPUEntry()) ? (ulong)sharedInterrupts[id].TargetAffinity.GetLevel(3) : 0
+                        writeCallback: (_, val) => { if(CanAccessRouting(id)) sharedInterrupts[id].TargetAffinity.SetLevel(3, (byte)val); },
+                        valueProviderCallback: _ => CanAccessRouting(id) ? (ulong)sharedInterrupts[id].TargetAffinity.GetLevel(3) : 0
                     )
                     .WithEnumField<QuadWordRegister, InterruptRoutingMode>(31, 1, name: $"RoutingMode_{(uint)id}",
-                        writeCallback: (_, val) => { if(IsAffinityRoutingEnabled(GetAskingCPUEntry())) sharedInterrupts[id].RoutingMode = val; },
-                        valueProviderCallback: _ => IsAffinityRoutingEnabled(GetAskingCPUEntry()) ? sharedInterrupts[id].RoutingMode : default(InterruptRoutingMode)
+                        writeCallback: (_, val) => { if(CanAccessRouting(id)) sharedInterrupts[id].RoutingMode = val; },
+                        valueProviderCallback: _ => CanAccessRouting(id) ? sharedInterrupts[id].RoutingMode : default(InterruptRoutingMode)
                     )
                     .WithReservedBits(24, 7)
                     .WithValueField(16, 8, name: $"Affinity2_{(uint)id}",
-                        writeCallback: (_, val) => { if(IsAffinityRoutingEnabled(GetAskingCPUEntry())) sharedInterrupts[id].TargetAffinity.SetLevel(2, (byte)val); },
-                        valueProviderCallback: _ => IsAffinityRoutingEnabled(GetAskingCPUEntry()) ? (ulong)sharedInterrupts[id].TargetAffinity.GetLevel(2) : 0
+                        writeCallback: (_, val) => { if(CanAccessRouting(id)) sharedInterrupts[id].TargetAffinity.SetLevel(2, (byte)val); },
+                        valueProviderCallback: _ => CanAccessRouting(id) ? (ulong)sharedInterrupts[id].TargetAffinity.GetLevel(2) : 0
                     )
                     .WithValueField(8, 8, name: $"Affinity1_{(uint)id}",
-                        writeCallback: (_, val) => { if(IsAffinityRoutingEnabled(GetAskingCPUEntry())) sharedInterrupts[id].TargetAffinity.SetLevel(1, (byte)val); },
-                        valueProviderCallback: _ => IsAffinityRoutingEnabled(GetAskingCPUEntry()) ? (ulong)sharedInterrupts[id].TargetAffinity.GetLevel(1) : 0
+                        writeCallback: (_, val) => { if(CanAccessRouting(id)) sharedInterrupts[id].TargetAffinity.SetLevel(1, (byte)val); },
+                        valueProviderCallback: _ => CanAccessRouting(id) ? (ulong)sharedInterrupts[id].TargetAffinity.GetLevel(1) : 0
                     )
                     .WithValueField(0, 8, name: $"Affinity0_{(uint)id}",
-                        writeCallback: (_, val) => { if(IsAffinityRoutingEnabled(GetAskingCPUEntry())) sharedInterrupts[id].TargetAffinity.SetLevel(0, (byte)val); },
-                        valueProviderCallback: _ => IsAffinityRoutingEnabled(GetAskingCPUEntry()) ? (ulong)sharedInterrupts[id].TargetAffinity.GetLevel(0) : 0
+                        writeCallback: (_, val) => { if(CanAccessRouting(id)) sharedInterrupts[id].TargetAffinity.SetLevel(0, (byte)val); },
+                        valueProviderCallback: _ => CanAccessRouting(id) ? (ulong)sharedInterrupts[id].TargetAffinity.GetLevel(0) : 0
                     )
                     .WithWriteCallback((_, __) => { if(!IsAffinityRoutingEnabled(GetAskingCPUEntry())) this.Log(LogLevel.Warning, "Trying to write IROUTER register when Affinity Routing is disabled, write ignored."); })
                     .WithReadCallback((_, __) => { if(!IsAffinityRoutingEnabled(GetAskingCPUEntry())) this.Log(LogLevel.Warning, "Trying to read IROUTER register when Affinity Routing is disabled."); })
