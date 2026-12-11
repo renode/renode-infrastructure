@@ -986,7 +986,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             var filter = InterruptPriorityFilter(cpu.PhysicalPriorityMask, cpu.RunningInterrupts.PhysicalPriority);
 
             return pendingInterrupts
-                .Where(irq => !irq.IsShared && irq.Owner == cpu)
+                .Where(irq => !irq.IsShared && irq.Owner == cpu && (!irqsDecoder.IsSoftwareGenerated(irq.Identifier) || !cpu.HasActiveSoftwareGeneratedInterrupt(irq.Identifier)))
                 .Concat(GetPendingSharedInterruptsTargetingCPU(cpu))
                 .Where(GetInterruptEnabledFilter(cpu))
                 .Where(filter);
@@ -2463,7 +2463,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
                 var interrupt = isVirtualized
                     ? RunningInterrupts.GetActiveVirtual(id)
-                    : gic.GetAllInterrupts(this).SingleOrDefault(x => ((uint)x.Identifier) == ((uint)id) && x.State.Active);
+                    : FindActiveInterruptToDeactivate(id, useCPUIdentifier, sgiRequestingCPU);
                 if(interrupt == null)
                 {
                     logFailure("which is an invalid INTID");
@@ -2662,6 +2662,44 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
             public IEnumerable<InterruptConfig> AllPrivateAndSoftwareGeneratedInterruptsConfigs => PrivatePeripheralInterrupts.Values.Select(irq => irq.Config)
                 .Concat(SoftwareGeneratedInterruptsConfig.Values);
+
+            public bool HasActiveSoftwareGeneratedInterrupt(InterruptId irqId)
+            {
+                if(SoftwareGeneratedInterruptsUnknownRequester[irqId].State.Active)
+                {
+                    return true;
+                }
+                foreach(var requesterSgis in SoftwareGeneratedInterruptsLegacyRequester.Values)
+                {
+                    if(requesterSgis[irqId].State.Active)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            private Interrupt FindActiveInterruptToDeactivate(InterruptId id, bool useCPUIdentifier, uint sgiRequestingCPU)
+            {
+                var matchingActive = gic.GetAllInterrupts(this)
+                    .Where(x => ((uint)x.Identifier) == ((uint)id) && x.State.Active)
+                    .ToList();
+                if(matchingActive.Count <= 1)
+                {
+                    return matchingActive.FirstOrDefault();
+                }
+                if(useCPUIdentifier && !gic.IsAffinityRoutingEnabled(this))
+                {
+                    var exactSgi = matchingActive
+                        .OfType<SoftwareGeneratedInterrupt>()
+                        .FirstOrDefault(sgi => sgi.Requester != null && sgi.Requester.ProcessorNumber == sgiRequestingCPU);
+                    if(exactSgi != null)
+                    {
+                        return exactSgi;
+                    }
+                }
+                return matchingActive[0];
+            }
 
             public IEnumerable<Interrupt> AllPrivateAndSoftwareGeneratedInterrupts => PrivatePeripheralInterrupts.Values
                 .Concat(SoftwareGeneratedInterruptsUnknownRequester.Values)
