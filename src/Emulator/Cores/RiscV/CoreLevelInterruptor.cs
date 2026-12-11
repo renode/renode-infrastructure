@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
 using Antmicro.Renode.Core;
+using Antmicro.Renode.Core.Extensions;
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Peripherals.Bus;
@@ -18,8 +19,7 @@ using Antmicro.Renode.Peripherals.Timers;
 
 namespace Antmicro.Renode.Peripherals.IRQControllers
 {
-    [AllowedTranslations(AllowedTranslation.QuadWordToDoubleWord)]
-    public class CoreLevelInterruptor : IDoubleWordPeripheral, IKnownSize, INumberedGPIOOutput, IRiscVTimeProvider, IHasFrequency
+    public class CoreLevelInterruptor : IDoubleWordPeripheral, IQuadWordPeripheral, IKnownSize, INumberedGPIOOutput, IRiscVTimeProvider, IHasFrequency
     {
         public CoreLevelInterruptor(IMachine machine, ulong frequency, int numberOfTargets = 1, ulong divider = 1)
         {
@@ -41,33 +41,17 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                 mTimers.Add(timer);
             }
 
-            var registersMap = new Dictionary<long, DoubleWordRegister>
+            var dwRegistersMap = new Dictionary<long, DoubleWordRegister>();
+            var qwRegistersMap = new Dictionary<long, QuadWordRegister>
             {
                 {
-                    (long)Registers.MTimeLo, new DoubleWordRegister(this).WithValueField(0, 32, FieldMode.Read,
-                                 valueProviderCallback: _ => (uint)TimerValue,
-                                 writeCallback: (_, value) =>
+                    (long)Registers.MTime, new QuadWordRegister(this).WithValueField(0, 64,
+                        valueProviderCallback: _ => TimerValue,
+                        writeCallback: (_, value) =>
                     {
-                        var timerValue = TimerValue;
-                        timerValue &= ~0xffffffffUL;
-                        timerValue |= value;
                         foreach(var timer in mTimers)
                         {
-                            timer.Value = timerValue;
-                        }
-                    })
-                },
-                {
-                    (long)Registers.MTimeHi, new DoubleWordRegister(this).WithValueField(0, 32, FieldMode.Read,
-                             valueProviderCallback: _ => (uint)(TimerValue >> 32),
-                             writeCallback: (_, value) =>
-                    {
-                        var timerValue = TimerValue;
-                        timerValue &= 0xffffffffUL;
-                        timerValue |= value << 32;
-                        foreach(var timer in mTimers)
-                        {
-                            timer.Value = timerValue;
+                            timer.Value = value;
                         }
                     })
                 }
@@ -76,44 +60,28 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             for(var hart = 0; hart < numberOfTargets; ++hart)
             {
                 var hartId = hart;
-                registersMap.Add((long)Registers.MSipHart0 + 4 * hartId, new DoubleWordRegister(this).WithFlag(0, writeCallback: (_, value) => { irqs[2 * hartId].Set(value); }));
-                registersMap.Add((long)Registers.MTimeCmpHart0Lo + 8 * hartId, new DoubleWordRegister(this).WithValueField(0, 32, writeCallback: (_, value) =>
+                dwRegistersMap.Add((long)Registers.MSipHart0 + 4 * hartId, new DoubleWordRegister(this).WithFlag(0, writeCallback: (_, value) => { irqs[2 * hartId].Set(value); }));
+                qwRegistersMap.Add((long)Registers.MTimeCmpHart0 + 8 * hartId, new QuadWordRegister(this).WithValueField(0, 64, valueProviderCallback: _ => mTimers[hartId].Compare, writeCallback: (_, value) =>
                 {
-                    var limit = mTimers[hartId].Compare;
-                    limit &= ~0xffffffffUL;
-                    limit |= value;
-
                     irqs[2 * hartId + 1].Set(false);
-                    mTimers[hartId].Compare = limit;
-                    if(TimerValue >= limit)
-                    {
-                        irqs[2 * hartId + 1].Set(true);
-                    }
-                }));
-
-                registersMap.Add((long)Registers.MTimeCmpHart0Hi + 8 * hartId, new DoubleWordRegister(this).WithValueField(0, 32, writeCallback: (_, value) =>
-                {
-                    var limit = mTimers[hartId].Compare;
-                    limit &= 0xffffffffUL;
-                    limit |= value << 32;
-
-                    irqs[2 * hartId + 1].Set(false);
-                    mTimers[hartId].Compare = limit;
-                    if(TimerValue >= limit)
+                    mTimers[hartId].Compare = value;
+                    if(TimerValue >= value)
                     {
                         irqs[2 * hartId + 1].Set(true);
                     }
                 }));
             }
 
-            registers = new DoubleWordRegisterCollection(this, registersMap);
+            dwRegisters = new DoubleWordRegisterCollection(this, dwRegistersMap);
+            qwRegisters = new QuadWordRegisterCollection(this, qwRegistersMap);
 
             Connections = new ReadOnlyDictionary<int, IGPIO>(irqs);
         }
 
         public void Reset()
         {
-            registers.Reset();
+            dwRegisters.Reset();
+            qwRegisters.Reset();
             foreach(var irq in irqs.Values)
             {
                 irq.Set(false);
@@ -128,12 +96,43 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
         public uint ReadDoubleWord(long offset)
         {
-            return registers.Read(offset);
+            // mtime and mtimecmp are 64 bit registers and a 32 bit access reaches one of their halves
+            var isQuadWordRegisterHalf = qwRegisters.HasRegisterAtOffset(offset) || qwRegisters.HasRegisterAtOffset(offset - 4);
+            if(isQuadWordRegisterHalf)
+            {
+                return this.ReadDoubleWordUsingQuadWord(offset);
+            }
+            return dwRegisters.Read(offset);
         }
 
         public void WriteDoubleWord(long offset, uint value)
         {
-            registers.Write(offset, value);
+            var isQuadWordRegisterHalf = qwRegisters.HasRegisterAtOffset(offset) || qwRegisters.HasRegisterAtOffset(offset - 4);
+            if(isQuadWordRegisterHalf)
+            {
+                this.WriteDoubleWordUsingQuadWord(offset, value);
+                return;
+            }
+            dwRegisters.Write(offset, value);
+        }
+
+        public ulong ReadQuadWord(long offset)
+        {
+            if(qwRegisters.HasRegisterAtOffset(offset))
+            {
+                return qwRegisters.Read(offset);
+            }
+            return this.ReadQuadWordUsingDoubleWord(offset);
+        }
+
+        public void WriteQuadWord(long offset, ulong value)
+        {
+            if(qwRegisters.HasRegisterAtOffset(offset))
+            {
+                qwRegisters.Write(offset, value);
+                return;
+            }
+            this.WriteQuadWordUsingDoubleWord(offset, value);
         }
 
         public ulong TimerValue
@@ -177,12 +176,13 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
 
         protected void AddRegister(long offset, DoubleWordRegister register)
         {
-            registers.AddRegister(offset, register);
+            dwRegisters.AddRegister(offset, register);
         }
 
         private ulong timerFrequency;
 
-        private readonly DoubleWordRegisterCollection registers;
+        private readonly DoubleWordRegisterCollection dwRegisters;
+        private readonly QuadWordRegisterCollection qwRegisters;
         private readonly Dictionary<int, IGPIO> irqs = new Dictionary<int, IGPIO>();
         private readonly List<ComparingTimer> mTimers = new List<ComparingTimer>();
         private readonly IMachine machine;
@@ -190,10 +190,8 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
         private enum Registers : long
         {
             MSipHart0 = 0x0,
-            MTimeCmpHart0Lo = 0x4000,
-            MTimeCmpHart0Hi = 0x4004,
-            MTimeLo = 0xBFF8,
-            MTimeHi = 0xBFFC
+            MTimeCmpHart0 = 0x4000,
+            MTime = 0xBFF8
         }
     }
 }
