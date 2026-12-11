@@ -150,11 +150,11 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             {
                 if(lockBit)
                 {
-                    TryUnlock(processId, masterId);
+                    TryLock(processId, masterId);
                 }
                 else
                 {
-                    TryLock(processId, masterId);
+                    TryUnlock(processId, masterId);
                 }
             }
 
