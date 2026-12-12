@@ -432,7 +432,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                 .WithReservedBits(10, 2)
                 .WithTag("I2C123SEL", 12, 2)
                 .WithReservedBits(14, 6)
-                .WithTag("USBSEL", 20, 2)
+                .WithValueField(20, 2, name: "USBSEL")
                 .WithTag("CECSEL", 22, 2)
                 .WithReservedBits(24, 4)
                 .WithTag("LPTIM1SEL", 28, 2)
