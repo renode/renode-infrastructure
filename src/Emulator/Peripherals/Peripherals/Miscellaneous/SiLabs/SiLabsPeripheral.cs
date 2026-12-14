@@ -11,6 +11,7 @@ using System.Collections.Generic;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
+using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
 using Antmicro.Renode.Peripherals.CPU;
@@ -105,7 +106,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         /// </summary>
         public virtual bool Enabled { get; set; }
 
-        public bool IsSecureAccess => (currentAbsoluteAddress & 0x10000000) != 0;
+        public bool IsSecureAccess => (this.CurrentAccessAddress & 0x10000000) != 0;
 
         public virtual long Size => 0x4000;
 
@@ -122,7 +123,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             if(!Enabled)
             {
                 this.Log(LogLevel.Error, $"Trying to write to a WSYNC register ({Enum.ToObject(RegistersType, currentWriteOffset)}) while peripheral is disabled");
-                TriggerBusFault(currentAbsoluteAddress);
+                TriggerBusFault(currentWriteOffset);
             }
         }
 
@@ -131,7 +132,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             if(!Enabled)
             {
                 this.Log(LogLevel.Error, $"Trying to write to a RWSYNC register ({Enum.ToObject(RegistersType, currentWriteOffset)}) while peripheral is disabled");
-                TriggerBusFault(currentAbsoluteAddress);
+                TriggerBusFault(currentWriteOffset);
             }
         }
 
@@ -158,7 +159,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             if(Cmu != null && Cmu.GetPeripheralClockEnable(this) == false)
             {
                 this.Log(LogLevel.Error, "Accessing a peripheral while peripheral clock is disabled");
-                TriggerBusFault(currentAbsoluteAddress);
+                TriggerBusFault(offset);
                 return false;
             }
             if(CurrentCpu is CortexM && Smu != null && Smu.PeripheralSecurityEnabled && Smu.GetPeripheralSecurityLevel(this) != IsSecureAccess)
@@ -166,7 +167,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
                 this.Log(LogLevel.Error, "Accessing a {0} peripheral while peripheral security level is {1}",
                     IsSecureAccess ? "secure" : "non-secure",
                     IsSecureAccess ? "non-secure" : "secure");
-                TriggerBusFault(currentAbsoluteAddress);
+                TriggerBusFault(offset);
                 return false;
             }
             if(!VerifyPapAccess(isWrite, offset))
@@ -206,13 +207,24 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         /// <summary>
         /// Triggers a precise bus fault on the currently-executing CortexM CPU.
         /// </summary>
-        protected void TriggerBusFault(ulong address)
+        protected void TriggerBusFault(long offset)
         {
             if(CurrentCpu is CortexM)
             {
                 throw new BusAccessException(BusAccessError.GenericError);
             }
-            this.Log(LogLevel.Error, "TriggerBusFault: no active CortexM CPU; precise bus fault at 0x{0:X} not delivered", address);
+
+            string location;
+            try
+            {
+                location = $"0x{this.CurrentAccessAddress:X}";
+            }
+            catch(RecoverableException)
+            {
+                // A direct call of an access method, for example from the Monitor, has no bus address.
+                location = $"offset 0x{offset:X}";
+            }
+            this.Log(LogLevel.Error, $"TriggerBusFault: no active CortexM CPU; precise bus fault at {location} not delivered");
         }
 
         protected abstract DoubleWordRegisterCollection BuildRegistersCollection();
