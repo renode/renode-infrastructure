@@ -23,52 +23,52 @@ namespace Antmicro.Renode.Peripherals.Bus
 
         public byte ReadByte(long offset)
         {
-            return ReadOrLogWarning(OnReadByte, nameof(ReadByte), () => OnReadByte(absoluteAddress));
+            return ReadOrLogWarning(OnReadByte, nameof(ReadByte), () => OnReadByte(this.CurrentAccessAddress));
         }
 
         public void WriteByte(long offset, byte value)
         {
-            WriteOrLogWarning(OnWriteByte, nameof(WriteByte), () => OnWriteByte(absoluteAddress, value));
+            WriteOrLogWarning(OnWriteByte, nameof(WriteByte), () => OnWriteByte(this.CurrentAccessAddress, value));
         }
 
         public ushort ReadWord(long offset)
         {
-            return ReadOrLogWarning(OnReadWord, nameof(ReadWord), () => OnReadWord(absoluteAddress));
+            return ReadOrLogWarning(OnReadWord, nameof(ReadWord), () => OnReadWord(this.CurrentAccessAddress));
         }
 
         public void WriteWord(long offset, ushort value)
         {
-            WriteOrLogWarning(OnWriteWord, nameof(WriteWord), () => OnWriteWord(absoluteAddress, value));
+            WriteOrLogWarning(OnWriteWord, nameof(WriteWord), () => OnWriteWord(this.CurrentAccessAddress, value));
         }
 
         public uint ReadDoubleWord(long offset)
         {
-            return ReadOrLogWarning(OnReadDoubleWord, nameof(ReadDoubleWord), () => OnReadDoubleWord(absoluteAddress));
+            return ReadOrLogWarning(OnReadDoubleWord, nameof(ReadDoubleWord), () => OnReadDoubleWord(this.CurrentAccessAddress));
         }
 
         public void WriteDoubleWord(long offset, uint value)
         {
-            WriteOrLogWarning(OnWriteDoubleWord, nameof(WriteDoubleWord), () => OnWriteDoubleWord(absoluteAddress, value));
+            WriteOrLogWarning(OnWriteDoubleWord, nameof(WriteDoubleWord), () => OnWriteDoubleWord(this.CurrentAccessAddress, value));
         }
 
         public ulong ReadQuadWord(long offset)
         {
-            return ReadOrLogWarning(OnReadQuadWord, nameof(ReadQuadWord), () => OnReadQuadWord(absoluteAddress));
+            return ReadOrLogWarning(OnReadQuadWord, nameof(ReadQuadWord), () => OnReadQuadWord(this.CurrentAccessAddress));
         }
 
         public void WriteQuadWord(long offset, ulong value)
         {
-            WriteOrLogWarning(OnWriteQuadWord, nameof(WriteQuadWord), () => OnWriteQuadWord(absoluteAddress, value));
+            WriteOrLogWarning(OnWriteQuadWord, nameof(WriteQuadWord), () => OnWriteQuadWord(this.CurrentAccessAddress, value));
         }
 
         public byte[] ReadBytes(long offset, int count, IPeripheral context = null)
         {
-            return ReadOrLogWarning(OnReadBytes, nameof(ReadBytes), () => OnReadBytes(absoluteAddress, count));
+            return ReadOrLogWarning(OnReadBytes, nameof(ReadBytes), () => OnReadBytes(this.CurrentAccessAddress, count));
         }
 
         public void WriteBytes(long offset, byte[] array, int startingIndex, int count, IPeripheral context = null)
         {
-            WriteOrLogWarning(OnWriteBytes, nameof(WriteBytes), () => OnWriteBytes(absoluteAddress, array, startingIndex, count));
+            WriteOrLogWarning(OnWriteBytes, nameof(WriteBytes), () => OnWriteBytes(this.CurrentAccessAddress, array, startingIndex, count));
         }
 
         public void SetAbsoluteAddress(ulong address)
