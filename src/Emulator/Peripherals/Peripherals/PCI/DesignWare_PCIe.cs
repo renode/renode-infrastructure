@@ -245,7 +245,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
     [ConnectionRegion(DevicesRegion)]
     public void WriteDoubleWordPCIeLink(long offset, uint value)
     {
-        var region = FindMatchingOutboundATU(currentAccessAbsoluteAddress, value);
+        var region = FindMatchingOutboundATU(AlignedAccessAddress, value);
         if(region is null)
         {
             return;
@@ -257,14 +257,14 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
             {
                 // This path is used in the discovery process, so it's not visible by default
                 this.Log(LogLevel.Debug, "No peripheral registered for iATU target: {0}, configured for 0x{1:X}, bus 0x{2:X}, device 0x{3:X}, write failed",
-                    region.TargetSpace, currentAccessAbsoluteAddress, region.Bus, region.Device);
+                    region.TargetSpace, AlignedAccessAddress, region.Bus, region.Device);
                 return;
             }
-            peripheral.ConfigurationWriteDoubleWord((long)(currentAccessAbsoluteAddress - region.BaseAddress), value);
+            peripheral.ConfigurationWriteDoubleWord((long)(AlignedAccessAddress - region.BaseAddress), value);
         }
         else if(region.TargetSpace == PCIeSpace.Memory)
         {
-            var translatedAddress = region.Translate(currentAccessAbsoluteAddress);
+            var translatedAddress = region.Translate(AlignedAccessAddress);
             if(!barContainer.TryFindBar(translatedAddress, out var targetBarEntry))
             {
                 this.Log(LogLevel.Warning, "Trying to write to a BAR at offset 0x{0:X}, translated 0x{1:X} (base: 0x{2:X}, target: 0x{3:X}), but nothing is registered there, value 0x{4:X}",
@@ -276,7 +276,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
         }
         else
         {
-            this.Log(LogLevel.Error, "Unsupported iATU target: {0}, configured for 0x{1:X}", region.TargetSpace, currentAccessAbsoluteAddress);
+            this.Log(LogLevel.Error, "Unsupported iATU target: {0}, configured for 0x{1:X}", region.TargetSpace, AlignedAccessAddress);
             return;
         }
     }
@@ -284,7 +284,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
     [ConnectionRegion(DevicesRegion)]
     public uint ReadDoubleWordPCIeLink(long offset)
     {
-        var region = FindMatchingOutboundATU(currentAccessAbsoluteAddress, null);
+        var region = FindMatchingOutboundATU(AlignedAccessAddress, null);
         if(region is null)
         {
             return 0;
@@ -297,16 +297,16 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
                 // This path is used in the discovery process, so it's not visible by default
                 this.Log(LogLevel.Debug,
                     $"No peripheral registered for iATU target: {region.TargetSpace}, " +
-                    $"configured for 0x{currentAccessAbsoluteAddress:X}, " +
+                    $"configured for 0x{AlignedAccessAddress:X}, " +
                     $"bus 0x{region.Bus:X}, device 0x{region.Device:X}, read failed (returning 0x{uint.MaxValue:X})"
                 );
                 return uint.MaxValue;
             }
-            return peripheral.ConfigurationReadDoubleWord((long)(currentAccessAbsoluteAddress - region.BaseAddress));
+            return peripheral.ConfigurationReadDoubleWord((long)(AlignedAccessAddress - region.BaseAddress));
         }
         else if(region.TargetSpace == PCIeSpace.Memory)
         {
-            var translatedAddress = region.Translate(currentAccessAbsoluteAddress);
+            var translatedAddress = region.Translate(AlignedAccessAddress);
             if(!barContainer.TryFindBar(translatedAddress, out var targetBarEntry))
             {
                 this.Log(LogLevel.Warning, "Trying to read from a BAR at offset 0x{0:X}, translated 0x{1:X} (base: 0x{2:X}, target: 0x{3:X}), but nothing is registered there, returning 0",
@@ -318,7 +318,7 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
         }
         else
         {
-            this.Log(LogLevel.Error, "Unsupported iATU target: {0}, configured for 0x{1:X}", region.TargetSpace, currentAccessAbsoluteAddress);
+            this.Log(LogLevel.Error, "Unsupported iATU target: {0}, configured for 0x{1:X}", region.TargetSpace, AlignedAccessAddress);
             return 0;
         }
     }
@@ -542,6 +542,10 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
             );
         }
     }
+
+    // This model supports only 32-bit accesses and relies on automatic translations for the others,
+    // so the low bits of the absolute address have to be masked.
+    private ulong AlignedAccessAddress => this.CurrentAccessAddress & ~3ul;
 
     private VersionID version = SupportedVersion;
     private ulong currentAccessAbsoluteAddress;
