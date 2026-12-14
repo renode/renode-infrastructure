@@ -31,11 +31,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             }
         }
 
-        public void SetAbsoluteAddress(ulong address)
-        {
-            currentAbsoluteAddress = address;
-        }
-
         public byte ReadByte(long offset)
         {
             int byteOffset = (int)(offset & 0x3);
@@ -321,7 +316,6 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
 
         private ISiLabs_SMU smu;
 
-        private ulong currentAbsoluteAddress;
         private const uint SetRegisterOffset = 0x1000;
         private const uint ClearRegisterOffset = 0x2000;
         private const uint ToggleRegisterOffset = 0x3000;

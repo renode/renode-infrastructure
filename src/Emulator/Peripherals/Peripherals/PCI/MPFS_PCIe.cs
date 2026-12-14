@@ -278,11 +278,6 @@ namespace Antmicro.Renode.Peripherals.PCI
             machine.UnregisterAsAChildOf(this, peripheral);
         }
 
-        public void SetAbsoluteAddress(ulong address)
-        {
-            currentAccessAbsoluteAddress = address & ~3ul;
-        }
-
         public long Size => 0x4000;
 
         public IEnumerable<IRegistered<IPCIePeripheral, PCIAddress>> Children => registeredPCIePeripherals.Select(x => Registered.Create(x.Value, x.Key));
@@ -347,7 +342,6 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         private ulong AlignedAccessAddress => this.CurrentAccessAddress & ~3ul;
 
-        private ulong currentAccessAbsoluteAddress;
         private readonly DoubleWordRegisterCollection registers;
 
         private readonly AddressTranslationTable[] pcieAddressTables = new AddressTranslationTable[NumberOfTranslationTables];

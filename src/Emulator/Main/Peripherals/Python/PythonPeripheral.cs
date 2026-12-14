@@ -89,10 +89,6 @@ namespace Antmicro.Renode.Peripherals.Python
             }
         }
 
-        public void SetAbsoluteAddress(ulong address)
-        {
-        }
-
         public byte ReadByte(long offset)
         {
             pythonRunner.Request.Length = 1;

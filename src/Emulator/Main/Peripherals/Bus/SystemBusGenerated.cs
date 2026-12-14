@@ -68,11 +68,10 @@ namespace Antmicro.Renode.Peripherals.Bus
                 lock(accessMethods.Lock)
                 {
                     var peripheralOffset = checked((long)((address - startAddress) + offset));
-                    if(accessMethods.SetAbsoluteAddress == null)
+                    if(!accessMethods.IsAbsoluteAddressAware)
                     {
                         return accessMethods.ReadByte(peripheralOffset);
                     }
-                    accessMethods.SetAbsoluteAddress(address);
                     var previousAccess = currentAccess;
                     currentAccess = new CurrentAccess(accessMethods.Peripheral, address);
                     try
@@ -152,12 +151,11 @@ namespace Antmicro.Renode.Peripherals.Bus
                     var invalidationCtx = delayedInvalidation ? context as IHasDelayedInvalidationContext : null;
                     using(var ctx = invalidationCtx?.EnterDelayedInvalidationContext())
                     {
-                        if(accessMethods.SetAbsoluteAddress == null)
+                        if(!accessMethods.IsAbsoluteAddressAware)
                         {
                             accessMethods.WriteByte(peripheralOffset, value);
                             return;
                         }
-                        accessMethods.SetAbsoluteAddress(address);
                         var previousAccess = currentAccess;
                         currentAccess = new CurrentAccess(accessMethods.Peripheral, address);
                         try
@@ -232,11 +230,10 @@ namespace Antmicro.Renode.Peripherals.Bus
                 lock(accessMethods.Lock)
                 {
                     var peripheralOffset = checked((long)((address - startAddress) + offset));
-                    if(accessMethods.SetAbsoluteAddress == null)
+                    if(!accessMethods.IsAbsoluteAddressAware)
                     {
                         return accessMethods.ReadWord(peripheralOffset);
                     }
-                    accessMethods.SetAbsoluteAddress(address);
                     var previousAccess = currentAccess;
                     currentAccess = new CurrentAccess(accessMethods.Peripheral, address);
                     try
@@ -316,12 +313,11 @@ namespace Antmicro.Renode.Peripherals.Bus
                     var invalidationCtx = delayedInvalidation ? context as IHasDelayedInvalidationContext : null;
                     using(var ctx = invalidationCtx?.EnterDelayedInvalidationContext())
                     {
-                        if(accessMethods.SetAbsoluteAddress == null)
+                        if(!accessMethods.IsAbsoluteAddressAware)
                         {
                             accessMethods.WriteWord(peripheralOffset, value);
                             return;
                         }
-                        accessMethods.SetAbsoluteAddress(address);
                         var previousAccess = currentAccess;
                         currentAccess = new CurrentAccess(accessMethods.Peripheral, address);
                         try
@@ -396,11 +392,10 @@ namespace Antmicro.Renode.Peripherals.Bus
                 lock(accessMethods.Lock)
                 {
                     var peripheralOffset = checked((long)((address - startAddress) + offset));
-                    if(accessMethods.SetAbsoluteAddress == null)
+                    if(!accessMethods.IsAbsoluteAddressAware)
                     {
                         return accessMethods.ReadDoubleWord(peripheralOffset);
                     }
-                    accessMethods.SetAbsoluteAddress(address);
                     var previousAccess = currentAccess;
                     currentAccess = new CurrentAccess(accessMethods.Peripheral, address);
                     try
@@ -480,12 +475,11 @@ namespace Antmicro.Renode.Peripherals.Bus
                     var invalidationCtx = delayedInvalidation ? context as IHasDelayedInvalidationContext : null;
                     using(var ctx = invalidationCtx?.EnterDelayedInvalidationContext())
                     {
-                        if(accessMethods.SetAbsoluteAddress == null)
+                        if(!accessMethods.IsAbsoluteAddressAware)
                         {
                             accessMethods.WriteDoubleWord(peripheralOffset, value);
                             return;
                         }
-                        accessMethods.SetAbsoluteAddress(address);
                         var previousAccess = currentAccess;
                         currentAccess = new CurrentAccess(accessMethods.Peripheral, address);
                         try
@@ -560,11 +554,10 @@ namespace Antmicro.Renode.Peripherals.Bus
                 lock(accessMethods.Lock)
                 {
                     var peripheralOffset = checked((long)((address - startAddress) + offset));
-                    if(accessMethods.SetAbsoluteAddress == null)
+                    if(!accessMethods.IsAbsoluteAddressAware)
                     {
                         return accessMethods.ReadQuadWord(peripheralOffset);
                     }
-                    accessMethods.SetAbsoluteAddress(address);
                     var previousAccess = currentAccess;
                     currentAccess = new CurrentAccess(accessMethods.Peripheral, address);
                     try
@@ -644,12 +637,11 @@ namespace Antmicro.Renode.Peripherals.Bus
                     var invalidationCtx = delayedInvalidation ? context as IHasDelayedInvalidationContext : null;
                     using(var ctx = invalidationCtx?.EnterDelayedInvalidationContext())
                     {
-                        if(accessMethods.SetAbsoluteAddress == null)
+                        if(!accessMethods.IsAbsoluteAddressAware)
                         {
                             accessMethods.WriteQuadWord(peripheralOffset, value);
                             return;
                         }
-                        accessMethods.SetAbsoluteAddress(address);
                         var previousAccess = currentAccess;
                         currentAccess = new CurrentAccess(accessMethods.Peripheral, address);
                         try

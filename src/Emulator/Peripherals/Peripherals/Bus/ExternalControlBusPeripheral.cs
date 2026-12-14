@@ -71,11 +71,6 @@ namespace Antmicro.Renode.Peripherals.Bus
             WriteOrLogWarning(OnWriteBytes, nameof(WriteBytes), () => OnWriteBytes(this.CurrentAccessAddress, array, startingIndex, count));
         }
 
-        public void SetAbsoluteAddress(ulong address)
-        {
-            absoluteAddress = address;
-        }
-
         public long Size { get; }
 
         public Func<ulong, int, byte[]> OnReadBytes;
@@ -108,7 +103,5 @@ namespace Antmicro.Renode.Peripherals.Bus
             }
             write();
         }
-
-        private ulong absoluteAddress = 0;
     }
 }

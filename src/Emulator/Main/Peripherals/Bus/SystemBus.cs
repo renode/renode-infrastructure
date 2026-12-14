@@ -936,9 +936,8 @@ namespace Antmicro.Renode.Peripherals.Bus
                     if(target.What.Peripheral is IMultibyteWritePeripheral multibytePeripheral)
                     {
                         var previousAccess = currentAccess;
-                        if(target.What.Peripheral is IAbsoluteAddressAware absoluteAddressAwarePeripheral)
+                        if(target.What.Peripheral is IAbsoluteAddressAware)
                         {
-                            absoluteAddressAwarePeripheral.SetAbsoluteAddress(address);
                             currentAccess = new CurrentAccess(target.What.Peripheral, target.Offset);
                         }
                         try
@@ -1010,9 +1009,8 @@ namespace Antmicro.Renode.Peripherals.Bus
                     if(target.What.Peripheral is IMultibyteWritePeripheral multibytePeripheral)
                     {
                         var previousAccess = currentAccess;
-                        if(target.What.Peripheral is IAbsoluteAddressAware absoluteAddressAwarePeripheral)
+                        if(target.What.Peripheral is IAbsoluteAddressAware)
                         {
-                            absoluteAddressAwarePeripheral.SetAbsoluteAddress(address);
                             currentAccess = new CurrentAccess(target.What.Peripheral, target.Offset);
                         }
                         try
@@ -2229,12 +2227,7 @@ namespace Antmicro.Renode.Peripherals.Bus
                     }
                 }
 
-                // we also have to put missing methods
-                var absoluteAddressAware = peripheral as IAbsoluteAddressAware;
-                if(absoluteAddressAware != null)
-                {
-                    methods.SetAbsoluteAddress = absoluteAddressAware.SetAbsoluteAddress;
-                }
+                methods.IsAbsoluteAddressAware = peripheral is IAbsoluteAddressAware;
                 peripheralsCollectionByContext.WithStateCollection(context, stateMask, collection =>
                 {
                     // Currently the end address is actually "one past the end address".

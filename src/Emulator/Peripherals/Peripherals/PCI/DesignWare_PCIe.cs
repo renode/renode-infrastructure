@@ -97,20 +97,11 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
         return table.ToArray();
     }
 
-    public void SetAbsoluteAddress(ulong address)
-    {
-        // Since DW PCIe model supports only 32-bit accesses, and relies on
-        // automatic translations in other cases, it's necessary to mask low bits
-        // of the absolute address.
-        currentAccessAbsoluteAddress = address & ~3ul;
-    }
-
     public override void Reset()
     {
         base.Reset();
         barContainer.Reset();
         vendorRegisters.Clear();
-        currentAccessAbsoluteAddress = 0;
         iatuRegistersCollection.Reset();
         dbiRegistersCollection.Reset();
         foreach(var item in inboundATUs.Concat(outboundATUs))
@@ -548,7 +539,6 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
     private ulong AlignedAccessAddress => this.CurrentAccessAddress & ~3ul;
 
     private VersionID version = SupportedVersion;
-    private ulong currentAccessAbsoluteAddress;
 
     private IFlagRegisterField dbiIsWriteUnlocked;
 

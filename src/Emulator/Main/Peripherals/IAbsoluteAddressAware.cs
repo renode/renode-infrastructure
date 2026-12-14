@@ -10,9 +10,10 @@ using Antmicro.Renode.Peripherals.Bus;
 
 namespace Antmicro.Renode.Peripherals
 {
+    // The system bus records the address of an access for CurrentAccessAddress
+    // only for peripherals that implement this interface, to avoid the overhead of recording it on every access.
     public interface IAbsoluteAddressAware : IBusPeripheral
     {
-        void SetAbsoluteAddress(ulong address);
     }
 
     public static class AbsoluteAddressAwareExtensions

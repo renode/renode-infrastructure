@@ -50,11 +50,6 @@ namespace Antmicro.Renode.Peripherals
             connection.Close();
         }
 
-        public void SetAbsoluteAddress(ulong address)
-        {
-            absoluteAddress = address;
-        }
-
         public uint ReadDoubleWord(long offset)
         {
             if(!TryRead((uint)this.CurrentAccessAddress, out var result))
@@ -172,7 +167,6 @@ namespace Antmicro.Renode.Peripherals
             Misc.SwapElements(arr, 17, 18);
         }
 
-        private ulong absoluteAddress;
         private EtherBoneRecord ebRecord;
 
         private readonly NetworkStream dataStream;
