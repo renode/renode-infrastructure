@@ -99,7 +99,7 @@ namespace Antmicro.Renode.Peripherals.Python
 
         private void InitScope(ScriptSource script)
         {
-            Request = new PythonRequest();
+            Request = new PythonRequest(peripheral);
 
             Scope.SetVariable("request", Request);
             Scope.SetVariable("self", peripheral);
@@ -127,6 +127,11 @@ namespace Antmicro.Renode.Peripherals.Python
         // naming convention here is pythonic
         public class PythonRequest
         {
+            public PythonRequest(PythonPeripheral peripheral)
+            {
+                this.peripheral = peripheral;
+            }
+
             public ulong Value { get; set; }
 
             public byte Length { get; set; }
@@ -135,7 +140,7 @@ namespace Antmicro.Renode.Peripherals.Python
 
             public long Offset { get; set; }
 
-            public ulong Absolute { get; set; }
+            public ulong Absolute => peripheral.CurrentAccessAddress;
 
             public ulong Counter { get; set; }
 
@@ -170,6 +175,8 @@ namespace Antmicro.Renode.Peripherals.Python
                     return Type == RequestType.USER;
                 }
             }
+
+            private readonly PythonPeripheral peripheral;
 
             public enum RequestType
             {
