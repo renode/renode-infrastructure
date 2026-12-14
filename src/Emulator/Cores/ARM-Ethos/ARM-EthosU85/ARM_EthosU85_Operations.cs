@@ -314,13 +314,15 @@ public partial class ARM_EthosU85
                 return false;
             }
 
-            if(!CheckConvolution(BitHelper.GetValue(GetPrecision(FeatureMap.Ifm2), 14, 2) != (int)TileStorage.Chained, "Chained IFM2 storage is not supported for OP_CONV"))
+            if(!CheckConvolution(!IsChained(FeatureMap.Ifm2),
+                "IFM2 weights cannot come from a chaining FIFO: a convolution can start a chain but not read one"))
             {
                 return false;
             }
         }
 
-        if(!CheckConvolution(BitHelper.GetValue(GetPrecision(FeatureMap.Ifm), 14, 2) != (int)TileStorage.Chained, "Chained IFM storage is not supported for OP_CONV"))
+        if(!CheckConvolution(!IsChained(FeatureMap.Ifm),
+            "the IFM cannot be chained: convolutions can start a chain but not read one"))
         {
             return false;
         }
