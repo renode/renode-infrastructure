@@ -174,14 +174,14 @@ namespace Antmicro.Renode.Peripherals.PCI
         [ConnectionRegion("ecam")]
         public void WriteDoubleWordEcam(long offset, uint value)
         {
-            var table = axiAddressTables.SingleOrDefault(x => x.DoesAddressHit(currentAccessAbsoluteAddress));
+            var table = axiAddressTables.SingleOrDefault(x => x.DoesAddressHit(AlignedAccessAddress));
             if(table == null)
             {
-                this.Log(LogLevel.Warning, "Trying to access memory at 0x{0:X} writing 0x{1:X} without address translation configured.", currentAccessAbsoluteAddress, value);
+                this.Log(LogLevel.Warning, "Trying to access memory at 0x{0:X} writing 0x{1:X} without address translation configured.", AlignedAccessAddress, value);
                 this.LogUnhandledWrite(offset, value);
                 return;
             }
-            var translatedAddress = table.Translate(currentAccessAbsoluteAddress);
+            var translatedAddress = table.Translate(AlignedAccessAddress);
             if(table.TargetSpace == PCIeSpace.Configuration)
             {
                 if(!TryDoEcamLookup(offset, out var result))
@@ -210,14 +210,14 @@ namespace Antmicro.Renode.Peripherals.PCI
         [ConnectionRegion("ecam")]
         public uint ReadDoubleWordEcam(long offset)
         {
-            var table = axiAddressTables.SingleOrDefault(x => x.DoesAddressHit(currentAccessAbsoluteAddress));
+            var table = axiAddressTables.SingleOrDefault(x => x.DoesAddressHit(AlignedAccessAddress));
             if(table == null)
             {
-                this.Log(LogLevel.Warning, "Trying to access memory at 0x{0:X} without address translation configured.", currentAccessAbsoluteAddress);
+                this.Log(LogLevel.Warning, "Trying to access memory at 0x{0:X} without address translation configured.", AlignedAccessAddress);
                 this.LogUnhandledRead(offset);
                 return 0;
             }
-            var translatedAddress = table.Translate(currentAccessAbsoluteAddress);
+            var translatedAddress = table.Translate(AlignedAccessAddress);
             if(table.TargetSpace == PCIeSpace.Configuration)
             {
                 if(!TryDoEcamLookup(offset, out var result))
@@ -344,6 +344,8 @@ namespace Antmicro.Renode.Peripherals.PCI
                             .WithValueField(0, 32, valueProviderCallback: _ => (uint)BitHelper.GetValue(table.TranslationMask, 32, 32), name: "TRSL_MASK")
                         );
         }
+
+        private ulong AlignedAccessAddress => this.CurrentAccessAddress & ~3ul;
 
         private ulong currentAccessAbsoluteAddress;
         private readonly DoubleWordRegisterCollection registers;
