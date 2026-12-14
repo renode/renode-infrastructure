@@ -65,6 +65,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             machine.ClockSource.ExecuteInLock(delegate
             {
+                currentWriteOffset = offset;
                 if(!VerifyPeripheralAccess(isWrite: true, offset))
                 {
                     return;
@@ -112,7 +113,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             if(Enabled)
             {
-                this.Log(LogLevel.Error, $"Write to a WSTATIC register ({Enum.ToObject(RegistersType, currentAbsoluteAddress & 0x3FFF)}) while peripheral is enabled; ignored on hardware");
+                this.Log(LogLevel.Error, $"Write to a WSTATIC register ({Enum.ToObject(RegistersType, currentWriteOffset)}) while peripheral is enabled; ignored on hardware");
             }
         }
 
@@ -120,7 +121,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             if(!Enabled)
             {
-                this.Log(LogLevel.Error, $"Trying to write to a WSYNC register ({Enum.ToObject(RegistersType, currentAbsoluteAddress & 0x3FFF)}) while peripheral is disabled");
+                this.Log(LogLevel.Error, $"Trying to write to a WSYNC register ({Enum.ToObject(RegistersType, currentWriteOffset)}) while peripheral is disabled");
                 TriggerBusFault(currentAbsoluteAddress);
             }
         }
@@ -129,7 +130,7 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         {
             if(!Enabled)
             {
-                this.Log(LogLevel.Error, $"Trying to write to a RWSYNC register ({Enum.ToObject(RegistersType, currentAbsoluteAddress & 0x3FFF)}) while peripheral is disabled");
+                this.Log(LogLevel.Error, $"Trying to write to a RWSYNC register ({Enum.ToObject(RegistersType, currentWriteOffset)}) while peripheral is disabled");
                 TriggerBusFault(currentAbsoluteAddress);
             }
         }
@@ -299,6 +300,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
         protected DoubleWordRegisterCollection registersCollection;
 
         protected readonly Machine machine;
+
+        private long currentWriteOffset;
 
         private ISiLabs_CMU cmu;
 
