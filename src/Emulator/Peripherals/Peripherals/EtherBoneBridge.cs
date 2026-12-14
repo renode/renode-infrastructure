@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2019 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -57,7 +57,7 @@ namespace Antmicro.Renode.Peripherals
 
         public uint ReadDoubleWord(long offset)
         {
-            if(!TryRead((uint)absoluteAddress, out var result))
+            if(!TryRead((uint)this.CurrentAccessAddress, out var result))
             {
                 this.Log(LogLevel.Warning, "Could not read from offset 0x{0:X}. Check your connection with EtherBone server", offset);
             }
@@ -67,7 +67,7 @@ namespace Antmicro.Renode.Peripherals
 
         public void WriteDoubleWord(long offset, uint val)
         {
-            if(!TryWrite((uint)absoluteAddress, val))
+            if(!TryWrite((uint)this.CurrentAccessAddress, val))
             {
                 this.Log(LogLevel.Warning, "Could not write value 0x{0:X} to offset 0x{1:X}. Check your connection with EtherBone server", val, offset);
             }
