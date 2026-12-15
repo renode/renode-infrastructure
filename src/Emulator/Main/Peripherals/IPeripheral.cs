@@ -14,6 +14,7 @@ using System.Reflection;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure;
 using Antmicro.Renode.Exceptions;
+using Antmicro.Renode.UserInterface;
 
 using Endianess = ELFSharp.ELF.Endianess;
 
@@ -135,11 +136,11 @@ namespace Antmicro.Renode.Peripherals
             return (@this.GetEndianness() == Endianess.LittleEndian) == BitConverter.IsLittleEndian;
         }
 
+        // The monitor already exposes the IEmulationElement extension.
+        [HideInMonitor]
         public static string GetName(this IPeripheral @this)
         {
-            var machine = @this.GetMachine();
-            var machineName = EmulationManager.Instance.CurrentEmulation[machine];
-            return $"{machineName}.{machine.GetLocalName(@this)}";
+            return ((IEmulationElement)@this).GetName();
         }
 
         private static IEnumerable<MemberInfo> GetNamedGPIOMembers(Type type)

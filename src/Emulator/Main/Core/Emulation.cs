@@ -38,6 +38,7 @@ namespace Antmicro.Renode.Core
             randomGenerator = new Lazy<PseudorandomNumberGenerator>(() => new PseudorandomNumberGenerator());
             nameCache = new LRUCache<object, Tuple<string, string>>(NameCacheSize);
             peripheralToMachineCache = new LRUCache<IPeripheral, IMachine>(PeripheralToMachineCacheSize);
+            SubscribeToNameChanges();
 
             machs = new FastReadConcurrentTwoWayDictionary<string, IMachine>();
             machs.ItemAdded += (name, machine) =>
@@ -789,11 +790,18 @@ namespace Antmicro.Renode.Core
         private void AfterDeserialization()
         {
             // recreate events
+            SubscribeToNameChanges();
             foreach(var mach in machs.Rights)
             {
                 mach.StateChanged += OnMachineStateChanged;
             }
             singleStepBlocking = true;
+        }
+
+        private void SubscribeToNameChanges()
+        {
+            ExternalsManager.ExternalsChanged += _ => nameCache.Invalidate();
+            HostMachine.ContentChanged += nameCache.Invalidate;
         }
 
         private void OnMachineStateChanged(IMachine machine, MachineStateChangedEventArgs ea)

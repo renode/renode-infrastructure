@@ -10,7 +10,6 @@ using System.Text;
 
 using Antmicro.Renode.Core.Extensions;
 using Antmicro.Renode.Logging;
-using Antmicro.Renode.Peripherals;
 using Antmicro.Renode.Peripherals.CPU;
 
 namespace Antmicro.Renode.Utilities.GDB.Commands
