@@ -39,11 +39,14 @@ public partial class ARM_EthosU85
             .WithReservedBits(5, 11)
             .WithFlag(4, writeCallback: (_, value) =>
             {
-                // The stream runs to completion inside the CMD write, so the NPU is
-                // never running when this arrives. In stopped state it has no effect.
+                // U85 TRM 3.3.1.3: no effect in stopped state. In running state the NPU stops before the
+                // next command once the current chain has ended (g_chain_length == 0).
+                // The model runs the whole stream inside the CMD write that starts it, without advancing
+                // virtual time, so the NPU is never running when this is written and the stop is not reached yet.
                 if(value && isRunning.Value)
                 {
                     this.WarningLog("stop_request while running is not supported");
+                    stopRequested = true;
                 }
             }, name: "stop_request")
             .WithFlag(3, name: "power_q_enable")

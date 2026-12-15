@@ -75,6 +75,15 @@ public partial class ARM_EthosU85
                 break;
             }
 
+            // U85 TRM 3.3.1.3 stop_request: let the current chain finish, then stop before issuing the
+            // next command. QREAD already holds that command's offset.
+            if(stopRequested && chainLength == 0)
+            {
+                stopRequested = false;
+                StopAndRaiseIrq();
+                return;
+            }
+
             var commandBits = BitConverter.ToUInt32(bytes.AsSpan((int)queueReadOffset.Value, 4));
             var commandEncoding = BitHelper.GetValue(commandBits, 10, 6);
             if(commandEncoding != Cmd0Encoding && commandEncoding != Cmd1Encoding)

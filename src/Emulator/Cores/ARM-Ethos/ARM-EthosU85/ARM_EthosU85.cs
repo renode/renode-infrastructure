@@ -70,6 +70,7 @@ public partial class ARM_EthosU85 : ARM_EthosBase
     // U85 TRM rescale()
     protected override int AveragePoolReciprocalBits => 30;
 
+    private bool stopRequested; // U85 TRM 3.3.1.3 stop_request
     private bool resumeAfterStop;
     private U85Config configs = null!;
     private readonly byte[] lookupTable = new byte[2048]; // U85 TRM 2.6.2
