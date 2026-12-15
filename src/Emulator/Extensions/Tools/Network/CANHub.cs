@@ -14,7 +14,6 @@ using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals;
 using Antmicro.Renode.Peripherals.CAN;
-using Antmicro.Renode.Testing;
 using Antmicro.Renode.Time;
 using Antmicro.Renode.Utilities;
 
@@ -73,14 +72,6 @@ namespace Antmicro.Renode.Tools.Network
             DbcDecoder = new DBCDecoder(path);
         }
 
-        public string GetSenderName(ICAN sender)
-        {
-            lock(sync)
-            {
-                return descriptors.GetValueOrDefault(sender)?.Name ?? sender.GetType().Name;
-            }
-        }
-
         public bool UseNetworkByteOrderForLogging { get; set; }
 
         public DBCDecoder DbcDecoder { get; private set; }
@@ -91,11 +82,25 @@ namespace Antmicro.Renode.Tools.Network
 
         public event Action<IExternal, ICAN, CANMessageFrame> FrameReceived;
 
-        private void Transmit(ICAN sender, string name, CANMessageFrame message)
+        private static void TransmitWithoutMachine(ICAN iface, CANMessageFrame message, TimeStamp virtualTimestamp)
+        {
+            var emulation = EmulationManager.Instance.CurrentEmulation;
+            if(emulation.IsStarted)
+            {
+                // CAN interface does not belong to a machine so the event has to be handled from MasterTimeSource
+                emulation.MasterTimeSource.ExecuteInSyncedState(_ => iface.OnFrameReceived(message), virtualTimestamp);
+            }
+            else
+            {
+                iface.OnFrameReceived(message);
+            }
+        }
+
+        private void Transmit(ICAN sender, CANMessageFrame message)
         {
             lock(sync)
             {
-                this.Log(LogLevel.Debug, "Received from {0}: {1}", name, message);
+                this.Log(LogLevel.Debug, "Received from {0}: {1}", sender.GetName(), message);
                 FrameReceived?.Invoke(this, sender, message);
 
                 byte[] frame = null;
@@ -122,9 +127,9 @@ namespace Antmicro.Renode.Tools.Network
 
                     var desc = descriptors[iface];
 
-                    if(!desc.IsEmulated)
+                    if(desc.Machine == null)
                     {
-                        TransmitToNonEmulatedInterface(iface, message, vts);
+                        TransmitWithoutMachine(iface, message, vts);
                     }
                     else
                     {
@@ -132,21 +137,6 @@ namespace Antmicro.Renode.Tools.Network
                             frame is not null ? () => FrameTransmitted?.Invoke(this, sender, iface, frame) : (Action)null);
                     }
                 }
-            }
-        }
-
-        private void TransmitToNonEmulatedInterface(ICAN iface, CANMessageFrame message, TimeStamp virtualTimestamp)
-        {
-            if(EmulationManager.Instance.CurrentEmulation.IsStarted)
-            {
-                // CANTester does not belong to a machine so the event has to be handled from MasterTimeSource
-                EmulationManager.Instance.CurrentEmulation.MasterTimeSource.ExecuteInSyncedState(
-                    (_) => iface.OnFrameReceived(message), virtualTimestamp
-                );
-            }
-            else
-            {
-                iface.OnFrameReceived(message);
             }
         }
 
@@ -161,35 +151,20 @@ namespace Antmicro.Renode.Tools.Network
             {
                 Interface = iface;
                 this.parent = parent;
-                switch(iface)
+                if(iface is IPeripheral peripheral && iface.UsesMachineTime)
                 {
-                case CANTester:
-                    Machine = null;
-                    Name = nameof(CANTester);
-                    break;
-                case CANExternalControlBus:
-                    Machine = null;
-                    Name = nameof(CANExternalControlBus);
-                    break;
-                default:
-                    Machine = iface.GetMachine();
-                    Name = iface.GetName();
-                    break;
+                    Machine = peripheral.GetMachine();
                 }
             }
 
             public void Transmit(CANMessageFrame message)
             {
-                parent.Transmit(Interface, Name, message);
+                parent.Transmit(Interface, message);
             }
 
             public ICAN Interface { get; }
 
             public IMachine Machine { get; }
-
-            public string Name { get; }
-
-            public bool IsEmulated => Machine is not null;
 
             private readonly CANHub parent;
         }

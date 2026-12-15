@@ -12,7 +12,7 @@ using Antmicro.Renode.Logging;
 
 namespace Antmicro.Renode.Peripherals.CAN
 {
-    public class CANExternalControlBus : ICAN
+    public class CANExternalControlBus : ICAN, IPeripheral
     {
         public CANExternalControlBus(IMachine machine)
         {
@@ -55,6 +55,8 @@ namespace Antmicro.Renode.Peripherals.CAN
         public event Action<CANMessageFrame> FrameSent;
 
         public event Action<CANMessageFrame> ReceivedMessage;
+
+        bool ICAN.UsesMachineTime => false;
 
         private readonly IMachine machine;
     }

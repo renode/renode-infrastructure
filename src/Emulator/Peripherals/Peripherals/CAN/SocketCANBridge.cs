@@ -37,7 +37,7 @@ namespace Antmicro.Renode.Peripherals.CAN
     }
 
     [SupportedRID("linux")]
-    public class SocketCANBridge : ICAN, IHasOwnLife
+    public class SocketCANBridge : ICAN, IPeripheral, IHasOwnLife
     {
         public SocketCANBridge(string canInterfaceName = "vcan0", bool ensureFdFrames = false, bool ensureXlFrames = false, bool bufferFramesWhenPaused = false)
         {

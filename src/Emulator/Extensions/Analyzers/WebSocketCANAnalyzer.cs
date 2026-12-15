@@ -89,7 +89,7 @@ public class WebSocketCANAnalyzer : BasicPeripheralBackendAnalyzer<CANBackend>, 
         {
             CanHub = EmulationManager.Instance.CurrentEmulation.ExternalsManager.TryGetName(canHub, out var name) ? name : "";
             TimeStamp = TimeDomainsManager.Instance.GetEffectiveVirtualTimeStamp().TimeElapsed.ToString();
-            Sender = canHub.GetSenderName(sender);
+            Sender = sender.GetName();
             Message = message;
             DecodedMessage = decodedMessage;
         }
