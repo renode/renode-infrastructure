@@ -400,30 +400,30 @@ public partial class ARM_EthosU85
             this.ErrorLog("Reserved {0} activation format: 0x{1:X4}", map, precision);
             return false;
         }
-        var storage = (precision >> 14) & 0b11;
-        if(storage == (int)TileStorage.Chained)
+        var storage = GetActivationStorage(precision);
+        if(storage == TileStorage.Chained)
         {
             this.ErrorLog("Chained {0} storage is not implemented", map);
             return false;
         }
-        if(scalar && storage != (int)TileStorage.None)
+        if(scalar && storage != TileStorage.None)
         {
             this.ErrorLog("Scalar {0} requires disabled activation storage", map);
             return false;
         }
-        if(map != FeatureMap.Ofm && !scalar && storage == (int)TileStorage.None)
+        if(map != FeatureMap.Ofm && !scalar && storage == TileStorage.None)
         {
             this.ErrorLog("{0} has no activation storage", map);
             return false;
         }
         if(map == FeatureMap.Ofm)
         {
-            if(((precision >> 9) & 0b11) != 0)
+            if(GetOfmActivationReverse(precision) != ActivationReverse.None)
             {
                 this.ErrorLog("OFM reverse is not supported for elementwise operations");
                 return false;
             }
-            if(((precision >> 11) & 0b111) != 0)
+            if(GetOfmActivationTranspose(precision) != ActivationTranspose.HWC)
             {
                 this.ErrorLog("OFM transpose is not supported for elementwise operations");
                 return false;
