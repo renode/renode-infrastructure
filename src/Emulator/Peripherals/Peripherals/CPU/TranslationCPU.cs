@@ -796,7 +796,7 @@ namespace Antmicro.Renode.Peripherals.CPU
             };
 
             this.WarningLog("Raising a bus access fault because of {0} on {1} {2} from/to address 0x{3:X}", error, width, operation, address);
-            TlibRaiseBusFault(checked((uint)address), (int)mode);
+            TlibRaiseBusFault(address, (int)mode);
         }
 
         // This method is overriden only to add [Export] attribute
@@ -2383,7 +2383,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         private readonly Func<uint> TlibGetBusFaultAddress;
 
         [Import]
-        private readonly Action<uint, int> TlibRaiseBusFault;
+        private readonly Action<ulong, int> TlibRaiseBusFault;
 #pragma warning restore 649
 
         private readonly ConcurrentQueue<Action> actionsToExecuteOnCpuThread = new ConcurrentQueue<Action>();
