@@ -305,7 +305,7 @@ namespace Antmicro.Renode.Time
 
             var emulatorTicksToLimit = (entry.Value - entry.ValueResiduum) / entry.Ratio;
             var wholeTicksToLimit = emulatorTicksToLimit.Integer;
-            if(wholeTicksToLimit < uint.MaxValue && emulatorTicksToLimit.Fractional.Numerator != 0)
+            if(wholeTicksToLimit < ulong.MaxValue && emulatorTicksToLimit.Fractional.Numerator != 0)
             {
                 wholeTicksToLimit += 1;
             }
@@ -331,7 +331,7 @@ namespace Antmicro.Renode.Time
 
             var emulatorTicksToLimit = (entry.Period - entry.Value - entry.ValueResiduum) / entry.Ratio;
             var wholeTicksToLimit = emulatorTicksToLimit.Integer;
-            if(wholeTicksToLimit < uint.MaxValue && emulatorTicksToLimit.Fractional.Numerator != 0)
+            if(wholeTicksToLimit < ulong.MaxValue && emulatorTicksToLimit.Fractional.Numerator != 0)
             {
                 wholeTicksToLimit += 1;
             }
