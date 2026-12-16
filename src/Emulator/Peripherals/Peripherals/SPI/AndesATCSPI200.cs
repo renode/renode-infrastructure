@@ -32,6 +32,7 @@ namespace Antmicro.Renode.Peripherals.SPI
         {
             txTransferCounter = 0;
             rxTransferCounter = 0;
+            readTransferCount = 0;
             registers.Reset();
             IRQ.Unset();
         }
@@ -117,7 +118,9 @@ namespace Antmicro.Renode.Peripherals.SPI
                         name: "Transfer count for read transaction (SPI data)")
                 },
                 {(long)Registers.TransferControl, new DoubleWordRegister(this)
-                    .WithTag("RdTranCnt (Transfer count for read data)", 0, 8)
+                    .WithValueField(0, 8,
+                        writeCallback: (_, val) => readTransferCount = val + 1,
+                        name: "RdTranCnt (Transfer count for read data)")
                     .WithTag("DummyCnt (Dummy data count)", 9, 2)
                     .WithTaggedFlag("TokenValue (Token value (M-Mode only))", 11)
                     .WithTag("WrTranCnt (Transfer count write data)", 12, 9)
@@ -343,13 +346,21 @@ namespace Antmicro.Renode.Peripherals.SPI
             // Transmit command byte to the slave
             if(isCommandPhaseEnabled.Value)
             {
-                TransmitByte(data);
+                TransmitCmdOrAddr(data);
                 if(isAddressPhaseEnabled.Value)
                 {
-                    TransmitByte((byte)spiAddress.Value);
-                    TransmitByte((byte)(spiAddress.Value >> 8));
-                    TransmitByte((byte)(spiAddress.Value >> 16));
+                    TransmitCmdOrAddr((byte)spiAddress.Value);
+                    TransmitCmdOrAddr((byte)(spiAddress.Value >> 8));
+                    TransmitCmdOrAddr((byte)(spiAddress.Value >> 16));
                     isSpiAddressAssigned = false;
+                }
+                if(IsReadOnlyTransaction || IsReadWriteTransaction)
+                {
+                    for(ulong i = 0; i < readTransferCount; i++)
+                    {
+                        // Sending any value would work to receive a response. Repeating `data` is a pattern that might help for debugging.
+                        TransmitByte(data);
+                    }
                 }
             }
             else
@@ -381,6 +392,12 @@ namespace Antmicro.Renode.Peripherals.SPI
             }
             BusController.WriteBytes(rxBuffer.ToArray(), spiAddress.Value);
             transactionEndInterrupt.Value = (IsReadOnlyTransaction && IsRxCountTransferred) || (rxBuffer.Count == 0);
+        }
+
+        private void TransmitCmdOrAddr(byte data)
+        {
+            this.Log(LogLevel.Noisy, "Transmitting byte 0x{0:X}", data);
+            RegisteredPeripheral.Transmit(data);
         }
 
         private void TransmitByte(byte data)
@@ -450,6 +467,7 @@ namespace Antmicro.Renode.Peripherals.SPI
         private IFlagRegisterField transactionEndInterruptEnabled;
         private ulong txTransferCounter;
         private ulong rxTransferCounter;
+        private ulong readTransferCount;
         private bool isSpiAddressAssigned;
 
         private readonly DoubleWordRegisterCollection registers;
