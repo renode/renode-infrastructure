@@ -22,7 +22,8 @@ namespace Antmicro.Renode.Peripherals.SPI
         public Puya_P25Q(MappedMemory underlyingMemory)
         {
             addressBuffer = new List<byte>();
-            var registerMap = new Dictionary<long, ByteRegister>
+            nonVolatileStatusValue = new byte[(int)Registers.StatusRegister2 + 1];
+            registerMap = new Dictionary<long, ByteRegister>
             {
                 {(long)Registers.StatusRegister1, new ByteRegister(this)
                     .WithTaggedFlag("BUSY", 0)
@@ -56,7 +57,10 @@ namespace Antmicro.Renode.Peripherals.SPI
         public void Reset()
         {
             resetEnabled = false;
+            writeEnabledVolatileStatusRegister = false;
             registers.Reset();
+            registerMap[(long)Registers.StatusRegister1].Value = nonVolatileStatusValue[(int)Registers.StatusRegister1];
+            registerMap[(long)Registers.StatusRegister2].Value = nonVolatileStatusValue[(int)Registers.StatusRegister2];
             WriteProtect.Set();
             FinishTransmission();
         }
@@ -74,6 +78,9 @@ namespace Antmicro.Renode.Peripherals.SPI
                     break;
                 case Commands.WriteDisable:
                     writeEnabled.Value = false;
+                    break;
+                case Commands.VolatileStatusRegisterWriteEnable:
+                    writeEnabledVolatileStatusRegister = true;
                     break;
                 case Commands.ResetEnable:
                     resetEnabled = true;
@@ -147,6 +154,7 @@ namespace Antmicro.Renode.Peripherals.SPI
             if(resetWriteEnable)
             {
                 writeEnabled.Value = false;
+                writeEnabledVolatileStatusRegister = false;
             }
             resetWriteEnable = false;
         }
@@ -229,7 +237,12 @@ namespace Antmicro.Renode.Peripherals.SPI
                 this.WarningLog("Trying to write status register while SRP is enabled. Operation will be ignored.");
                 return;
             }
-            if(!writeEnabled.Value)
+
+            if(writeEnabled.Value)
+            {
+                nonVolatileStatusValue[(int)register] = data;
+            }
+            else if(!writeEnabledVolatileStatusRegister)
             {
                 this.WarningLog("Attempted to perform a Write Status operation while flash is in write-disabled state. Operation will be ignored.");
                 return;
@@ -368,6 +381,7 @@ namespace Antmicro.Renode.Peripherals.SPI
         private uint temporaryAddress;
         private bool resetWriteEnable;
         private bool resetEnabled;
+        private bool writeEnabledVolatileStatusRegister;
 
         private readonly ByteRegisterCollection registers;
         private readonly MappedMemory underlyingMemory;
@@ -378,6 +392,8 @@ namespace Antmicro.Renode.Peripherals.SPI
         private readonly IFlagRegisterField writeEnabled;
         private readonly IFlagRegisterField enableQuad;
         private readonly List<byte> addressBuffer;
+        private readonly byte[] nonVolatileStatusValue;
+        private readonly Dictionary<long, ByteRegister> registerMap;
 
         private const int AddressByteCount = 3;
         private const uint DefaultPageProgramSize = 256;
@@ -495,7 +511,7 @@ namespace Antmicro.Renode.Peripherals.SPI
         private enum Registers : uint
         {
             StatusRegister1 = 0,
-            StatusRegister2,
+            StatusRegister2, // Keep status registers at indexes 0 and 1 for array accesses.
             Configure
         }
     }
