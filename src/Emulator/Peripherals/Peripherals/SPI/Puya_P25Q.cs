@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2025 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -66,7 +66,6 @@ namespace Antmicro.Renode.Peripherals.SPI
             byte returnValue = 0x0;
             if(!currentCommand.HasValue)
             {
-                this.NoisyLog("Selecting new command");
                 currentCommand = (Commands)data;
                 switch(currentCommand.Value)
                 {
@@ -91,10 +90,11 @@ namespace Antmicro.Renode.Peripherals.SPI
                     }
                     break;
                 }
+                this.DebugLog("Returning 0x{0:X} for received command {1}", returnValue, currentCommand.Value);
                 return returnValue;
             }
 
-            this.NoisyLog("Current command: {0}", currentCommand.Value);
+            this.DebugLog("Received data for command {0}: 0x{1:X}", currentCommand.Value, data);
             switch(currentCommand.Value)
             {
             case Commands.ReadStatusRegister1:
