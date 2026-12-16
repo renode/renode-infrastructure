@@ -303,7 +303,9 @@ namespace Antmicro.Renode.Time
                 entry.Value -= entryTicks.Integer;
             }
 
-            var emulatorTicksToLimit = (entry.Value - entry.ValueResiduum) / entry.Ratio;
+            // The conversion below could overflow, saturate it instead.
+            var entryTicksToLimit = Math.Min(entry.Value, ulong.MaxValue / entry.Ratio.Denominator);
+            var emulatorTicksToLimit = (entryTicksToLimit - entry.ValueResiduum) / entry.Ratio;
             var wholeTicksToLimit = emulatorTicksToLimit.Integer;
             if(wholeTicksToLimit < ulong.MaxValue && emulatorTicksToLimit.Fractional.Numerator != 0)
             {
@@ -329,7 +331,9 @@ namespace Antmicro.Renode.Time
                 entry = entry.With(enabled: entry.Enabled & (entry.WorkMode != WorkMode.OneShot));
             }
 
-            var emulatorTicksToLimit = (entry.Period - entry.Value - entry.ValueResiduum) / entry.Ratio;
+            // The conversion below could overflow, saturate it instead.
+            var entryTicksToLimit = Math.Min(entry.Period - entry.Value, ulong.MaxValue / entry.Ratio.Denominator);
+            var emulatorTicksToLimit = (entryTicksToLimit - entry.ValueResiduum) / entry.Ratio;
             var wholeTicksToLimit = emulatorTicksToLimit.Integer;
             if(wholeTicksToLimit < ulong.MaxValue && emulatorTicksToLimit.Fractional.Numerator != 0)
             {
