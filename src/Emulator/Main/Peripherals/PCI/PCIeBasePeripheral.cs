@@ -202,7 +202,7 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         protected void AddBaseAddressRegister(IPCIeRouter parent, uint i, BaseAddressRegister register)
         {
-            if(i > HeaderType.MaxNumberOfBARs())
+            if(i >= HeaderType.MaxNumberOfBARs())
             {
                 throw new ConstructionException($"Cannot add Base address register {i} as it exceeds the maximum amount of these registers for this type of peripheral.");
             }
@@ -220,7 +220,7 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         protected void DisableBaseAddressRegister(uint i)
         {
-            if(i > HeaderType.MaxNumberOfBARs())
+            if(i >= HeaderType.MaxNumberOfBARs())
             {
                 throw new ConstructionException($"Cannot add Base address register {i} as it exceeds the maximum amount of these registers for this type of peripheral.");
             }
