@@ -492,27 +492,30 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             );
         }
 
-        public IEnumerable<DoubleWordRegister> BuildInterruptSetActiveRegisters(InterruptId startId, InterruptId endId, string name)
+        public IEnumerable<DoubleWordRegister> BuildInterruptSetActiveRegisters(InterruptId startId, InterruptId endId, string name, Func<CPUEntry> cpuEntryProvider = null)
         {
             return BuildInterruptFlagRegisters(startId, endId, name,
                 writeCallback: (irq, val) => irq.State.Active |= val,
-                valueProviderCallback: irq => irq.State.Active
+                valueProviderCallback: irq => irq.State.Active,
+                cpuEntryProvider: cpuEntryProvider
             );
         }
 
-        public IEnumerable<DoubleWordRegister> BuildInterruptClearActiveRegisters(InterruptId startId, InterruptId endId, string name)
+        public IEnumerable<DoubleWordRegister> BuildInterruptClearActiveRegisters(InterruptId startId, InterruptId endId, string name, Func<CPUEntry> cpuEntryProvider = null)
         {
             return BuildInterruptFlagRegisters(startId, endId, name,
                 writeCallback: (irq, val) => irq.State.Active &= !val,
-                valueProviderCallback: irq => irq.State.Active
+                valueProviderCallback: irq => irq.State.Active,
+                cpuEntryProvider: cpuEntryProvider
             );
         }
 
-        public IEnumerable<DoubleWordRegister> BuildInterruptSetPendingRegisters(InterruptId startId, InterruptId endId, string name)
+        public IEnumerable<DoubleWordRegister> BuildInterruptSetPendingRegisters(InterruptId startId, InterruptId endId, string name, Func<CPUEntry> cpuEntryProvider = null)
         {
             return BuildInterruptFlagRegisters(startId, endId, name,
                 writeCallback: (irq, val) => irq.State.Pending |= val,
-                valueProviderCallback: irq => irq.State.Pending
+                valueProviderCallback: irq => irq.State.Pending,
+                cpuEntryProvider: cpuEntryProvider
             );
         }
 
@@ -2943,8 +2946,23 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                         cpuEntryProvider: () => this)
                 );
 
+                Utils.AddRegistersAtOffset(registerMap, (long)RedistributorRegisters.InterruptSetPending_0,
+                    gic.BuildInterruptSetPendingRegisters(gic.IrqsDecoder.SoftwareGeneratedFirst, gic.IrqsDecoder.PrivatePeripheralLast, "InterruptSetPending",
+                        cpuEntryProvider: () => this)
+                );
+
                 Utils.AddRegistersAtOffset(registerMap, (long)RedistributorRegisters.InterruptClearPending_0,
                     gic.BuildInterruptClearPendingRegisters(gic.IrqsDecoder.SoftwareGeneratedFirst, gic.IrqsDecoder.PrivatePeripheralLast, "InterruptClearPending",
+                        cpuEntryProvider: () => this)
+                );
+
+                Utils.AddRegistersAtOffset(registerMap, (long)RedistributorRegisters.InterruptSetActive_0,
+                    gic.BuildInterruptSetActiveRegisters(gic.IrqsDecoder.SoftwareGeneratedFirst, gic.IrqsDecoder.PrivatePeripheralLast, "InterruptSetActive",
+                        cpuEntryProvider: () => this)
+                );
+
+                Utils.AddRegistersAtOffset(registerMap, (long)RedistributorRegisters.InterruptClearActive_0,
+                    gic.BuildInterruptClearActiveRegisters(gic.IrqsDecoder.SoftwareGeneratedFirst, gic.IrqsDecoder.PrivatePeripheralLast, "InterruptClearActive",
                         cpuEntryProvider: () => this)
                 );
 
@@ -3646,7 +3664,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
             PrivatePeripheralInterruptExtendedSetEnable_0 = 0x0104 + RedistributorPrivateInterruptsFrameOffset, // GICR_ISENABLER<n>E
             PrivatePeripheralInterruptExtendedClearEnable_0 = 0x0184 + RedistributorPrivateInterruptsFrameOffset, // GICR_ICENABLER<n>E
             InterruptClearEnable_0 = 0x0180 + RedistributorPrivateInterruptsFrameOffset, // GICR_ICENABLER0
-            InterruptSetPending0 = 0x0200 + RedistributorPrivateInterruptsFrameOffset, // GICR_ISPENDR0
+            InterruptSetPending_0 = 0x0200 + RedistributorPrivateInterruptsFrameOffset, // GICR_ISPENDR0
             PrivatePeripheralInterruptExtendedSetPending_0 = 0x0204 + RedistributorPrivateInterruptsFrameOffset, // GICR_ISPENDR<n>E
             InterruptClearPending_0 = 0x0280 + RedistributorPrivateInterruptsFrameOffset, // GICR_ICPENDR0
             PrivatePeripheralInterruptExtendedClearPending_0 = 0x0284 + RedistributorPrivateInterruptsFrameOffset, // GICR_ICPENDR<n>E
