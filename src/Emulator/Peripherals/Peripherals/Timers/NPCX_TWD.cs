@@ -278,14 +278,14 @@ namespace Antmicro.Renode.Peripherals.Timers
                                 watchdog.Divider = watchdogPrescaler;
                             }
                         },
-                        valueProviderCallback: _ =>
+                        valueProviderCallback: val =>
                         {
                             if(lockPrescalers.Value)
                             {
                                 this.Log(LogLevel.Warning, "Prescaler lock active: returning zero!");
                                 return 0;
                             }
-                            return (ulong)watchdogPrescaler;
+                            return val;
                         },
                         name: "WDIV")
                 },
