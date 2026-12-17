@@ -59,6 +59,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             watchdogPrescaler = DefaultDivider;
             terminalCountReached = false;
             watchdogCounterPresetValue = WatchdogCounterDefaultValue;
+            lastWatchdogWrite = null;
         }
 
         public ushort ReadWord(long offset)
@@ -145,7 +146,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                 },
                 {(long)Registers.Timer0ControlAndStatus, new WordRegister(this)
                     .WithReservedBits(8, 8)
-                    .WithTaggedFlag("TESDIS (Too Early Service Disable)", 7)
+                    .WithFlag(7, out tooEarlyServiceDisable, name: "TESDIS (Too Early Service Disable)")
                     .WithReservedBits(6, 1)
                     .WithFlag(5, FieldMode.Read, valueProviderCallback: _ => watchdog.Enabled, name: "WD_RUN (Watchdog Run Status)")
                     .WithFlag(4, out watchdogResetStatus, FieldMode.WriteOneToClear | FieldMode.Read, name: "WDRST_STS (Watchdog Reset Status)")
@@ -226,8 +227,11 @@ namespace Antmicro.Renode.Peripherals.Timers
                             }
                             else if(watchdogTouchSelect.Value && val == TouchValue)
                             {
-                                this.Log(LogLevel.Noisy, "Watchdog has been touched!");
-                                watchdog.Value = watchdogCounterPresetValue;
+                                if(HandleTooEarlyService())
+                                {
+                                    this.Log(LogLevel.Noisy, "Watchdog has been touched!");
+                                    watchdog.Value = watchdogCounterPresetValue;
+                                }
                             }
                             else if(sequenceByte == StopUnlockSequence.None)
                             {
@@ -322,18 +326,36 @@ namespace Antmicro.Renode.Peripherals.Timers
             return byteInSequence;
         }
 
+        private bool HandleTooEarlyService()
+        {
+            var currentCycles = watchdog.Cycles;
+            if(!tooEarlyServiceDisable.Value && lastWatchdogWrite is ulong lastTouch)
+            {
+                if(currentCycles - lastTouch < TooEarlyServiceCycleThreashold)
+                {
+                    lastWatchdogWrite = null;
+                    WatchdogAlarmHandler();
+                    return false;
+                }
+            }
+            lastWatchdogWrite = currentCycles;
+            return true;
+        }
+
         private IFlagRegisterField lockTimer;
         private IFlagRegisterField watchdogTouchSelect;
         private IFlagRegisterField lockWatchdog;
         private IFlagRegisterField lockPrescalers;
         private IFlagRegisterField lockWatchdogConfig;
         private IFlagRegisterField watchdogResetStatus;
+        private IFlagRegisterField tooEarlyServiceDisable;
         private IFlagRegisterField isCounterClockSource;
         private StopUnlockSequence byteInSequence;
         private ulong timerAndWatchdogPrescaler;
         private ulong watchdogPrescaler;
         private bool terminalCountReached;
         private byte watchdogCounterPresetValue;
+        private ulong? lastWatchdogWrite;
 
         private readonly IMachine machine;
         private readonly LimitTimer periodicInterruptTimer;
@@ -344,6 +366,7 @@ namespace Antmicro.Renode.Peripherals.Timers
         private const ulong DefaultDivider = 1;
         private const int WatchdogCounterDefaultValue = 0xF;
         private const int TouchValue = 0x5C;
+        private const int TooEarlyServiceCycleThreashold = 3;
 
         private class Watchdog
         {
@@ -369,6 +392,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                     return;
                 }
 
+                cycles += Divider;
                 if(internalDivider > 0)
                 {
                     --internalDivider;
@@ -390,6 +414,18 @@ namespace Antmicro.Renode.Peripherals.Timers
                 get; set;
             }
 
+            public ulong Cycles
+            {
+                get
+                {
+                    if(parent.machine.TryGetCurrentCPU(out var cpu))
+                    {
+                        cpu.SyncTime();
+                    }
+                    return cycles + (Divider > 1 ? parent.periodicInterruptTimer.Value : 0);
+                }
+            }
+
             public bool Enabled
             {
                 get; set;
@@ -407,6 +443,7 @@ namespace Antmicro.Renode.Peripherals.Timers
             }
 
             private ulong internalDivider;
+            private ulong cycles;
 
             private readonly NPCX_TWD parent;
 
