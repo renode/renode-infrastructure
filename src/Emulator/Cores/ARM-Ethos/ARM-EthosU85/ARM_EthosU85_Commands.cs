@@ -100,6 +100,10 @@ public partial class ARM_EthosU85
 
                 if(opcode >= (uint)CommandOpcode.SetIfmPadTop)
                 {
+                    if((CommandOpcode)opcode == CommandOpcode.SetAccFormat && !CheckOutsideChain("NPU_SET_ACC_FORMAT"))
+                    {
+                        return;
+                    }
                     if(!SetRegister((CommandOpcode)opcode, parameter))
                     {
                         ParseError($"Unknown CMD0 SET opcode +0x{opcode:X}");
@@ -112,6 +116,10 @@ public partial class ARM_EthosU85
                 switch((CommandOpcode)opcode)
                 {
                 case CommandOpcode.OpStop:
+                    if(!CheckOutsideChain("NPU_OP_STOP"))
+                    {
+                        return;
+                    }
                     queueReadOffset.Value += length;
                     // cmd_end_reached means QREAD == QSIZE, so only when the STOP
                     // was the last command in the stream.
@@ -120,6 +128,10 @@ public partial class ARM_EthosU85
                     StopAndRaiseIrq(parameter);
                     return;
                 case CommandOpcode.OpIrq:
+                    if(!CheckOutsideChain("NPU_OP_IRQ"))
+                    {
+                        return;
+                    }
                     // Raise an IRQ and keep running (U85 TRM 3.10.7).
                     irqHistoryMask.Value |= parameter;
                     irqRaised.Value = true;

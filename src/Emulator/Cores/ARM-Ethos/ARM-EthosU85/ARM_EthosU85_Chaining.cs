@@ -162,6 +162,16 @@ public partial class ARM_EthosU85
         chainExternalIfmCount = 0;
     }
 
+    private bool CheckOutsideChain(string command)
+    {
+        if(chainLength == 0)
+        {
+            return true;
+        }
+        ParseError($"{command} cannot be used within a chain");
+        return false;
+    }
+
     private bool[] chainingFifoValid = new bool[ChainingFifoCount];
     private int chainLength;
     private int chainExternalIfmCount;

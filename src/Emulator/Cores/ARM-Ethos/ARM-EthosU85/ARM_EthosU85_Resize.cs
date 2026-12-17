@@ -234,6 +234,10 @@ public partial class ARM_EthosU85
         }
 
         // chaining and transpose not permitted
+        if(!CheckOutsideChain("NPU_OP_RESIZE"))
+        {
+            return false;
+        }
         var ofmStorage = GetActivationStorage(ofmPrecision);
         if(!Check(ofmStorage != TileStorage.Chained, "chained OFM storage is not supported")
             || !Check(GetOfmActivationTranspose(ofmPrecision) == ActivationTranspose.HWC, "OFM transposition is not supported"))
