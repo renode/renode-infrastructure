@@ -161,7 +161,7 @@ namespace Antmicro.Renode.Peripherals.PCI.Capabilities
             SlotCapabilities = 0x14,
             SlotStatusAndControl = 0x18,
             RootCapabilitiesAndControl = 0x1C,
-            RootStatus = 0x1C,
+            RootStatus = 0x20,
             DeviceCapabilities2 = 0x24,
             DeviceStatusAndControl2 = 0x28,
             LinkCapabilities2 = 0x2C,
