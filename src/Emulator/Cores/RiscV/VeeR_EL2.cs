@@ -32,12 +32,25 @@ namespace Antmicro.Renode.Peripherals.CPU
 
             RegisterCustomCSRs();
 
-            // WFI is actually implemented as nop in this core, but because the tlib wfi state
-            // is used for the core specific pause and fw_halt states this needs to be false.
-            // To keep the correct behavior, wfi is overridden by a custom instruction with the same opcode that does nothing
+            // WFI is actually implemented as nop in this core that raises exception when
+            // mstatus.TW is enabled, but because the tlib wfi state is used for the core
+            // specific pause and fw_halt states this needs to be false. To keep the correct
+            // behavior, wfi is overridden by a custom instruction with the same opcode
+            // that handlers raising exception when mstatus.TW is enabled and correct code is
+            // running in correct privilege mode.
             this.WfiAsNop = false;
             InstallCustomInstruction(pattern: WfiOpcodePattern,
-                    handler: opcode => this.DebugLog("wfi instruction hit, it's a nop on this platform"));
+                    handler: opcode =>
+                    {
+                        if((CurrentPrivilegeLevel == PrivilegeLevel.User && privilegeLevels == PrivilegeLevels.MachineSupervisorUser) ||
+                           (CurrentPrivilegeLevel != PrivilegeLevel.Machine && ((uint)MSTATUS & (1u << (int)MstatusFieldOffsets.TW)) != 0))
+                        {
+                            // Keep the faulting PC when the custom-instruction callback returns.
+                            PCWritten();
+                            RaiseException((uint)ExceptionCodes.IllegalInstruction);
+                            return;
+                        }
+                    });
 
             AddHookAtInterruptBegin(UpdateInterruptRegisters);
 
