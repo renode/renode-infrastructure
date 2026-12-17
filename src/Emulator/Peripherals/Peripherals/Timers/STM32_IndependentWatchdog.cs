@@ -11,6 +11,7 @@ using System;
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
+using Antmicro.Renode.Peripherals.Miscellaneous;
 using Antmicro.Renode.Time;
 
 namespace Antmicro.Renode.Peripherals.Timers
@@ -18,13 +19,13 @@ namespace Antmicro.Renode.Peripherals.Timers
     public class STM32_IndependentWatchdog : BasicDoubleWordPeripheral, IKnownSize
     {
         //TODO: Stop timer on debug stop.
-        //TODO: Use RCC to set restart cause.
-        public STM32_IndependentWatchdog(IMachine machine, ulong frequency, bool windowOption = true, uint defaultPrescaler = 0) : base(machine)
+        public STM32_IndependentWatchdog(IMachine machine, ulong frequency, bool windowOption = true, uint defaultPrescaler = 0, STM32F4_RCC rcc = null) : base(machine)
         {
             watchdogTimer = new LimitTimer(machine.ClockSource, frequency, this, "STM32_IWDG", DefaultReloadValue, workMode: WorkMode.OneShot, enabled: false, eventEnabled: true, autoUpdate: true, divider: DefaultPrescalerValue);
             watchdogTimer.LimitReached += TimerLimitReachedCallback;
             this.defaultPrescaler = defaultPrescaler;
             this.windowOption = windowOption;
+            this.rcc = rcc;
             DefineRegisters();
             Reset();
         }
@@ -53,7 +54,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                     if(windowEnabled && watchdogTimer.Value > window)
                     {
                         this.Log(LogLevel.Warning, "Watchdog reloaded outside of window, triggering reset!");
-                        Machine.RequestReset();
+                        RequestWatchdogReset();
                     }
                     else
                     {
@@ -137,6 +138,12 @@ namespace Antmicro.Renode.Peripherals.Timers
         private void TimerLimitReachedCallback()
         {
             this.Log(LogLevel.Warning, "Watchdog reset triggered!");
+            RequestWatchdogReset();
+        }
+
+        private void RequestWatchdogReset()
+        {
+            rcc?.MarkIndependentWatchdogReset();
             Machine.RequestReset();
         }
 
@@ -144,6 +151,8 @@ namespace Antmicro.Renode.Peripherals.Timers
         private uint reloadValue;
         private uint window;
         private bool windowEnabled;
+
+        private readonly STM32F4_RCC rcc;
 
         private readonly LimitTimer watchdogTimer;
         private readonly uint defaultPrescaler;

@@ -297,12 +297,18 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
                     .WithFlag(0, out var lsion, name: "LSION")
                     .WithFlag(1, FieldMode.Read, valueProviderCallback: _ => lsion.Value, name: "LSIRDY")
                     .WithReservedBits(2, 21)
-                    .WithTag("RMVF", 24, 1)
+                    .WithFlag(24, valueProviderCallback: _ => false, writeCallback: (_, value) =>
+                    {
+                        if(value)
+                        {
+                            independentWatchdogReset = false;
+                        }
+                    }, name: "RMVF")
                     .WithTag("BORRSTF", 25, 1)
                     .WithTag("PINRSTF", 26, 1)
                     .WithTag("PORRSTF", 27, 1)
                     .WithTag("SFTRSTF", 28, 1)
-                    .WithTag("IWDGRSTF", 29, 1)
+                    .WithFlag(29, FieldMode.Read, valueProviderCallback: _ => independentWatchdogReset, name: "IWDGRSTF")
                     .WithTag("WWDGRSTF", 30, 1)
                     .WithTag("LPWRRSTF", 31, 1)
                 },
@@ -362,14 +368,22 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous
             Timer9Reset.Unset();
         }
 
+        public void MarkIndependentWatchdogReset()
+        {
+            independentWatchdogReset = true;
+        }
+
         public long Size => 0x400;
 
         public DoubleWordRegisterCollection RegistersCollection { get; }
 
         // Workaround so we don't have to pass through the constructor;
         // Will be removed after we refactor this model and
-        // introduce a clean solution for resetting peripherals; 
+        // introduce a clean solution for resetting peripherals;
         public GPIO Timer9Reset { get; } = new GPIO();
+
+        // The watchdog reset flag is not cleared by reset.
+        private bool independentWatchdogReset;
 
         private enum Registers
         {
