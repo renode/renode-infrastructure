@@ -50,9 +50,10 @@ namespace Antmicro.Renode.Peripherals.PCI
                 this.Log(LogLevel.Warning, "Trying to read from unimplemented BAR {0}, offset 0x{1:X}.", bar, offset);
                 return 0;
             }
-            if(baseAddressRegisters[bar].RequestedSize < offset)
+            if(baseAddressRegisters[bar].RequestedSize <= offset)
             {
-                this.Log(LogLevel.Error, "Trying to read outside the limits of BAR {0}, offset 0x{1:X}. The BAR requested 0x{2:X} bytes. This may indicate a problem in PCIe routing.", bar, offset, baseAddressRegisters[bar].RequestedSize);
+                this.Log(LogLevel.Error, $"Trying to read outside the limits of BAR {bar}, (size: 0x{baseAddressRegisters[bar].RequestedSize:X}), offset: 0x{offset:X}, returning 0. " +
+                                         $"This may indicate a problem in PCIe routing.");
                 return 0;
             }
             return ReadDoubleWordFromBar(bar, offset);
@@ -70,9 +71,10 @@ namespace Antmicro.Renode.Peripherals.PCI
                 this.Log(LogLevel.Warning, "Trying to write to unimplemented BAR {0}, offset 0x{1:X}, value 0x{2:X}.", bar, offset, value);
                 return;
             }
-            if(baseAddressRegisters[bar].RequestedSize < offset)
+            if(baseAddressRegisters[bar].RequestedSize <= offset)
             {
-                this.Log(LogLevel.Error, "Trying to write outside the limits of BAR {0}, offset 0x{1:X}, value 0x{2:X}. The BAR requested 0x{3:X} bytes. This may indicate a problem in PCIe routing.", bar, offset, value, baseAddressRegisters[bar].RequestedSize);
+                this.Log(LogLevel.Error, $"Trying to write outside the limits of BAR {bar}, (size: 0x{baseAddressRegisters[bar].RequestedSize:X}), offset: 0x{offset:X}. " +
+                                         $"This may indicate a problem in PCIe routing.");
                 return;
             }
             WriteDoubleWordToBar(bar, offset, value);
