@@ -106,11 +106,21 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public HeaderType HeaderType { get; }
 
-        public virtual byte SecondaryBus => (byte)(secondaryBus?.Value ?? 0);
+        public virtual byte SecondaryBus => GetHeaderSpecificFieldValue(secondaryBus, nameof(SecondaryBus));
 
-        public virtual byte SubordinateBus => (byte)(subordinateBus?.Value ?? 0);
+        public virtual byte SubordinateBus => GetHeaderSpecificFieldValue(subordinateBus, nameof(SubordinateBus));
 
-        public virtual bool IsLinkDisabled => PCIeCapabilityStructure?.IsLinkDisabled ?? false;
+        public virtual bool IsLinkDisabled
+        {
+            get
+            {
+                if(PCIeCapabilityStructure is null)
+                {
+                    throw new RecoverableException("No LinkDisable field available for non-PCIe device");
+                }
+                return PCIeCapabilityStructure.IsLinkDisabled;
+            }
+        }
 
         public const byte PCIeCapabilitiesOffset = 0x70;
 
@@ -352,6 +362,15 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         protected readonly DoubleWordRegisterCollection registers;
         protected readonly RegisterMapper configurationMapper;
+
+        private byte GetHeaderSpecificFieldValue(IValueRegisterField field, string name)
+        {
+            if(field is null)
+            {
+                throw new RecoverableException($"The property {name} is unsupported for this device type: {HeaderType}");
+            }
+            return (byte)field.Value;
+        }
 
         private void EnsureHeaderAcceptable(HeaderType header, PCIeDeviceType? deviceType)
         {
