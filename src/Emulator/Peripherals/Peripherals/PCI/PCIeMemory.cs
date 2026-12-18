@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2018 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -16,7 +16,7 @@ namespace Antmicro.Renode.Peripherals.PCI
         public PCIeMemory(IPCIeRouter parent, uint size) : base()
         {
             this.memory = new uint[size / 4];
-            for(var i = 0u; i < HeaderType.MaxNumberOfBARs(); ++i)
+            for(var i = 0u; i < HeaderType.MaxNumberOfBARs; ++i)
             {
                 AddBaseAddressRegister(parent, i, new MemoryBaseAddressRegister(size, MemoryBaseAddressRegister.BarType.LocateIn32Bit, true));
             }

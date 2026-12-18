@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2020 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -20,7 +20,7 @@ namespace Antmicro.Renode.Peripherals.PCI
             BaseClassCode = PCIBaseClass.Storage;
             SubClassCode = PCISubClass.StorageIDE;
 
-            for(var i = 0; i < HeaderType.MaxNumberOfBARs(); ++i)
+            for(var i = 0; i < HeaderType.MaxNumberOfBARs; ++i)
             {
                 AddBaseAddressRegister(parent, (uint)i, new IOBaseAddressRegister(BARSizes[i]));
             }

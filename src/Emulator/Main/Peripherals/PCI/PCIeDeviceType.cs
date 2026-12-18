@@ -30,19 +30,22 @@ public static class PCIeDeviceTypeExtensions
         public bool IsValidBridgeType => BridgeTypes.Contains(type);
         public bool HasDownstreamLink => DownstreamLinkTypes.Contains(type);
 
-        public HeaderType ToHeaderType()
+        public HeaderType HeaderType
         {
-            if(BridgeTypes.Contains(type))
+            get
             {
-                return HeaderType.Bridge;
-            }
-            else if(EndpointTypes.Contains(type))
-            {
-                return HeaderType.Endpoint;
-            }
-            else
-            {
-                throw new ArgumentException($"The type {type} is not an Endpoint or a Bridge");
+                if(BridgeTypes.Contains(type))
+                {
+                    return HeaderType.Bridge;
+                }
+                else if(EndpointTypes.Contains(type))
+                {
+                    return HeaderType.Endpoint;
+                }
+                else
+                {
+                    throw new ArgumentException($"The type {type} is not an Endpoint or a Bridge");
+                }
             }
         }
     }
