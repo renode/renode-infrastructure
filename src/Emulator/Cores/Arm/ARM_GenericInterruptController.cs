@@ -1225,7 +1225,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                         writeCallback: (i, _, val) =>
                         {
                             var cpu = GetAskingCPUEntry();
-                            if(IsAffinityRoutingEnabled(cpu))
+                            if(!DisabledSecurity && cpu.IsStateSecure && !IsAffinityRoutingEnabled(cpu))
                             {
                                 cpu.NonSecureSGIAccess[i] = val;
                             }
@@ -1233,7 +1233,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                         valueProviderCallback: (i, _) =>
                         {
                             var cpu = GetAskingCPUEntry();
-                            return IsAffinityRoutingEnabled(cpu) ? (NonSecureAccess)0 : cpu.NonSecureSGIAccess[i];
+                            return (!DisabledSecurity && cpu.IsStateSecure && !IsAffinityRoutingEnabled(cpu)) ? cpu.NonSecureSGIAccess[i] : (NonSecureAccess)0;
                         }
                     )
                     // Those could be emitted in valueProvider/writeCallback instead,
@@ -1241,7 +1241,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                     .WithWriteCallback((_, __) =>
                     {
                         var cpu = GetAskingCPUEntry();
-                        if(IsAffinityRoutingEnabled(cpu))
+                        if(!DisabledSecurity && cpu.IsStateSecure && IsAffinityRoutingEnabled(cpu))
                         {
                             this.Log(LogLevel.Warning, "Tried to write to GICD_NSACR0 when affinity routing is enabled. Access ignored, use GICR_NSACR instead.");
                         }
@@ -1249,7 +1249,7 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                     .WithReadCallback((_, __) =>
                     {
                         var cpu = GetAskingCPUEntry();
-                        if(IsAffinityRoutingEnabled(cpu))
+                        if(!DisabledSecurity && cpu.IsStateSecure && IsAffinityRoutingEnabled(cpu))
                         {
                             this.Log(LogLevel.Warning, "Tried to read from GICD_NSACR0 when affinity routing is enabled. Access ignored, use GICR_NSACR instead.");
                         }
@@ -2900,25 +2900,32 @@ namespace Antmicro.Renode.Peripherals.IRQControllers
                         .WithEnumFields<DoubleWordRegister, NonSecureAccess>(0, 2, 16, name: "NS_access",
                             writeCallback: (i, _, val) =>
                             {
-                                if(!gic.IsAffinityRoutingEnabled(this))
+                                var askingCpu = gic.GetAskingCPUEntry();
+                                if(!gic.DisabledSecurity && askingCpu.IsStateSecure && gic.IsAffinityRoutingEnabled(askingCpu))
                                 {
                                     NonSecureSGIAccess[i] = val;
                                 }
                             },
-                            valueProviderCallback: (i, _) => !gic.IsAffinityRoutingEnabled(this) ? (NonSecureAccess)0 : NonSecureSGIAccess[i]
+                            valueProviderCallback: (i, _) =>
+                            {
+                                var askingCpu = gic.GetAskingCPUEntry();
+                                return (!gic.DisabledSecurity && askingCpu.IsStateSecure && gic.IsAffinityRoutingEnabled(askingCpu)) ? NonSecureSGIAccess[i] : (NonSecureAccess)0;
+                            }
                         )
                         // Those could be emitted in valueProvider/writeCallback instead,
                         // but we don't want to emit the same warning 16 times per access.
                         .WithWriteCallback((_, __) =>
                         {
-                            if(!gic.IsAffinityRoutingEnabled(this))
+                            var askingCpu = gic.GetAskingCPUEntry();
+                            if(!gic.DisabledSecurity && askingCpu.IsStateSecure && !gic.IsAffinityRoutingEnabled(askingCpu))
                             {
                                 this.Log(LogLevel.Warning, "Tried to write to GICR_NSACR when affinity routing is disabled. Access ignored, use GICD_NSACR0 instead.");
                             }
                         })
                         .WithReadCallback((_, __) =>
                         {
-                            if(!gic.IsAffinityRoutingEnabled(this))
+                            var askingCpu = gic.GetAskingCPUEntry();
+                            if(!gic.DisabledSecurity && askingCpu.IsStateSecure && !gic.IsAffinityRoutingEnabled(askingCpu))
                             {
                                 this.Log(LogLevel.Warning, "Tried to read from GICR_NSACR when affinity routing is disabled. Access ignored, use GICD_NSACR0 instead.");
                             }
