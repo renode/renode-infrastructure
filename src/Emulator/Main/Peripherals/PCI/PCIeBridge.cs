@@ -16,7 +16,7 @@ namespace Antmicro.Renode.Peripherals.PCI;
 
 public class PCIeBridge : PCIeBasePeripheral, IPCIeBridge, IPeripheralContainer<IPCIePeripheral, PCIAddress>
 {
-    public PCIeBridge(IMachine machine, BridgeType type, ushort vendorId = 0xAAAA, ushort deviceId = 0xBBBB)
+    public PCIeBridge(IMachine machine, BridgeType type, ushort vendorId = RenodeDeviceVendorId, ushort deviceId = 0xBBBB)
         : base(ToDeviceType(type))
     {
         this.machine = machine;

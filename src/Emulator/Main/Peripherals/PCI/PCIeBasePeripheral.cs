@@ -90,7 +90,7 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public ushort DeviceId { get; set; }
 
-        public ushort VendorId { get; set; }
+        public ushort VendorId { get; set; } = RenodeDeviceVendorId;
 
         public byte RevisionId { get; set; }
 
@@ -122,6 +122,8 @@ namespace Antmicro.Renode.Peripherals.PCI
             }
         }
 
+        // This value uses currently (12.2026) unclaimed PCIe Vendor ID
+        public const ushort RenodeDeviceVendorId = 0x5245;
         public const byte PCIeCapabilitiesOffset = 0x70;
 
         protected PCIeBasePeripheral(PCIeDeviceType deviceType)

@@ -15,7 +15,7 @@ public class PCIeSwitch : PCIeBridge
 {
     // PCIeSwitch is a collection of Bridges, connected over a virtual PCIe bus
     // This class spawns one ingress Bridge, and a number of egress bridges and connects them together
-    public PCIeSwitch(IMachine machine, uint numberOfEgressPorts, ushort vendorId = 0xAAAA, ushort deviceId = 0xBBB0, bool incrementDeviceId = false)
+    public PCIeSwitch(IMachine machine, uint numberOfEgressPorts, ushort vendorId = RenodeDeviceVendorId, ushort deviceId = 0xBBB0, bool incrementDeviceId = false)
         : base(machine, BridgeType.Ingress, vendorId, deviceId)
     {
         // Ingress (upstream) port (alias to self)
