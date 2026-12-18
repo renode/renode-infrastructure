@@ -400,8 +400,10 @@ public class DesignWare_PCIe : PCIeBasePeripheral, IPCIeRouter, IPCIeBridge, IDo
         var region = matchedRegion.SingleOrDefault();
         if(region is null)
         {
-            this.Log(LogLevel.Warning, "No outbound and enabled iATU region configured for 0x{0:X}, when {1}",
-                absoluteAddress, value is not null ? $"writing: 0x{value:X}" : "reading");
+            this.Log(LogLevel.Warning,
+                $"Tried to {(value is null ? "read from" : $"write 0x{value:X} to")} " +
+                $"0x{absoluteAddress:X} but no outbound and enabled iATU region configured"
+            );
             return null;
         }
         return region;
