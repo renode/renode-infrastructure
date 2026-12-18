@@ -320,8 +320,8 @@ namespace Antmicro.Renode.Peripherals.PCI
                                                     valueProviderCallback: _ => (uint)BitHelper.GetValue(table.DestinationAddress, 12, 20), name: "TRSL_ADDR_LSB")
                         );
             registers.Add(baseOffset + (long)AddressTranslationRegisters.DestinationAddressHigh, new DoubleWordRegister(this)
-                            .WithValueField(0, 32, changeCallback: (_, value) => BitHelper.UpdateWithShifted(ref table.SourceAddress, value, 32, 32),
-                                                   valueProviderCallback: _ => (uint)BitHelper.GetValue(table.SourceAddress, 32, 32), name: "TRSL_ADDR_UDW")
+                            .WithValueField(0, 32, changeCallback: (_, value) => BitHelper.UpdateWithShifted(ref table.DestinationAddress, value, 32, 32),
+                                                   valueProviderCallback: _ => (uint)BitHelper.GetValue(table.DestinationAddress, 32, 32), name: "TRSL_ADDR_UDW")
                         );
             registers.Add(baseOffset + (long)AddressTranslationRegisters.TranslationParametersLow, new DoubleWordRegister(this)
                             .WithValueField(0, 4, changeCallback: (_, value) => table.TargetSpace = (value == 0 ? PCIeSpace.Memory : PCIeSpace.Configuration),
