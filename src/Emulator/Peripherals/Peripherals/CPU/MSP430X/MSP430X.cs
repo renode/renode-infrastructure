@@ -781,8 +781,8 @@ namespace Antmicro.Renode.Peripherals.CPU
                             registerValue >>= bitLocation;
                             registerValue |= statusRegister.HasFlag(StatusFlags.Carry) ? (1U << (width - bitLocation)) : 0U;
 
-                            SetStatusFlag(StatusFlags.Carry, shouldCarry);
                             TruncateWithFlags((uint)registerValue, accessWidth);
+                            SetStatusFlag(StatusFlags.Carry, shouldCarry);
                             SetRegisterValue((Registers)destination, registerValue);
                             break;
                         }
@@ -1017,9 +1017,10 @@ namespace Antmicro.Renode.Peripherals.CPU
                     {
                         // NOTE: RRC
                         var msb = statusRegister.HasFlag(StatusFlags.Carry) ? GetAccessWidthMSB(accessWidth) : 0;
-                        SetStatusFlag(StatusFlags.Carry, (operand & 0x1) > 0);
+                        var carry = (operand & 0x1) > 0;
                         operand = (operand >> 1) | msb;
                         TruncateWithFlags((uint)operand, accessWidth);
+                        SetStatusFlag(StatusFlags.Carry, carry);
                         break;
                     }
 
@@ -1035,9 +1036,10 @@ namespace Antmicro.Renode.Peripherals.CPU
                         // NOTE: RRA
                         var msb = GetAccessWidthMSB(accessWidth);
                         msb = (uint)(operand & msb);
-                        SetStatusFlag(StatusFlags.Carry, (operand & 0x1) > 0);
+                        var carry = (operand & 0x1) > 0;
                         operand = msb | (operand >> 1);
                         TruncateWithFlags((uint)operand, accessWidth);
+                        SetStatusFlag(StatusFlags.Carry, carry);
                         break;
                     }
 
