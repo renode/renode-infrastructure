@@ -22,6 +22,7 @@ namespace Antmicro.Renode.Peripherals.PCI
     {
         public virtual uint ConfigurationReadDoubleWord(long offset)
         {
+            EnsureOffsetIsAligned(ref offset, isWrite: false, PCIeSpace.Configuration);
             var value = registers.Read(offset);
             this.Log(LogLevel.Noisy, "Accessing Configuration space, reading from {0} (0x{1:X}), read 0x{2:X}.", (RegistersCommon)offset, offset, value);
             return value;
@@ -29,6 +30,7 @@ namespace Antmicro.Renode.Peripherals.PCI
 
         public virtual void ConfigurationWriteDoubleWord(long offset, uint value)
         {
+            EnsureOffsetIsAligned(ref offset, isWrite: true, PCIeSpace.Configuration);
             this.Log(LogLevel.Noisy, "Accessing Configuration space, writing to {0} (0x{1:X}), value {2:X}.", (RegistersCommon)offset, offset, value);
             registers.Write(offset, value);
         }
@@ -49,6 +51,7 @@ namespace Antmicro.Renode.Peripherals.PCI
                 this.Log(LogLevel.Warning, $"Trying to read from BAR {bar}, offset 0x{offset:X}, but Memory Space Enable bit is not set, returning 0");
                 return 0;
             }
+            EnsureOffsetIsAligned(ref offset, isWrite: false, PCIeSpace.Memory);
             if(bar >= baseAddressRegisters.Length || baseAddressRegisters[bar] == null)
             {
                 this.Log(LogLevel.Warning, "Trying to read from unimplemented BAR {0}, offset 0x{1:X}.", bar, offset);
@@ -70,6 +73,7 @@ namespace Antmicro.Renode.Peripherals.PCI
                 this.Log(LogLevel.Warning, $"Trying to write to BAR {bar}, offset 0x{offset:X}, value 0x{value:X}, but Memory Space Enable bit is not set.");
                 return;
             }
+            EnsureOffsetIsAligned(ref offset, isWrite: true, PCIeSpace.Memory);
             if(bar >= baseAddressRegisters.Length || baseAddressRegisters[bar] == null)
             {
                 this.Log(LogLevel.Warning, "Trying to write to unimplemented BAR {0}, offset 0x{1:X}, value 0x{2:X}.", bar, offset, value);
@@ -374,28 +378,12 @@ namespace Antmicro.Renode.Peripherals.PCI
             return (byte)field.Value;
         }
 
-        private void EnsureHeaderAcceptable(HeaderType header, PCIeDeviceType? deviceType)
+        private void EnsureOffsetIsAligned(ref long offset, bool isWrite, PCIeSpace space)
         {
-            var headerWithoutMultiFunctionFlag = header & ~HeaderType.MultiFunctionDevice;
-            //we do not check "HasFlag, because a) Endpoint == 0, b) they are mutually exclusive
-            if(!(headerWithoutMultiFunctionFlag == HeaderType.Bridge || headerWithoutMultiFunctionFlag == HeaderType.Endpoint))
+            if((offset & 3L) != 0)
             {
-                throw new ConstructionException($"Currently only devices of type {HeaderType.Bridge} and {HeaderType.Endpoint} are supported.");
-            }
-
-            if(deviceType is null)
-            {
-                // The device type, if unspecified, is going to be inferred based on the header and then it's always valid.
-                return;
-            }
-
-            if(header == HeaderType.Bridge && !deviceType.Value.IsValidBridgeType)
-            {
-                throw new ConstructionException($"{deviceType} is not a valid Bridge Type device.");
-            }
-            if(header == HeaderType.Endpoint && !deviceType.Value.IsValidEndpointType)
-            {
-                throw new ConstructionException($"{deviceType} is not a valid Endpoint Type device.");
+                this.ErrorLog($"{(isWrite ? "Writing" : "Reading")} from offset 0x{offset:X} (region: {space}) but it's not 4-byte aligned. Aligning the offset automatically");
+                offset &= ~3L;
             }
         }
 
