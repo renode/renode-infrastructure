@@ -84,7 +84,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                     break;
                 }
 
-                var address = BitHelper.ToUInt32(addressBuffer.ToArray(), 0, AddressByteCount, true);
+                var address = CalculateAddress();
                 var protectedRange = ProtectedRange;
                 if(protectedRange.HasValue && protectedRange.Value.Contains(address))
                 {
@@ -103,7 +103,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                     addressBuffer.Add(data);
                     if(addressBuffer.Count == AddressByteCount)
                     {
-                        temporaryAddress = BitHelper.ToUInt32(addressBuffer.ToArray(), 0, AddressByteCount, true);
+                        temporaryAddress = CalculateAddress();
                     }
                     break;
                 }
@@ -254,6 +254,17 @@ namespace Antmicro.Renode.Peripherals.SPI
                 .WithTaggedFlag("LB2 (Security Register Lock)", 4)
                 .WithTaggedFlag("LB3 (Security Register Lock)", 5)
                 .WithReservedBits(6, 2);
+        }
+
+        private uint CalculateAddress()
+        {
+            uint result = 0;
+            for(var i = 0; i < AddressByteCount; i++)
+            {
+                var shift = (AddressByteCount - i - 1) * 8;
+                result |= (uint)addressBuffer[i] << shift;
+            }
+            return result;
         }
 
         private IEnumRegisterField<BlockProtect> blockProtectBits;
