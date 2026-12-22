@@ -1,5 +1,5 @@
 //
-// Copyright (c) 2010-2023 Antmicro
+// Copyright (c) 2010-2026 Antmicro
 //
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
@@ -168,17 +168,18 @@ namespace Antmicro.Renode.Peripherals.SPI
                 RegisteredPeripheral.Transmit((byte)userModeAccessCode.Value);
             }
 
-            for(var i = 0; i < addressWidth; i++)
+            for(var i = addressWidth; i > 0; i--)
             {
-                RegisteredPeripheral.Transmit((byte)BitHelper.GetValue(userModeAccessAddress, i * 8, 8));
+                var data = (byte)BitHelper.GetValue(userModeAccessAddress, (i - 1) * 8, 8);
+                RegisteredPeripheral.Transmit(data);
             }
 
             for(var i = 0; i < dataWidth; i++)
             {
-                var value = RegisteredPeripheral.Transmit((byte)BitHelper.GetValue(userModeAccessData, i * 8, 8));
+                var data = RegisteredPeripheral.Transmit((byte)BitHelper.GetValue(userModeAccessData, i * 8, 8));
                 if(!isWrite)
                 {
-                    BitHelper.SetMaskedValue(ref userModeAccessData, value, i * 8, 8);
+                    BitHelper.SetMaskedValue(ref userModeAccessData, data, i * 8, 8);
                 }
             }
 
