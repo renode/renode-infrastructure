@@ -54,6 +54,16 @@ namespace Antmicro.Renode.Peripherals.UART
             }
         }
 
+        // Reading a register writes its value back (with the value providers' fields), so a read of
+        // USART_SR must not interleave with ReceiveChar setting RXNE on the receiver thread.
+        public override uint ReadDoubleWord(long offset)
+        {
+            lock(fifoLock)
+            {
+                return base.ReadDoubleWord(offset);
+            }
+        }
+
         public override void Reset()
         {
             base.Reset();
@@ -64,7 +74,10 @@ namespace Antmicro.Renode.Peripherals.UART
                 receiverThread?.Stop();
                 intermediateReceiveQueue.Clear();
             }
-            receiveFifo.Clear();
+            lock(fifoLock)
+            {
+                receiveFifo.Clear();
+            }
             IRQ.Set(false);
         }
 
@@ -140,8 +153,11 @@ namespace Antmicro.Renode.Peripherals.UART
 
         private void ReceiveChar(byte value)
         {
-            receiveFifo.Enqueue(value);
-            readFifoNotEmpty.Value = true;
+            lock(fifoLock)
+            {
+                receiveFifo.Enqueue(value);
+                readFifoNotEmpty.Value = true;
+            }
 
             if(BaudRate == 0)
             {
@@ -191,15 +207,18 @@ namespace Antmicro.Renode.Peripherals.UART
                     {
                         uint value = 0;
 
-                        // "Cleared by a USART_SR register followed by a read to the USART_DR register."
-                        // We can assume that USART_SR has already been read on the ISR.
-                        idleLineDetected.Value = false;
-
-                        if(receiveFifo.Count > 0)
+                        lock(fifoLock)
                         {
-                            value = receiveFifo.Dequeue();
+                            // "Cleared by a USART_SR register followed by a read to the USART_DR register."
+                            // We can assume that USART_SR has already been read on the ISR.
+                            idleLineDetected.Value = false;
+
+                            if(receiveFifo.Count > 0)
+                            {
+                                value = receiveFifo.Dequeue();
+                            }
+                            readFifoNotEmpty.Value = receiveFifo.Count > 0;
                         }
-                        readFifoNotEmpty.Value = receiveFifo.Count > 0;
                         Update();
                         return value;
                     }, writeCallback: (_, value) =>
@@ -210,7 +229,10 @@ namespace Antmicro.Renode.Peripherals.UART
                             return;
                         }
                         CharReceived?.Invoke((byte)value);
-                        transmissionComplete.Value = true;
+                        lock(fifoLock)
+                        {
+                            transmissionComplete.Value = true;
+                        }
                         Update();
                     }, name: "DR"
                 )
@@ -288,7 +310,10 @@ namespace Antmicro.Renode.Peripherals.UART
         {
             if(!ct.IsCancellationRequested)
             {
-                idleLineDetected.Value = true;
+                lock(fifoLock)
+                {
+                    idleLineDetected.Value = true;
+                }
                 Update();
             }
         }
@@ -421,6 +446,8 @@ namespace Antmicro.Renode.Peripherals.UART
         private readonly uint frequency;
 
         private readonly Queue<byte> receiveFifo = new Queue<byte>();
+        // Guards receiveFifo and the USART_SR flags, which both the receiver thread and the CPU modify.
+        private readonly object fifoLock = new object();
         private readonly Queue<byte> intermediateReceiveQueue = new Queue<byte>();
 
         private enum OversamplingMode
