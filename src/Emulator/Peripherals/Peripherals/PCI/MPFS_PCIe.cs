@@ -346,7 +346,7 @@ namespace Antmicro.Renode.Peripherals.PCI
         }
 
         private ulong currentAccessAbsoluteAddress;
-        private new readonly DoubleWordRegisterCollection registers;
+        private readonly DoubleWordRegisterCollection registers;
 
         private readonly AddressTranslationTable[] pcieAddressTables = new AddressTranslationTable[NumberOfTranslationTables];
         private readonly AddressTranslationTable[] axiAddressTables = new AddressTranslationTable[NumberOfTranslationTables];

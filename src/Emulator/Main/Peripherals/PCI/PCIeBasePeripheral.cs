@@ -23,7 +23,7 @@ namespace Antmicro.Renode.Peripherals.PCI
         public virtual uint ConfigurationReadDoubleWord(long offset)
         {
             EnsureOffsetIsAligned(ref offset, isWrite: false, PCIeSpace.Configuration);
-            var value = registers.Read(offset);
+            var value = configurationRegisters.Read(offset);
             this.Log(LogLevel.Noisy, "Accessing Configuration space, reading from {0} (0x{1:X}), read 0x{2:X}.", (RegistersCommon)offset, offset, value);
             return value;
         }
@@ -32,12 +32,12 @@ namespace Antmicro.Renode.Peripherals.PCI
         {
             EnsureOffsetIsAligned(ref offset, isWrite: true, PCIeSpace.Configuration);
             this.Log(LogLevel.Noisy, "Accessing Configuration space, writing to {0} (0x{1:X}), value {2:X}.", (RegistersCommon)offset, offset, value);
-            registers.Write(offset, value);
+            configurationRegisters.Write(offset, value);
         }
 
         public virtual void Reset()
         {
-            registers.Reset();
+            configurationRegisters.Reset();
             foreach(var bar in baseAddressRegisters)
             {
                 bar?.Reset();
@@ -289,7 +289,7 @@ namespace Antmicro.Renode.Peripherals.PCI
                 );
             }
 
-            registers = new DoubleWordRegisterCollection(this, registerMap);
+            configurationRegisters = new DoubleWordRegisterCollection(this, registerMap);
 
             PCIeCapabilityStructure = new PCIeCapability(this, deviceType);
             AddCapability(PCIeCapabilitiesOffset, PCIeCapabilityStructure);
@@ -318,7 +318,7 @@ namespace Antmicro.Renode.Peripherals.PCI
                 throw new ConstructionException($"Base address register number at {i} is already registered.");
             }
             baseAddressRegisters[i] = register;
-            registers.AddRegister((long)RegistersCommon.BaseAddressRegister0 + 4 * i, new DoubleWordRegister(this)
+            configurationRegisters.AddRegister((long)RegistersCommon.BaseAddressRegister0 + 4 * i, new DoubleWordRegister(this)
                     .WithValueField(0, 32, changeCallback: (_, value) => baseAddressRegisters[i].Value = (uint)value,
                         valueProviderCallback: _ => baseAddressRegisters[i].Value, name: $"BAR{i}"))
                     .WithWriteCallback((_, value) => parent.RegisterBar(new Range(baseAddressRegisters[i].BaseAddress, baseAddressRegisters[i].RequestedSize), this, i));
@@ -336,7 +336,7 @@ namespace Antmicro.Renode.Peripherals.PCI
             }
             // A dummy BAR, so it cannot be re-added via `AddBaseAddressRegister` and cause conflicts
             baseAddressRegisters[i] = MemoryBaseAddressRegister.DummyMemoryBAR;
-            registers.AddRegister(
+            configurationRegisters.AddRegister(
                 (long)RegistersCommon.BaseAddressRegister0 + 4 * i,
                 new DoubleWordRegister(this)
                     // Hardwired to zero, means that BAR is not supported for this peripheral
@@ -362,11 +362,11 @@ namespace Antmicro.Renode.Peripherals.PCI
             capabilities.Add(initialOffset, capability);
             foreach(var (address, register) in capability.Registers)
             {
-                registers.AddRegister(address + initialOffset, register);
+                configurationRegisters.AddRegister(address + initialOffset, register);
             }
         }
 
-        protected readonly DoubleWordRegisterCollection registers;
+        protected readonly DoubleWordRegisterCollection configurationRegisters;
         protected readonly RegisterMapper configurationMapper;
 
         private byte GetHeaderSpecificFieldValue(IValueRegisterField field, string name)
