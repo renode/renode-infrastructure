@@ -696,7 +696,7 @@ namespace Antmicro.Renode.Peripherals.Memory
             this.NoisyLog("Invalidating memory fragment at 0x{0:X} of size {1} bytes.", start, length);
 
             var registrationPoints = GetRegistrationPoints(busController);
-            foreach(var cpu in machine.GetPeripheralsOfType<TranslationCPU>())
+            foreach(var cpu in busController.GetCPUs().OfType<TranslationCPU>())
             {
                 foreach(var regPoint in registrationPoints)
                 {
