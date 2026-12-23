@@ -435,7 +435,16 @@ public partial class ARM_EthosU85
                 this.ErrorLog("OFM reverse is not supported for elementwise operations");
                 return false;
             }
-            if(GetOfmActivationTranspose(precision) != ActivationTranspose.HWC)
+            var transpose = GetOfmActivationTranspose(precision);
+            if(transpose != ActivationTranspose.HWC
+            && transpose != ActivationTranspose.HCW
+            && transpose != ActivationTranspose.CHW
+            )
+            {
+                this.ErrorLog($"{transpose} output transpose is not supported for elementwise operations");
+                return false;
+            }
+
             {
                 this.ErrorLog("OFM transpose is not supported for elementwise operations");
                 return false;

@@ -282,11 +282,27 @@ public partial class ARM_EthosU85
             break;
         }
 
-        // TODO: Implement transposition of output
-        if(transpose != ActivationTranspose.HWC)
+        switch(transpose)
         {
-            this.ErrorLog("Transposition of output is not supported");
-            return false;
+        case ActivationTranspose.HWC:
+            break;
+        case ActivationTranspose.WHC:
+            (column, row) = (row, column);
+            break;
+        case ActivationTranspose.HCW:
+            (channel, column) = (column, channel);
+            break;
+        case ActivationTranspose.CWH:
+            (channel, row) = (row, channel);
+            break;
+        case ActivationTranspose.CHW:
+            (column, channel, row) = (row, column, channel);
+            break;
+        case ActivationTranspose.WCH:
+            (channel, row, column) = (row, column, channel);
+            break;
+        default:
+            throw new InvalidOperationException($"Reserved transpose: {transpose}");
         }
 
         if(!TryGetElementAddress(FeatureMap.Ofm, row, column, channel, out var address))
