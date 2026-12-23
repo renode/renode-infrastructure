@@ -78,6 +78,95 @@ namespace Antmicro.Renode.Peripherals.Crypto
                 .WithReservedBits(5, 3)
                 .WithValueField(8, 2, out validBytes, name: "VALID_BYTE")
                 .WithReservedBits(10, 22);
+
+            Registers.AesGlobalControl.Define(this, 0x8)
+                .WithTaggedFlag("AES_STR (Start)", 0)
+                .WithTaggedFlag("AES_ECBMODE", 1)
+                .WithTaggedFlag("AES_DECODE", 2)
+                .WithTaggedFlag("AES_EXTPKCS (PKCS Padding)", 3)
+                .WithTag("AES_VALID_BYTE", 4, 2)
+                .WithReservedBits(6, 2)
+                .WithTaggedFlag("KEYLEN", 8)
+                .WithReservedBits(9, 23);
+
+            Registers.AesControl.Define(this, 0x8)
+                .WithReservedBits(0, 1)
+                .WithTaggedFlag("AES_INT_CLR", 1)
+                .WithTaggedFlag("AES_RST", 2)
+                .WithTaggedFlag("AES_READY", 3)
+                .WithTaggedFlag("AES_STA", 4)
+                .WithTaggedFlag("AES_INT_MASK", 5)
+                .WithReservedBits(6, 2)
+                .WithTaggedFlag("AES_WR_REVERSE", 8)
+                .WithTaggedFlag("AES_RD_REVERSE", 9)
+                .WithReservedBits(10, 22);
+
+            Registers.AesInitializationVector.DefineMany(this, count: 4, stepInBytes: sizeof(uint),
+                setup: (register, index) => register.WithTag($"AES_IV_{index} (Initialization Vector)", 0, 32));
+
+            Registers.AesKey.DefineMany(this, count: 8, stepInBytes: sizeof(uint),
+                setup: (register, index) => register.WithTag($"AES_KEY_{index}", 0, 32));
+
+            Registers.AesInput.Define(this)
+                .WithTag("AES_IN", 0, 32);
+
+            Registers.AesOutput.DefineMany(this, count: 4, stepInBytes: sizeof(uint),
+                setup: (register, index) => register.WithTag($"AES_OUT_{index}", 0, 32));
+
+            Registers.AesDataLength.Define(this)
+                .WithTag("AES_DATALEN", 0, 32);
+
+            Registers.DmaControl.Define(this)
+                .WithTaggedFlag("DMA_STR", 0)
+                .WithTaggedFlag("DMA_INT_CLR", 1)
+                .WithTaggedFlag("DMA_RST", 2)
+                .WithReservedBits(3, 1)
+                .WithTaggedFlag("DMA_STA", 4)
+                .WithTaggedFlag("DMA_INT_MASK", 5)
+                .WithTaggedFlag("AES_BYPASS", 6)
+                .WithTaggedFlag("SHA_BYPASS", 7)
+                .WithTaggedFlag("DMA_WR_REVERSE", 8)
+                .WithTaggedFlag("DMA_RD_REVERSE", 9)
+                .WithReservedBits(10, 22);
+
+            Registers.DmaSource.Define(this)
+                .WithTag("DMA_SRC", 0, 16)
+                .WithReservedBits(16, 16);
+
+            Registers.DmaDestination.Define(this)
+                .WithTag("DMA_DST", 0, 16)
+                .WithReservedBits(16, 16);
+
+            Registers.DmaReadLength.Define(this)
+                .WithTag("DMA_RLEN", 0, 32);
+
+            Registers.DmaWriteLength.Define(this)
+                .WithTag("DMA_WLEN", 0, 32);
+
+            Registers.RsaControl.Define(this)
+                .WithTaggedFlag("RSA_STR", 0)
+                .WithTaggedFlag("RSA_INT_CLR", 1)
+                .WithTaggedFlag("RSA_RST", 2)
+                .WithReservedBits(3, 1)
+                .WithTaggedFlag("RSA_STA", 4)
+                .WithTaggedFlag("RSA_INT_MASK", 5)
+                .WithReservedBits(6, 2)
+                .WithTaggedFlag("RSA_WR_REVERSE", 8)
+                .WithTaggedFlag("RSA_RD_REVERSE", 9)
+                .WithTaggedFlag("RSA_MODE", 10)
+                .WithReservedBits(11, 21);
+
+            Registers.RsaMessage.DefineMany(this, count: 96, stepInBytes: sizeof(uint),
+                setup: (register, index) => register.WithTag($"RSA_M_IN_{index} (Message)", 0, 32));
+
+            Registers.RsaExponent.DefineMany(this, count: 96, stepInBytes: sizeof(uint),
+                setup: (register, index) => register.WithTag($"RSA_E_IN_{index} (Exponent)", 0, 32));
+
+            Registers.RsaModulus.DefineMany(this, count: 96, stepInBytes: sizeof(uint),
+                setup: (register, index) => register.WithTag($"RSA_N_IN_{index} (Modulus)", 0, 32));
+
+            Registers.RsaOutput.DefineMany(this, count: 96, stepInBytes: sizeof(uint),
+                setup: (register, index) => register.WithTag($"RSA_OUT_{index}", 0, 32));
         }
 
         private void WriteControl()
@@ -202,6 +291,23 @@ namespace Antmicro.Renode.Peripherals.Crypto
             DataLengthUpper = 0x28,
             DataLength = 0x2C,
             PaddingControl = 0x30,
+            AesGlobalControl = 0x34,
+            AesControl = 0x38,
+            AesInitializationVector = 0x3C,
+            AesKey = 0x4C,
+            AesInput = 0x6C,
+            AesOutput = 0x70,
+            AesDataLength = 0x80,
+            DmaControl = 0x84,
+            DmaSource = 0x88,
+            DmaDestination = 0x8C,
+            DmaReadLength = 0x90,
+            DmaWriteLength = 0x94,
+            RsaControl = 0xFC,
+            RsaMessage = 0x200,
+            RsaExponent = 0x400,
+            RsaModulus = 0x600,
+            RsaOutput = 0x800,
         }
     }
 }
