@@ -538,7 +538,7 @@ public abstract partial class ARM_EthosBase
         NHCWB16 = 1,
     }
 
-    protected enum IfmActivationPrecision
+    protected enum ActivationPrecision
     {
         b8,
         b16,

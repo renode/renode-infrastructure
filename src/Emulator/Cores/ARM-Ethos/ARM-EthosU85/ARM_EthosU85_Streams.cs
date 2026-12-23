@@ -343,7 +343,7 @@ public partial class ARM_EthosU85
 
     protected bool TryGetBlockDepths(bool isDepthwise, out bool input16Bit, out bool isSparse, out uint outputMicroblockDepth, out int inputBlockDepth, out uint inputMicroblockDepth, out uint subKernelBlockSize)
     {
-        input16Bit = BitHelper.GetValue(commandRegisters.IfmPrecision, 2, 2) == (int)IfmActivationPrecision.b16;
+        input16Bit = BitHelper.GetValue(commandRegisters.IfmPrecision, 2, 2) == (int)ActivationPrecision.b16;
         isSparse = BitHelper.GetValue(commandRegisters.WeightFormat, 4, 1) > 0;
 
         outputMicroblockDepth = GetMicroblockDepth();

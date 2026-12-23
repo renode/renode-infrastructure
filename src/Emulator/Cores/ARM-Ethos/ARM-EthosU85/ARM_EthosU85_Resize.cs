@@ -256,16 +256,7 @@ public partial class ARM_EthosU85
             return false;
         }
 
-        var (_, ofmByteLength) = DecodeActivationType(ofmPrecision, isOfm: true);
-        var reverse = GetOfmActivationReverse(ofmPrecision);
-        // write_ofm returns before applying reverse when storage is disabled.
-        if(!Check(ofmStorage == TileStorage.None || reverse == ActivationReverse.None || ofmByteLength != 8,
-                "OFM reverse with 64-bit output is not supported"))
-        {
-            return false;
-        }
-
-        if(!ValidateOutputChannelReverse())
+        if(!ValidateOfm())
         {
             return false;
         }

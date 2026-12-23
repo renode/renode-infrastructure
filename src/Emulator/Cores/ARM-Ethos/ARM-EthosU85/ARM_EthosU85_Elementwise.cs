@@ -445,8 +445,8 @@ public partial class ARM_EthosU85
                 return false;
             }
 
+            if(!ValidateOfm())
             {
-                this.ErrorLog("OFM transpose is not supported for elementwise operations");
                 return false;
             }
         }

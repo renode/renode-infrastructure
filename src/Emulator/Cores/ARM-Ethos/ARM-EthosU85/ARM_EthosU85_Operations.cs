@@ -241,6 +241,9 @@ public partial class ARM_EthosU85
         // U85 TRM write_ofm: record the low bit even when output storage is
         // disabled. Only the OFM has a result flag, it is unspecified for
         // tensors with multiple elements.
+        //
+        // This method is on hot path, therefore all checks here are moved to ValidateOfm which should be called before accessing this method.
+        //
         if(GetOfmStripeDimensions() == (1, 1, 1))
         {
             conditionResultFlag.Value = (value & 1) != 0;
@@ -254,11 +257,6 @@ public partial class ARM_EthosU85
 
         if(storage == TileStorage.Chained)
         {
-            if(reverse != ActivationReverse.None || transpose != ActivationTranspose.HWC)
-            {
-                this.ErrorLog("A chained OFM cannot be reversed or transposed");
-                return false;
-            }
             return TryWriteChainingFifo(commandRegisters.OfmRegion, TruncateToActivationType(value, byteLength, signed));
         }
 
@@ -347,6 +345,11 @@ public partial class ARM_EthosU85
         {
             return false;
         }
+
+        if(!ValidateOfm())
+        {
+            return false;
+        }
         return true;
     }
 
@@ -425,7 +428,109 @@ public partial class ARM_EthosU85
     // U85 TRM write_ofm asserts.
     private bool ValidateOfm()
     {
-        // TODO: Add assertions
+        var blockWidth = commandRegisters.OfmBlkWidthM1 + 1;
+        var blockHeight = commandRegisters.OfmBlkHeightM1 + 1;
+        var blockDepth = commandRegisters.OfmBlkDepthM1 + 1;
+
+        var precision = GetPrecision(FeatureMap.Ofm);
+        var storage = GetActivationStorage(precision);
+        var reverse = GetOfmActivationReverse(precision);
+        var transpose = GetOfmActivationTranspose(precision);
+        var is64bit = BitHelper.GetValue(precision, 1, 2) == (int)ActivationPrecision.b64;
+
+        if(storage == TileStorage.Chained && (reverse != ActivationReverse.None || transpose != ActivationTranspose.HWC))
+        {
+            this.ErrorLog("A chained OFM cannot be reversed or transposed");
+            return false;
+        }
+
+        if(storage == TileStorage.None)
+        {
+            // Don't check further when we skip the storage
+            return true;
+        }
+
+        if(reverse != ActivationReverse.None && transpose != ActivationTranspose.HWC)
+        {
+            this.ErrorLog("OFM cannot be reversed and transposed at once");
+            return false;
+        }
+
+        if(reverse != ActivationReverse.None && is64bit)
+        {
+            this.ErrorLog("OFM reversal is not supported for 64-bit activation precision");
+            return false;
+        }
+
+        if(reverse == ActivationReverse.C)
+        {
+            var microblockDepth = GetMicroblockDepth();
+
+            if(microblockDepth == 0)
+            {
+                return false;
+            }
+            var (_, _, depth) = GetOfmStripeDimensions();
+            if(depth % Math.Max(16, microblockDepth) != 0
+                && (IsNHCWB16Layout(FeatureMap.Ofm) || blockDepth > 16))
+            {
+                this.ErrorLog("OFM channel reverse with a partial microblock requires NHWC and block depth at most 16");
+                return false;
+            }
+        }
+
+        if(IsNHCWB16Layout(FeatureMap.Ofm))
+        {
+            if(transpose == ActivationTranspose.HCW || transpose == ActivationTranspose.CHW)
+            {
+                if(blockWidth % 16 != 0)
+                {
+                    this.ErrorLog("For NHCWB16 output the block dimension mapping to channel must be a multiple of 16");
+                    return false;
+                }
+            }
+            if(transpose == ActivationTranspose.CWH || transpose == ActivationTranspose.WCH)
+            {
+                if(blockHeight % 16 != 0)
+                {
+                    this.ErrorLog("For NHCWB16 output the block dimension mapping to channel must be a multiple of 16");
+                    return false;
+                }
+            }
+        }
+
+        if(!Enum.IsDefined(transpose))
+        {
+            this.ErrorLog($"Selected reserved transpose number: {transpose}");
+            return false;
+        }
+
+        if(transpose != ActivationTranspose.HWC && is64bit)
+        {
+            this.ErrorLog("OFM transposition is not supported for 64-bit activation precision");
+            return false;
+        }
+
+        const int maxBlockHeight = 128;
+        const int maxBlockWidth = 128;
+        const int maxBlockDepth = 1024;
+        var validTranspose = transpose switch
+        {
+            ActivationTranspose.HWC => true,
+            ActivationTranspose.WHC => blockWidth <= maxBlockHeight && blockHeight <= maxBlockWidth,
+            ActivationTranspose.HCW => blockDepth <= maxBlockWidth && blockWidth <= maxBlockDepth,
+            ActivationTranspose.CWH => blockDepth <= maxBlockHeight && blockHeight <= maxBlockDepth,
+            ActivationTranspose.CHW => blockDepth <= maxBlockHeight && blockHeight <= maxBlockWidth && blockWidth <= maxBlockDepth,
+            ActivationTranspose.WCH => blockWidth <= maxBlockHeight && blockDepth <= maxBlockWidth && blockHeight <= maxBlockDepth,
+            _ => throw new UnreachableException("Invalid enum")
+        };
+
+        if(!validTranspose)
+        {
+            this.ErrorLog($"OFM block dimensions ({blockWidth}, {blockHeight}, {blockDepth}) exceed maximum block limits allowed for {transpose} transposition");
+            return false;
+        }
+
         return true;
     }
 
@@ -602,32 +707,6 @@ public partial class ARM_EthosU85
         var (signed, byteLength) = GetElementType(map);
         var bytes = BusController.ReadBytes(address, byteLength);
         value = ReadValue(bytes, 0, byteLength, signed) - GetZeroPoint(map);
-        return true;
-    }
-
-    private bool ValidateOutputChannelReverse()
-    {
-        var precision = commandRegisters.OfmPrecision;
-        var storage = GetActivationStorage(precision);
-        var reverse = GetOfmActivationReverse(precision);
-        if(storage == TileStorage.None || reverse != ActivationReverse.C)
-        {
-            return true;
-        }
-
-        var microblockDepth= GetMicroblockDepth();
-
-        if(microblockDepth == 0)
-        {
-            return false;
-        }
-        var (_, _, depth) = GetOfmStripeDimensions();
-        if(depth % Math.Max(16, microblockDepth) != 0
-            && (IsNHCWB16Layout(FeatureMap.Ofm) || commandRegisters.OfmBlkDepthM1 >= 16))
-        {
-            this.ErrorLog("OFM channel reverse with a partial microblock requires NHWC and block depth at most 16");
-            return false;
-        }
         return true;
     }
 
