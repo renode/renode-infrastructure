@@ -4,7 +4,6 @@
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
-
 using System;
 
 using Antmicro.Renode.Core;
@@ -106,7 +105,7 @@ namespace Antmicro.Renode.Peripherals.Crypto
             started = true;
             done = false;
             expectedWords = ConfiguredWordCount;
-            this.NoisyLog("SHA start: words={0}, upper={1}", dataLength.Value, dataLengthUpper.Value);
+            this.NoisyLog($"SHA start: words={dataLength.Value}, upper={dataLengthUpper.Value}");
             TryFinishHash();
         }
 
@@ -139,7 +138,7 @@ namespace Antmicro.Renode.Peripherals.Crypto
         private void ExposeDigest()
         {
             hash.DoFinal(digest, 0);
-            this.NoisyLog("SHA complete: digest={0}", BitConverter.ToString(digest));
+            this.NoisyLog($"SHA complete: digest={BitConverter.ToString(digest)}");
         }
 
         private byte[] GetInputWithEndianness()
@@ -168,7 +167,7 @@ namespace Antmicro.Renode.Peripherals.Crypto
             var active = done && interruptMask.Value;
             if(IRQ.IsSet != active)
             {
-                this.NoisyLog("SHA IRQ {0}", active ? "set" : "cleared");
+                this.NoisyLog($"SHA IRQ {(active ? "set" : "cleared")}");
             }
             IRQ.Set(active);
         }
