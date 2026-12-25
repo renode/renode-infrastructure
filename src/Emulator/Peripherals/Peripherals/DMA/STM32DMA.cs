@@ -210,7 +210,8 @@ namespace Antmicro.Renode.Peripherals.DMA
                     .WithTaggedFlag("TRBUFF", 20)
                     .WithTag("PBURST", 21, 2)
                     .WithTag("MBURST", 23, 2)
-                    .WithReservedBits(25, 7);
+                    .WithReservedBits(25, 7)
+                    .WithChangeCallback((_, __) => parent.UpdateInterrupts());
 
                 (Registers.StreamNumberOfData + streamOffset).Define(parent)
                     .WithValueField(0, 16, out nrOfData, name: "NDT")
