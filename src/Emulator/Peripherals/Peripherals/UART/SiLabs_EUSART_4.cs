@@ -108,6 +108,7 @@ namespace Antmicro.Renode.Peripherals.UART
             RxFifoLevelRequest.Set(false);
             TxFifoLevelRequest.Set(false);
             RxFifoLevelGpioSignal.Set(false);
+            rxInProgress = false;
 
             registersCollection.Reset();
             UpdateInterrupts();
@@ -147,8 +148,7 @@ namespace Antmicro.Renode.Peripherals.UART
                     break;
                 case BufferState.Ready:
                 case BufferState.Full:
-                    if(Count >= (int)rxWatermark.Value + 1
-                        && !rxInProgress)
+                    if(IsRxFifoLevelReached && !rxInProgress)
                     {
                         rxInProgress = true;
                         RxFifoLevelGpioSignal.Set(true);
@@ -246,7 +246,7 @@ namespace Antmicro.Renode.Peripherals.UART
         protected override void CharWritten()
         {
             var nextBufferState = Count == BufferSize ? BufferState.Full : BufferState.Ready;
-            if(Count >= (int)rxWatermark.Value + 1)
+            if(IsRxFifoLevelReached)
             {
                 rxDataValidInterrupt.Value = true;
                 receiveDataValidFlag.Value = true;
@@ -301,7 +301,14 @@ namespace Antmicro.Renode.Peripherals.UART
         private byte ReadBuffer()
         {
             byte character;
-            bool ret =  TryGetCharacter(out character);
+            bool ret = TryGetCharacter(out character);
+            if(!IsRxFifoLevelReached)
+            {
+                rxDataValidInterrupt.Value = false;
+                receiveDataValidFlag.Value = false;
+                RxFifoLevelRequest.Set(false);
+                UpdateInterrupts();
+            }
             UpdateEm1pRequest();
             return ret ? character : (byte)0;
         }
@@ -391,8 +398,10 @@ namespace Antmicro.Renode.Peripherals.UART
             else
             {
                 TransmitCharacter(data);
+                transferCompleteFlag.Value = true;
                 txCompleteInterrupt.Value = true;
                 UpdateInterrupts();
+                return;
             }
             transferCompleteFlag.Value = true;
         }
@@ -511,7 +520,14 @@ namespace Antmicro.Renode.Peripherals.UART
                     // TX is instantaneous, so the TX FIFO is always below the level threshold and TXFL cannot stay cleared
                     // when we are transmitting data
                     .WithFlag(1, valueProviderCallback: _ => transmitterEnableFlag.Value, name: "TXFLIF")
-                    .WithFlag(2, out rxDataValidInterrupt, name: "RXFLIF")
+                    .WithFlag(2, out rxDataValidInterrupt,
+                        writeCallback: (_, value) =>
+                        {
+                            if(!value && IsRxFifoLevelReached)
+                            {
+                                rxDataValidInterrupt.Value = true;
+                            }
+                        }, name: "RXFLIF")
                     .WithFlag(3, out rxBufferFullInterrupt, name: "RXFULLIF")
                     .WithFlag(4, out rxOverflowInterrupt, name: "RXOFIF")
                     .WithFlag(5, out rxUnderflowInterrupt, name: "RXUFIF")
@@ -612,7 +628,14 @@ namespace Antmicro.Renode.Peripherals.UART
                     .WithReservedBits(20,2)
                     .WithValueField(22, 4, name: "RTSRXFW")
                     .WithReservedBits(26,1)
-                    .WithValueField(27, 4, out rxWatermark, name: "RXFIW")
+                    .WithValueField(27, 4, out rxWatermark, changeCallback: (_, __) =>
+                    {
+                        var levelReached = IsRxFifoLevelReached;
+                        rxDataValidInterrupt.Value = levelReached;
+                        receiveDataValidFlag.Value = levelReached;
+                        RxFifoLevelRequest.Set(levelReached);
+                        UpdateInterrupts();
+                    }, name: "RXFIW")
                     .WithReservedBits(31,1)
                     .WithChangeCallback((_, __) => UpdateEm1pRequest())
                 },
@@ -698,6 +721,7 @@ namespace Antmicro.Renode.Peripherals.UART
                         if(newValue)
                         {
                             transmitterEnableFlag.Value = false;
+                            UpdateInterrupts();
                             UpdateEm1pRequest();
                         }
                     }, name: "TXDIS")
@@ -734,7 +758,7 @@ namespace Antmicro.Renode.Peripherals.UART
                     .WithFlag(3, name: "RXBLOCK")
                     .WithFlag(4, name: "TXTRI")
                     .WithFlag(5, out transferCompleteFlag, FieldMode.Read, name: "TXC")
-                    .WithFlag(6, name: "TXFL")
+                    .WithFlag(6, FieldMode.Read, valueProviderCallback: _ => true, name: "TXFL")
                     .WithFlag(7, out receiveDataValidFlag, FieldMode.Read, name: "RXFL")
                     .WithFlag(8, FieldMode.Read, valueProviderCallback: _ => Count == BufferSize, name: "RXFULL")
                     .WithReservedBits(9,3)
@@ -801,9 +825,11 @@ namespace Antmicro.Renode.Peripherals.UART
         // wake-up enable is set: the receive FIFO holds RXFIW + 1 frames, or the transmitter
         // is enabled. TXFL stays set once the FIFO has space, so the transmit wake-up is gated
         // on the transmitter instead, and CLEARTX drops it until the next TXEN.
+        private bool IsRxFifoLevelReached => Count >= (int)rxWatermark.Value + 1;
+
         private bool TxDmaWakeupActive => isEnabled && transmitterEnableFlag.Value && !txWakeupCleared && TxFifoLevelRequest.IsSet;
 
-        private bool Em1pRequestActive => (rxDmaWakeUp.Value && Count >= (int)rxWatermark.Value + 1)
+        private bool Em1pRequestActive => (rxDmaWakeUp.Value && IsRxFifoLevelReached)
             || (txDmaWakeUp.Value && TxDmaWakeupActive);
 
         private BufferState bufferState;
