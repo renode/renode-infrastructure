@@ -172,6 +172,7 @@ namespace Antmicro.Renode.Peripherals.DMA
         private void Write<T>(DoubleWordRegisterCollection registersCollection, string regionName, long offset, uint value)
         where T : struct, IComparable, IFormattable
         {
+            TrySyncTime();
             Machine.ClockSource.ExecuteInLock(delegate
             {
                 long internal_offset = offset;
@@ -443,6 +444,7 @@ namespace Antmicro.Renode.Peripherals.DMA
 
         private void ExitHostClockGate()
         {
+            TrySyncTime();
             Machine.ClockSource.ExecuteInLock(delegate
             {
                 hostClocksGated = false;
@@ -452,6 +454,16 @@ namespace Antmicro.Renode.Peripherals.DMA
                     channel.ResumeHeldTransfer();
                 }
             });
+        }
+
+        private bool TrySyncTime()
+        {
+            if(Machine.TryGetCurrentCPU(out var cpu) && cpu.OnPossessedThread)
+            {
+                cpu.SyncTime();
+                return true;
+            }
+            return false;
         }
 
         private TimeInterval GetTime() => Machine.LocalTimeSource.ElapsedVirtualTime;
