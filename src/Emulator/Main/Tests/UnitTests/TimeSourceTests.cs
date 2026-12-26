@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -732,6 +733,91 @@ namespace UnitTests
             }
         }
 
+        [Test]
+        public void ShouldKeepBlockingEventSetWhenSinkBecomesActiveWhileBlocking()
+        {
+            // In each attempt the sink reports back and goes inactive, so the source, granting the next interval, finds it
+            // inactive, enters the blocked state and resets its blocking event; then the sink becomes active again, which sets
+            // the event. An activation that comes between the source's check of `SinkSideActive` and the reset must not be
+            // lost: while the sink is active the event has to be set, or every blocked iteration of the source waits for the
+            // whole timeout of `WaitIfBlocked`. The activation lands in that window only by chance, so the sink makes many
+            // attempts, each one a random delay after the source has entered the wait phase of the new grant. An attempt
+            // that finds the source already done with that phase activates the sink at once.
+            const int maxAttempts = 2000;
+            const int maxActivationSpinIterations = 64;
+            var attemptsTimeLimit = TimeSpan.FromSeconds(5);
+            var hangTimeLimit = TimeSpan.FromSeconds(60);
+
+            using(var timeSource = new MasterTimeSource { Quantum = TimeInterval.FromTicks(10), AdvanceImmediately = true })
+            {
+                var timeSink = new PassiveTimeSink();
+                timeSource.RegisterSink(timeSink);
+                var handle = timeSink.TimeHandle;
+                var blockingEvent = (ManualResetEvent)GetInstanceField(typeof(TimeSourceBase), timeSource, "blockingEvent");
+                var blockedIterations = 0L;
+                timeSource.BlockHook += () => Interlocked.Increment(ref blockedIterations);
+                var random = new Random(0);
+                var attempts = 0;
+                var eventFoundReset = 0;
+                var hasGrant = false;
+
+                handle.SinkSideActive = true;
+                timeSource.Start();
+                var stopwatch = Stopwatch.StartNew();
+                try
+                {
+                    // The handle gets its first grant after the source activates it
+                    while(!handle.RequestTimeInterval(out var _))
+                    {
+                        Assert.Less(stopwatch.Elapsed, hangTimeLimit, "The source did not grant any time");
+                        Thread.Yield();
+                    }
+                    hasGrant = true;
+
+                    for(; attempts < maxAttempts && stopwatch.Elapsed < attemptsTimeLimit; attempts++)
+                    {
+                        // The source has granted or unblocked the handle and waits for it to report back, so it does not
+                        // touch the event until then
+                        if(!blockingEvent.WaitOne(0))
+                        {
+                            eventFoundReset++;
+                        }
+                        var syncPoints = timeSource.NumberOfSyncPoints;
+                        var blockedIterationsBefore = Interlocked.Read(ref blockedIterations);
+                        handle.ReportBackAndContinue(TimeInterval.Empty);
+                        hasGrant = false;
+                        handle.SinkSideActive = false;
+
+                        while(Interlocked.Read(ref blockedIterations) == blockedIterationsBefore)
+                        {
+                            if(timeSource.NumberOfSyncPoints != syncPoints && timeSource.State == TimeSourceState.WaitingForReportBack)
+                            {
+                                Thread.SpinWait(random.Next(maxActivationSpinIterations));
+                                break;
+                            }
+                            Assert.Less(stopwatch.Elapsed, hangTimeLimit, "The source did not get to the next grant");
+                            Thread.SpinWait(1);
+                        }
+                        handle.SinkSideActive = true;
+
+                        hasGrant = handle.RequestTimeInterval(out var _);
+                        Assert.IsTrue(hasGrant, "The source did not grant time to the active handle");
+                    }
+                }
+                finally
+                {
+                    // The source waits for a sink that holds a grant, so the sink reports back before the source stops
+                    if(hasGrant)
+                    {
+                        handle.ReportBackAndContinue(TimeInterval.Empty);
+                    }
+                    handle.SinkSideActive = false;
+                    timeSource.Stop();
+                }
+                Assert.AreEqual(0, eventFoundReset, $"The blocking event was found reset while the sink was active in {eventFoundReset} of {attempts} attempts");
+            }
+        }
+
         [Test, Repeat(5)]
         public void ShouldRecordAndPlayEvents()
         {
@@ -800,6 +886,12 @@ namespace UnitTests
             var t2 = Task.Factory.StartNew(b);
 
             Task.WaitAll(t1, t2);
+        }
+
+        private static object GetInstanceField(Type type, object instance, string fieldName)
+        {
+            var field = type.GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            return field?.GetValue(instance) ?? throw new AssertionException($"Expected a value for {type.Name}.{fieldName}.");
         }
 
         private class MoreComplicatedTimeSink : IdentifiableObject, ITimeSink, IDisposable
@@ -964,6 +1056,12 @@ namespace UnitTests
             private TimeHandle handle;
             private readonly double performance;
             private readonly Func<SimpleTimeSink, TimeHandle, TimeInterval, bool> action;
+        }
+
+        // A sink whose time handle is driven directly by the test thread
+        private class PassiveTimeSink : ITimeSink
+        {
+            public TimeHandle TimeHandle { get; set; }
         }
 
         private class PeripheralMock : IBytePeripheral
