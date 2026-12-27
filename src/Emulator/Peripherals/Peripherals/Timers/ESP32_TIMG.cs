@@ -26,6 +26,22 @@ namespace Antmicro.Renode.Peripherals.Timers
                 ESP32Generation.ESP32S3 => typeof(RegistersESP32S3),
                 _ => throw new ConstructionException($"{generation} is not supported by this model"),
             });
+            // The clocks of the calibration: RC_SLOW, and RC_FAST / 256 as rcFastCalibrationFrequency /
+            // rcFastCalibrationDivider. The ESP32-S2 has its own (ESP-IDF
+            // components/soc/esp32s2/include/soc/clk_tree_defs.h): RC_SLOW at 90 kHz, at which ESP32_RTC_CNTL counts its
+            // RTC timer, and RC_FAST at 8.5 MHz, divided by 256 exactly; the other generations keep 136 kHz and 68359 Hz.
+            if(generation == ESP32Generation.ESP32S2)
+            {
+                rcSlowFrequency = RcSlowFrequencyESP32S2;
+                rcFastCalibrationFrequency = RcFastFrequencyESP32S2;
+                rcFastCalibrationDivider = RcFastDividerESP32S2;
+            }
+            else
+            {
+                rcSlowFrequency = RcSlowFrequency;
+                rcFastCalibrationFrequency = RcFastDividedFrequency;
+                rcFastCalibrationDivider = 1;
+            }
             DefineRegisters();
         }
 
@@ -79,20 +95,22 @@ namespace Antmicro.Renode.Peripherals.Timers
         private void Calibrate()
         {
             ulong clockFrequency;
+            ulong clockDivider = 1;
             switch(clockSelect.Value)
             {
             case 1:
-                clockFrequency = RcFastDividedFrequency;
+                clockFrequency = rcFastCalibrationFrequency;
+                clockDivider = rcFastCalibrationDivider;
                 break;
             case 2:
                 clockFrequency = Xtal32kFrequency;
                 break;
             default:
-                clockFrequency = RcSlowFrequency;
+                clockFrequency = rcSlowFrequency;
                 break;
             }
             // The hardware counts crystal cycles over `maxCycles` periods of the selected clock.
-            calibrationValue = (uint)((maxCycles.Value * xtalFrequency / clockFrequency) & CalibrationValueMask);
+            calibrationValue = (uint)((maxCycles.Value * xtalFrequency * clockDivider / clockFrequency) & CalibrationValueMask);
         }
 
         private uint calibrationValue;
@@ -101,11 +119,17 @@ namespace Antmicro.Renode.Peripherals.Timers
 
         private readonly ESP32Generation generation;
         private readonly ulong xtalFrequency;
+        private readonly ulong rcSlowFrequency;
+        private readonly ulong rcFastCalibrationFrequency;
+        private readonly ulong rcFastCalibrationDivider;
         private readonly RegisterMapper generationMapper;
 
         private const ulong RcSlowFrequency = 136000;
         private const ulong RcFastDividedFrequency = 68359; // RC_FAST divided by 256
         private const ulong Xtal32kFrequency = 32768;
+        private const ulong RcSlowFrequencyESP32S2 = 90000;
+        private const ulong RcFastFrequencyESP32S2 = 8500000;
+        private const ulong RcFastDividerESP32S2 = 256;
         private const ulong CalibrationValueMask = 0x1FFFFFF;
 
         // Shared
