@@ -53,6 +53,7 @@ namespace Antmicro.Renode.Peripherals.Network
             txFrameState.Reset();
             rxFifo.Clear();
             rxFifoSize = 0;
+            IRQ.Unset();
         }
 
         public void WriteDoubleWord(long offset, uint value)
