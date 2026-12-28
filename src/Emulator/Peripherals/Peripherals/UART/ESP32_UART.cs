@@ -5,15 +5,33 @@
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System;
 using System.Collections.Generic;
 
 using Antmicro.Renode.Core;
 using Antmicro.Renode.Core.Structure.Registers;
 using Antmicro.Renode.Logging;
 using Antmicro.Renode.Peripherals.Bus;
+using Antmicro.Renode.Peripherals.Timers;
+using Antmicro.Renode.Time;
 
 namespace Antmicro.Renode.Peripherals.UART
 {
+    // The registers are laid out as on the ESP32-S3. The ESP32-C3 has them at the same offsets, but its CONF1 has 9-bit
+    // thresholds and its RX_TOUT_THRHD sits at bits 25:16 of MEM_CONF.
+    //
+    // IRQ is a level, high while a bit of INT_ST, INT_RAW masked with INT_ENA, is set. Four raw interrupts are raised,
+    // as the "UART Controller" chapter of the TRMs describes them:
+    // - RXFIFO_FULL while the receive FIFO holds more bytes than RXFIFO_FULL_THRHD;
+    // - TXFIFO_EMPTY while the transmit FIFO holds fewer bytes than TXFIFO_EMPTY_THRHD. Transmission is immediate, so
+    //   the transmit FIFO is always empty and TXFIFO_EMPTY is raised whenever TXFIFO_EMPTY_THRHD is not 0, after a
+    //   reset too;
+    // - TX_DONE after each byte written to FIFO, which is transmitted at once;
+    // - RXFIFO_TOUT once the receiver has been idle for RX_TOUT_THRHD bit times at BaudRate after the last byte it
+    //   received, if RX_TOUT_EN is set and the receive FIFO is not empty by then. RX_TOUT_EN and RX_TOUT_THRHD are
+    //   taken at each received byte; clearing RX_TOUT_EN cancels a pending timeout.
+    // INT_CLR clears raw interrupts, but RXFIFO_FULL and TXFIFO_EMPTY are raised again at once while their condition
+    // holds; TX_DONE and RXFIFO_TOUT stay cleared until the next transmitted byte or receiver timeout.
     [AllowedTranslations(AllowedTranslation.ByteToDoubleWord)]
     public class ESP32_UART : UARTBase, IDoubleWordPeripheral, IKnownSize
     {
@@ -22,11 +40,15 @@ namespace Antmicro.Renode.Peripherals.UART
             IRQ = new GPIO();
             interruptRawStatuses = new bool[InterruptsCount];
             interruptMasks = new bool[InterruptsCount];
+            // Counts nanoseconds of the receiver's idle time
+            rxTimeoutTimer = new LimitTimer(machine.ClockSource, TimeInterval.TicksPerSecond, this, "rxTimeout", limit: 1,
+                direction: Direction.Ascending, workMode: WorkMode.OneShot, eventEnabled: true);
+            rxTimeoutTimer.LimitReached += OnRxTimeout;
 
             var registersMap = new Dictionary<long, DoubleWordRegister>
             {
                 {(long)Registers.Fifo, new DoubleWordRegister(this)
-                    .WithValueField(0, 8, writeCallback: (_, value) => this.TransmitCharacter((byte)value),
+                    .WithValueField(0, 8, writeCallback: (_, value) => TransmitByte((byte)value),
                         valueProviderCallback: _ => {
                             if(!TryGetCharacter(out var character))
                             {
@@ -45,6 +67,10 @@ namespace Antmicro.Renode.Peripherals.UART
                     .WithFlags(0, 20, FieldMode.Read, valueProviderCallback: (interrupt, _) => interruptRawStatuses[interrupt])
                     .WithReservedBits(20, 12)
                 },
+                {(long)Registers.MaskedInterruptStatus, new DoubleWordRegister(this)
+                    .WithFlags(0, 20, FieldMode.Read, valueProviderCallback: (interrupt, _) => interruptRawStatuses[interrupt] && interruptMasks[interrupt])
+                    .WithReservedBits(20, 12)
+                },
                 {(long)Registers.InterruptEnable, new DoubleWordRegister(this)
                     .WithFlags(0, 20, changeCallback: (interrupt, _, newValue) => { interruptMasks[interrupt] = newValue; UpdateInterrupts(); })
                     .WithReservedBits(20, 12)
@@ -54,11 +80,11 @@ namespace Antmicro.Renode.Peripherals.UART
                     .WithReservedBits(20, 12)
                 },
                 {(long)Registers.Status, new DoubleWordRegister(this)
-                    .WithTag("RXFIFO_CNT", 0, 10)
+                    .WithValueField(0, 10, FieldMode.Read, valueProviderCallback: _ => RxFifoCount, name: "RXFIFO_CNT")
                     .WithTaggedFlag("UART_DSRN", 13)
                     .WithFlag(14, FieldMode.Read, valueProviderCallback: (_) => true, name: "UART_CTSN")
                     .WithFlag(15, FieldMode.Read, valueProviderCallback: (_) => true, name: "UART_RXD")
-                    .WithTag("TXFIFO_CNT", 16, 10)
+                    .WithValueField(16, 10, FieldMode.Read, valueProviderCallback: _ => TxFifoCount, name: "TXFIFO_CNT")
                     .WithFlag(29, FieldMode.Read, valueProviderCallback: (_) => true, name: "UART_DTRN")
                     .WithFlag(30, FieldMode.Read, valueProviderCallback: (_) => true, name: "UART_RTSN")
                     .WithFlag(31, FieldMode.Read, valueProviderCallback: (_) => true, name: "UART_TXD")
@@ -73,13 +99,31 @@ namespace Antmicro.Renode.Peripherals.UART
                     .WithTaggedFlag("UART_ERR_WR_MASK", 26)
                     .WithTaggedFlag("UART_AUTOBAUD_EN", 27)
                 },
-                {(long)Registers.Config1, new DoubleWordRegister(this)
-                    .WithTag("RXFIFO_FULL_THRHD", 0, 10) // It will produce rxfifo_full_int interrupt when receiver receives more data than this register value.
-                    .WithTag("TXFIFO_EMPTY_THRHD", 10, 10) // It will produce txfifo_empty_int interrupt when the data amount in Tx-FIFO is less than this register value.
+                {(long)Registers.Config1, new DoubleWordRegister(this, Config1ResetValue)
+                    .WithValueField(0, 10, out rxFifoFullThreshold, name: "RXFIFO_FULL_THRHD") // It will produce rxfifo_full_int interrupt when receiver receives more data than this register value.
+                    .WithValueField(10, 10, out txFifoEmptyThreshold, name: "TXFIFO_EMPTY_THRHD") // It will produce txfifo_empty_int interrupt when the data amount in Tx-FIFO is less than this register value.
                     .WithTaggedFlag("DIS_RX_DAT_OVF", 20) // Disable UART Rx data overflow detect.
                     .WithTaggedFlag("RX_TOUT_FLOW_DIS", 21) // Set this bit to stop accumulating idle_cnt when hardware flow control works.
                     .WithTaggedFlag("RX_FLOW_EN", 22) // This is the flow enable bit for UART receiver.
-                    .WithTaggedFlag("RX_TOUT_EN", 23) // This is the enble bit for uart receiver's timeout function.
+                    .WithFlag(23, out rxTimeoutEnabled, name: "RX_TOUT_EN") // This is the enble bit for uart receiver's timeout function.
+                    .WithWriteCallback((_, __) =>
+                    {
+                        if(!rxTimeoutEnabled.Value)
+                        {
+                            rxTimeoutTimer.Enabled = false;
+                        }
+                        UpdateInterrupts();
+                    })
+                },
+                {(long)Registers.ThresholdAndAllocation, new DoubleWordRegister(this, MemConfResetValue)
+                    .WithReservedBits(0, 1)
+                    .WithTag("RX_SIZE", 1, 3)
+                    .WithTag("TX_SIZE", 4, 3)
+                    .WithTag("RX_FLOW_THRHD", 7, 10)
+                    .WithValueField(17, 10, out rxTimeoutThreshold, name: "RX_TOUT_THRHD") // The idle time, in bit times, after which the receiver raises rxfifo_tout_int.
+                    .WithTaggedFlag("MEM_FORCE_PD", 27)
+                    .WithTaggedFlag("MEM_FORCE_PU", 28)
+                    .WithReservedBits(29, 3)
                 },
                 {(long)Registers.EdgeChangeCount, new DoubleWordRegister(this)
                     .WithTag("RXD_EDGE_CNT", 0, 10) // This register stores the count of rxd edge change. It is used in baud rate-detect process.
@@ -105,6 +149,7 @@ namespace Antmicro.Renode.Peripherals.UART
             };
 
             registers = new DoubleWordRegisterCollection(this, registersMap);
+            UpdateInterrupts();
         }
 
         public uint ReadDoubleWord(long offset)
@@ -114,8 +159,11 @@ namespace Antmicro.Renode.Peripherals.UART
 
         public override void Reset()
         {
-            base.Reset();
             registers.Reset();
+            Array.Clear(interruptRawStatuses, 0, interruptRawStatuses.Length);
+            Array.Clear(interruptMasks, 0, interruptMasks.Length);
+            rxTimeoutTimer.Reset();
+            base.Reset();
             UpdateInterrupts();
         }
 
@@ -132,15 +180,45 @@ namespace Antmicro.Renode.Peripherals.UART
 
         public override Parity ParityBit => Parity.None;
 
-        public override uint BaudRate => 115200;
+        public override uint BaudRate => FixedBaudRate;
 
         protected override void CharWritten()
         {
+            RestartRxTimeout();
             UpdateInterrupts();
         }
 
         protected override void QueueEmptied()
         {
+            UpdateInterrupts();
+        }
+
+        private void TransmitByte(byte value)
+        {
+            TransmitCharacter(value);
+            interruptRawStatuses[(int)Interrupts.TxDone] = true;
+            UpdateInterrupts();
+        }
+
+        private void RestartRxTimeout()
+        {
+            rxTimeoutTimer.Enabled = false;
+            if(!rxTimeoutEnabled.Value || rxTimeoutThreshold.Value == 0)
+            {
+                return;
+            }
+            rxTimeoutTimer.Value = 0;
+            rxTimeoutTimer.Limit = rxTimeoutThreshold.Value * TimeInterval.TicksPerSecond / BaudRate;
+            rxTimeoutTimer.Enabled = true;
+        }
+
+        private void OnRxTimeout()
+        {
+            if(Count == 0)
+            {
+                return;
+            }
+            interruptRawStatuses[(int)Interrupts.ReceiverTimeout] = true;
             UpdateInterrupts();
         }
 
@@ -153,10 +231,21 @@ namespace Antmicro.Renode.Peripherals.UART
 
         private void UpdateInterrupts()
         {
+            if(RxFifoCount > rxFifoFullThreshold.Value)
+            {
+                interruptRawStatuses[(int)Interrupts.RxFifoFull] = true;
+            }
+            if(TxFifoCount < txFifoEmptyThreshold.Value)
+            {
+                interruptRawStatuses[(int)Interrupts.TxFifoEmpty] = true;
+            }
             bool flag = MaskedInterruptStatus != 0;
             this.Log(LogLevel.Debug, "Setting IRQ to {0}", flag);
             IRQ.Set(flag);
         }
+
+        // The receive queue is not bounded by the size of the FIFO, so the count saturates at the field's maximum
+        private ulong RxFifoCount => (ulong)Math.Min(Count, RxFifoCountMax);
 
         private uint InterruptMask => Renode.Utilities.BitHelper.GetValueFromBitsArray(interruptMasks);
 
@@ -167,8 +256,21 @@ namespace Antmicro.Renode.Peripherals.UART
         private readonly bool[] interruptMasks;
         private readonly bool[] interruptRawStatuses;
         private readonly DoubleWordRegisterCollection registers;
+        private readonly LimitTimer rxTimeoutTimer;
+        private readonly IValueRegisterField rxFifoFullThreshold;
+        private readonly IValueRegisterField txFifoEmptyThreshold;
+        private readonly IValueRegisterField rxTimeoutThreshold;
+        private readonly IFlagRegisterField rxTimeoutEnabled;
 
         private const uint InterruptsCount = 20;
+        private const uint FixedBaudRate = 115200;
+        private const int RxFifoCountMax = 0x3FF;
+        // Transmission is immediate, so the transmit FIFO never holds data
+        private const ulong TxFifoCount = 0;
+        // RXFIFO_FULL_THRHD and TXFIFO_EMPTY_THRHD are 0x60
+        private const uint Config1ResetValue = 0x18060;
+        // RX_SIZE and TX_SIZE are 1 (128 bytes each), RX_TOUT_THRHD is 10
+        private const uint MemConfResetValue = 0x140012;
 
         private enum Interrupts
         {
@@ -184,9 +286,9 @@ namespace Antmicro.Renode.Peripherals.UART
             SWFlowXON,
             SWFlowXOFF,
             GlitchDetected,
+            TxBreakDone,
+            TxBreakIdleDone,
             TxDone,
-            TxIdleDone,
-            TxSentAllData,
             RS485ParityError,
             RS485DataFrameError,
             RS485Clash,
