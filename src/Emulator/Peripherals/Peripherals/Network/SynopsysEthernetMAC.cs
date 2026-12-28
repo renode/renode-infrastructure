@@ -589,10 +589,10 @@ namespace Antmicro.Renode.Peripherals.Network
                  * Skipped: DMAMFBOCR .. DMARSWTR
                  */
                  {(long)Registers.DMACurrentHostTransmitDescriptor, new DoubleWordRegister(this, 0x0)
-                    .WithValueField(0, 32, name: "DMACHR.HTDAP (Host transmit descriptor address pointer)", valueField: out dmaCurrentReceiveDescriptorAddress)
+                    .WithValueField(0, 32, name: "DMACHR.HTDAP (Host transmit descriptor address pointer)", valueField: out dmaCurrentTransmitDescriptorAddress)
                  },
                  {(long)Registers.DMACurrentHostReceiveDescriptor, new DoubleWordRegister(this, 0x0)
-                    .WithValueField(0, 32, name: "DMACHR.HRDAP (Host receive descriptor address pointer)", valueField: out dmaCurrentTransmitDescriptorAddress)
+                    .WithValueField(0, 32, name: "DMACHR.HRDAP (Host receive descriptor address pointer)", valueField: out dmaCurrentReceiveDescriptorAddress)
                  },
                  {(long)Registers.DMACurrentHostTransmitBufferAddress, new DoubleWordRegister(this, 0x0)
                     .WithValueField(0, 32, name: "DMACHR.HTBAP (Host transmit buffer address pointer)")
