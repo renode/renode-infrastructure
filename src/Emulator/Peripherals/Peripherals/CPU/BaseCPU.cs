@@ -48,6 +48,7 @@ namespace Antmicro.Renode.Peripherals.CPU
         {
             isAborted = false;
             Pause();
+            skipInstructions = 0;
             EmulationState = EmulationCPUState.InReset;
         }
 
