@@ -382,7 +382,8 @@ namespace Antmicro.Renode.Utilities
             {
                 try
                 {
-                    socket = server.Accept();
+                    // On macOS closing a socket doesn't interrupt a blocking `Accept`, so `Stop` would hang.
+                    socket = server.AcceptAsync().GetAwaiter().GetResult();
                     stream = new NetworkStream(socket);
                 }
                 catch(SocketException)
