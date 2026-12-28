@@ -85,7 +85,17 @@ public class USB_UART : USBHost, IUART, IExternal
     private async Chain DeviceEnumeratedInner(IUSBConnection conn)
     {
         var ep0 = conn.ConnectEndpointSetup(0);
+        if(ep0 == null)
+        {
+            this.WarningLog("Failed to access device EP0");
+            return;
+        }
         var (_, descs) = await ep0.ReadConfigurationDescriptor(0, maxPacketSize);
+        if(descs == null)
+        {
+            this.WarningLog("Failed to read device descriptors");
+            return;
+        }
 
         var (controlIface, cdcDescriptors) = IDescriptor.EnumerateInterfaceDescriptors(descs)
             .Where(item => item.Item1.Class == (byte)USBClassCode.CommunicationsCDCControl)
