@@ -148,5 +148,20 @@ namespace Antmicro.Renode.UnitTests
             mockClockSource.AdvanceBySeconds(10);
             Assert.IsTrue(ticked);
         }
+
+        [TestCase(Direction.Ascending, 0UL, 1UL)]
+        [TestCase(Direction.Descending, 10UL, 9UL)]
+        public void ShouldCountWholeTicksAfterResettingValue(Direction direction, ulong initialValue, ulong nextValue)
+        {
+            var mockClockSource = new MockClockSource();
+            var timer = new LimitTimer(mockClockSource, 1000, null, String.Empty, 10, direction, true);
+            mockClockSource.AdvanceByMicroseconds(1500);
+            timer.ResetValue();
+
+            mockClockSource.AdvanceByMicroseconds(999);
+            Assert.AreEqual(initialValue, timer.Value, "The first tick is shorter than its period.");
+            mockClockSource.AdvanceByMicroseconds(1);
+            Assert.AreEqual(nextValue, timer.Value, "The first tick is longer than its period.");
+        }
     }
 }
