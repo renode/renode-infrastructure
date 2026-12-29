@@ -744,7 +744,7 @@ namespace Antmicro.Renode.Time
             var result = handle.Value.WaitUntilDone(out var usedInterval);
             if(!result.IsDone)
             {
-                EnterBlockedState(!handle.Value.SinkSideActive);
+                EnterBlockedState(handle.Value);
             }
 
             using(sync.HighPriority)
@@ -754,17 +754,26 @@ namespace Antmicro.Renode.Time
         }
 
         /// <summary>
-        /// Sets blocking event to true.
+        /// Marks the execution as blocked and resets the blocking event if the sink of the blocking handle is inactive.
         /// </summary>
-        /// <param name="waitForEvent">Describes if we should block until external event</param>
-        private void EnterBlockedState(bool waitForEvent)
+        /// <param name="handle">The handle that did not finish its execution</param>
+        private void EnterBlockedState(TimeHandle handle)
         {
             isBlocked = true;
             // The blocking event is by default in the `set` state.
-            // It enters the `unset` state only temporarily between calls to `EnterBlockedState` (with the wait for event flag set) and `ReportHandleActive`.
-            if(waitForEvent)
+            // It enters the `unset` state only temporarily between calls to `EnterBlockedState` (with the sink of the handle inactive) and `ReportHandleActive`.
+            if(!handle.SinkSideActive)
             {
                 blockingEvent.Reset();
+                // The sink may have become active between the check above and the reset, its `ReportHandleActive` setting the event
+                // before the reset undid it. Without a second check the event would stay reset while the sink runs, and every
+                // `WaitIfBlocked` would wait for its whole timeout. The sink writes `SinkSideActive` before it calls
+                // `ReportHandleActive`, and `Set` and `Reset` are serialized by the event, so if the `Set` came before the `Reset`,
+                // the read below sees that write.
+                if(handle.SinkSideActive)
+                {
+                    blockingEvent.Set();
+                }
             }
         }
 
