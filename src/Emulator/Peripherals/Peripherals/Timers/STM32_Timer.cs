@@ -268,6 +268,12 @@ namespace Antmicro.Renode.Peripherals.Timers
                         {
                             return;
                         }
+                        // An update event transfers the preloaded ARR to the shadow register.
+                        // With ARR = 0 the counter is blocked, so the limit is left alone.
+                        if(autoReloadValue > 0)
+                        {
+                            Limit = autoReloadValue;
+                        }
                         if(Direction == Direction.Ascending)
                         {
                             Value = 0;
