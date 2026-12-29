@@ -12,6 +12,7 @@ using Antmicro.Renode.Core;
 using Antmicro.Renode.Exceptions;
 using Antmicro.Renode.Peripherals.CPU;
 using Antmicro.Renode.Time;
+using Antmicro.Renode.Utilities;
 
 namespace Antmicro.Renode.Peripherals.Timers
 {
@@ -82,11 +83,9 @@ namespace Antmicro.Renode.Peripherals.Timers
         {
             clockSource.ExchangeClockEntryWith(OnLimitReached, oldEntry =>
             {
-                if(oldEntry.Direction == Direction.Ascending)
-                {
-                    return oldEntry.With(value: 0);
-                }
-                return oldEntry.With(value: oldEntry.Period);
+                var newEntry = oldEntry.With(value: oldEntry.Direction == Direction.Ascending ? 0 : oldEntry.Period);
+                newEntry.ValueResiduum = Fraction.Zero;
+                return newEntry;
             });
 
             RequestReturnOnCurrentCpu();
