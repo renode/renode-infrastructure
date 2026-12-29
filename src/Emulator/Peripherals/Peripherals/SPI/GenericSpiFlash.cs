@@ -4,6 +4,7 @@
 // This file is licensed under the MIT License.
 // Full license text is available in 'licenses/MIT.txt'.
 //
+using System;
 using System.Collections.Generic;
 
 using Antmicro.Renode.Core;
@@ -95,6 +96,11 @@ namespace Antmicro.Renode.Peripherals.SPI
                 this.Log(LogLevel.Warning, "Transmission finished in the unexpected state: {0}", currentOperation.State);
                 break;
             }
+            // A program reports the bytes it wrote once its transfer ends and their number is known
+            if(currentOperation.Operation == DecodedOperation.OperationType.Program && enable.Value && currentOperation.CommandBytesHandled > 0)
+            {
+                MemoryChanged?.Invoke(currentOperation.ExecutionAddress, currentOperation.CommandBytesHandled);
+            }
             // If an operation has at least 1 data byte or more than 0 address bytes,
             // we can clear the write enable flag only when we are finishing a transmission.
             switch(currentOperation.Operation)
@@ -156,6 +162,11 @@ namespace Antmicro.Renode.Peripherals.SPI
         public MappedMemory UnderlyingMemory => underlyingMemory;
 
         public byte[] SFDPSignature { get; set; }
+
+        // Raised with the offset and the length of the range of the underlying memory a program or an erase wrote,
+        // for models that keep a copy of the memory, e.g. a cache: by an erase as it runs, by a program when its
+        // transfer ends
+        public event Action<long, long> MemoryChanged;
 
         protected virtual void PrepareSFDPSignature()
         {
@@ -702,6 +713,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 return;
             }
             underlyingMemory.ZeroAll();
+            MemoryChanged?.Invoke(0, underlyingMemory.Size);
         }
 
         private void EraseDie()
@@ -720,6 +732,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 segment[i] = EmptySegment;
             }
             underlyingMemory.WriteBytes((long)range.StartAddress, segment);
+            MemoryChanged?.Invoke((long)range.StartAddress, (long)range.Size);
         }
 
         private void EraseSegment(int segmentSize)
