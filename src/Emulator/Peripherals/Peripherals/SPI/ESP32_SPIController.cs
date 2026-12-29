@@ -23,6 +23,8 @@ namespace Antmicro.Renode.Peripherals.SPI
 {
     // The ESP32 drives flash from SPI1, the general purpose controller; the ESP32-S2 and ESP32-S3
     // use SPIMEM1. Only the flash path is modelled, not the master and slave modes.
+    // On the ESP32 the CMD bits also run the program, erase and write enable commands ESP-IDF and the ROM
+    // write the flash with, and the dummy phase of a user transfer is counted in bits (see DummyBytes).
     public class ESP32_SPIController : NullRegistrationPointPeripheralContainer<ISPIPeripheral>, IDoubleWordPeripheral, IProvidesRegisterCollection<DoubleWordRegisterCollection>, IHasMappedRegisters, IKnownSize
     {
         public ESP32_SPIController(IMachine machine, ESP32Generation generation = ESP32Generation.ESP32) : base(machine)
@@ -75,15 +77,28 @@ namespace Antmicro.Renode.Peripherals.SPI
                 .WithTaggedFlag("FLASH_HPM", 19)
                 .WithTaggedFlag("FLASH_RES", 20)
                 .WithTaggedFlag("FLASH_DP", 21)
-                .WithTaggedFlag("FLASH_CE", 22)
-                .WithTaggedFlag("FLASH_BE", 23)
-                .WithTaggedFlag("FLASH_SE", 24)
-                .WithTaggedFlag("FLASH_PP", 25)
-                .WithTaggedFlag("FLASH_WRSR", 26)
+                .If(IsSpiMemory)
+                    .Then(r => r
+                        .WithTaggedFlag("FLASH_CE", 22)
+                        .WithTaggedFlag("FLASH_BE", 23)
+                        .WithTaggedFlag("FLASH_SE", 24)
+                        .WithTaggedFlag("FLASH_PP", 25)
+                        .WithTaggedFlag("FLASH_WRSR", 26))
+                    .Else(r => r
+                        .WithFlag(22, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformFlashCommand(ChipEraseCommand, 0, useAddress: false); } }, name: "FLASH_CE")
+                        .WithFlag(23, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformFlashCommand(BlockEraseCommand, 0, useAddress: true); } }, name: "FLASH_BE")
+                        .WithFlag(24, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformFlashCommand(SectorEraseCommand, 0, useAddress: true); } }, name: "FLASH_SE")
+                        .WithFlag(25, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformPageProgram(); } }, name: "FLASH_PP")
+                        .WithFlag(26, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformWriteStatus(); } }, name: "FLASH_WRSR"))
                 .WithFlag(27, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformFlashCommand(ReadStatusCommand, 1, useAddress: false); } }, name: "FLASH_RDSR")
                 .WithFlag(28, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformFlashCommand(ReadIdCommand, JedecIdBytes, useAddress: false); } }, name: "FLASH_RDID")
-                .WithTaggedFlag("FLASH_WRDI", 29)
-                .WithTaggedFlag("FLASH_WREN", 30)
+                .If(IsSpiMemory)
+                    .Then(r => r
+                        .WithTaggedFlag("FLASH_WRDI", 29)
+                        .WithTaggedFlag("FLASH_WREN", 30))
+                    .Else(r => r
+                        .WithFlag(29, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformFlashCommand(WriteDisableCommand, 0, useAddress: false); } }, name: "FLASH_WRDI")
+                        .WithFlag(30, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformFlashCommand(WriteEnableCommand, 0, useAddress: false); } }, name: "FLASH_WREN"))
                 .WithFlag(31, valueProviderCallback: _ => false, writeCallback: (_, value) => { if(value) { PerformFlashCommand(ReadCommand, BitsToBytes(misoBitLength.Value), useAddress: true); } }, name: "FLASH_READ");
 
             var address = new DoubleWordRegister(this)
@@ -94,21 +109,27 @@ namespace Antmicro.Renode.Peripherals.SPI
                 .WithTaggedFlag("FCS_CRC_EN", 10)
                 .WithTaggedFlag("TX_CRC_EN", 11)
                 .WithTaggedFlag("WAIT_FLASH_IDLE_EN", 12)
-                .WithTaggedFlag("FASTRD_MODE", 13)
+                .WithTaggedFlag("FASTRD_MODE", 13, silent: !IsSpiMemory)
                 .WithTaggedFlag("FREAD_DUAL", 14)
                 .WithTaggedFlag("RESANDRES", 15)
                 .WithTag("DATA_POLARITY", 16, 4)
                 .WithTaggedFlag("FREAD_QUAD", 20)
-                .WithTaggedFlag("WP_REG", 21)
-                .WithTaggedFlag("WRSR_2B", 22)
-                .WithTaggedFlag("FREAD_DIO", 23)
-                .WithTaggedFlag("FREAD_QIO", 24)
+                .WithTaggedFlag("WP_REG", 21, silent: !IsSpiMemory)
+                .If(IsSpiMemory)
+                    .Then(r => r
+                        .WithTaggedFlag("WRSR_2B", 22)
+                        .WithTaggedFlag("FREAD_DIO", 23)
+                        .WithTaggedFlag("FREAD_QIO", 24))
+                    .Else(r => r
+                        .WithFlag(22, out writeStatusTwoBytes, name: "WRSR_2B")
+                        .WithFlag(23, out fastReadDio, name: "FREAD_DIO")
+                        .WithFlag(24, out fastReadQio, name: "FREAD_QIO"))
                 .WithTag("BIT_ORDER", 25, 2)
                 .WithReservedBits(27, 5);
 
             var clock = new DoubleWordRegister(this)
-                .WithTag("CLOCK_DIVIDER", 0, 31)
-                .WithTaggedFlag("CLK_EQU_SYSCLK", 31);
+                .WithTag("CLOCK_DIVIDER", 0, 31, silent: !IsSpiMemory)
+                .WithTaggedFlag("CLK_EQU_SYSCLK", 31, silent: !IsSpiMemory);
 
             var readStatus = new DoubleWordRegister(this);
             if(IsSpiMemory)
@@ -123,7 +144,7 @@ namespace Antmicro.Renode.Peripherals.SPI
             }
 
             var user = new DoubleWordRegister(this, 0x8000_0000)
-                .WithTag("CS_TIMING", 0, 12)
+                .WithTag("CS_TIMING", 0, 12, silent: !IsSpiMemory)
                 .WithTaggedFlag("FWRITE_DUAL", 12)
                 .WithTaggedFlag("FWRITE_QUAD", 13)
                 .WithTaggedFlag("FWRITE_DIO", 14)
@@ -139,7 +160,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 .WithFlag(31, out userCommandPhase, name: "USR_COMMAND");
 
             var user1 = new DoubleWordRegister(this, 0x5C00_0007)
-                .WithValueField(0, DummyCycleLengthBits, name: "USR_DUMMY_CYCLELEN")
+                .WithValueField(0, DummyCycleLengthBits, out dummyCycleLength, name: "USR_DUMMY_CYCLELEN")
                 .WithReservedBits(DummyCycleLengthBits, 26 - DummyCycleLengthBits)
                 .WithValueField(26, 6, out addressBitLength, name: "USR_ADDR_BITLEN");
 
@@ -199,7 +220,9 @@ namespace Antmicro.Renode.Peripherals.SPI
                 var offset = Convert.ToInt64(register);
                 if(!RegistersCollection.HasRegisterAtOffset(offset))
                 {
-                    RegistersCollection.DefineRegister(offset).WithTag(register.ToString(), 0, 32);
+                    // ESP-IDF writes the ESP32's SPI_PIN on every flash operation
+                    var silent = !IsSpiMemory && offset == (long)Registers.Pin;
+                    RegistersCollection.DefineRegister(offset).WithTag(register.ToString(), 0, 32, silent: silent);
                 }
             }
         }
@@ -223,7 +246,7 @@ namespace Antmicro.Renode.Peripherals.SPI
                 }
             }
 
-            var dummyBytes = userDummyPhase.Value ? 1 : 0;
+            var dummyBytes = IsSpiMemory ? (userDummyPhase.Value ? 1 : 0) : DummyBytes(addressBytes);
             var mosi = userMosiPhase.Value ? ReadDataBuffer(BitsToBytes(mosiBitLength.Value)) : new byte[0];
             var misoBytes = userMisoPhase.Value ? BitsToBytes(misoBitLength.Value) : 0;
 
@@ -231,12 +254,48 @@ namespace Antmicro.Renode.Peripherals.SPI
             StoreResult(miso);
         }
 
-        private void PerformFlashCommand(byte command, int misoBytes, bool useAddress)
+        // The ESP32's dummy phase lasts USR_DUMMY_CYCLELEN + 1 cycles on the lines of the address phase (two with
+        // FREAD_DIO, four with FREAD_QIO), while the flash model counts dummy bytes. The address bits past the whole
+        // bytes (the M7-M4 mode bits ESP-IDF sends in the address phase of a DIO or QIO read) count with them, and the
+        // bits are rounded down to bytes: a cycle that only makes up for the input delay of the GPIO matrix is not a
+        // byte of the flash. A DIO read of 28 address bits and 3 dummy cycles is 4 + 3 * 2 = 10 bits, one byte;
+        // a read status with 1 dummy cycle is 1 bit, none. A QIO read (0xEB) comes out at 3 bytes where
+        // GenericSpiFlash expects 1: QIO is not supported.
+        private int DummyBytes(int addressBytes)
+        {
+            var bits = 0;
+            if(userAddressPhase.Value)
+            {
+                bits += (int)addressBitLength.Value + 1 - (addressBytes * 8);
+            }
+            if(userDummyPhase.Value)
+            {
+                var lines = fastReadQio.Value ? 4 : (fastReadDio.Value ? 2 : 1);
+                bits += ((int)dummyCycleLength.Value + 1) * lines;
+            }
+            return bits / 8;
+        }
+
+        private void PerformFlashCommand(byte command, int misoBytes, bool useAddress, byte[] mosi = null)
         {
             this.Log(LogLevel.Debug, "Flash command 0x{0:X2} requested from CMD", command);
             var address = useAddress ? (uint)(addressValue.Value & AddressMask) : 0u;
-            var miso = Transmit(new Command(new[] { command }, address, useAddress ? AddressBytes : 0, 0, new byte[0]).GetBytes(), misoBytes);
+            var miso = Transmit(new Command(new[] { command }, address, useAddress ? AddressBytes : 0, 0, mosi ?? new byte[0]).GetBytes(), misoBytes);
             StoreResult(miso);
+        }
+
+        // FLASH_PP takes the address from ADDR[23:0], the number of bytes from ADDR[31:24] and the data from W0..
+        private void PerformPageProgram()
+        {
+            var length = Math.Min((int)(addressValue.Value >> ProgramLengthShift), DataBufferWords * BytesPerWord);
+            PerformFlashCommand(PageProgramCommand, 0, useAddress: true, mosi: ReadDataBuffer(length));
+        }
+
+        // FLASH_WRSR writes the low byte of RD_STATUS, and the next one with WRSR_2B
+        private void PerformWriteStatus()
+        {
+            var status = BitHelper.GetBytesFromValue((uint)readStatusValue.Value, writeStatusTwoBytes.Value ? 2 : 1, reverse: true);
+            PerformFlashCommand(WriteStatusCommand, 0, useAddress: false, mosi: status);
         }
 
         // One transfer per go bit: unlike the byte at a time models, every phase is configured up front.
@@ -314,11 +373,15 @@ namespace Antmicro.Renode.Peripherals.SPI
         private IFlagRegisterField userDummyPhase;
         private IFlagRegisterField userMosiPhase;
         private IFlagRegisterField userMisoPhase;
+        private IFlagRegisterField writeStatusTwoBytes;
+        private IFlagRegisterField fastReadDio;
+        private IFlagRegisterField fastReadQio;
         private IValueRegisterField addressValue;
         private IValueRegisterField readStatusValue;
         private IValueRegisterField commandValue;
         private IValueRegisterField commandBitLength;
         private IValueRegisterField addressBitLength;
+        private IValueRegisterField dummyCycleLength;
         private IValueRegisterField mosiBitLength;
         private IValueRegisterField misoBitLength;
 
@@ -333,10 +396,18 @@ namespace Antmicro.Renode.Peripherals.SPI
         private const int AddressBytes = 3;
         private const int JedecIdBytes = 3;
         private const uint AddressMask = 0xFFFFFF;
+        private const int ProgramLengthShift = 24;
 
+        private const byte WriteStatusCommand = 0x01;
+        private const byte PageProgramCommand = 0x02;
         private const byte ReadCommand = 0x03;
+        private const byte WriteDisableCommand = 0x04;
         private const byte ReadStatusCommand = 0x05;
+        private const byte WriteEnableCommand = 0x06;
+        private const byte SectorEraseCommand = 0x20;
         private const byte ReadIdCommand = 0x9F;
+        private const byte ChipEraseCommand = 0xC7;
+        private const byte BlockEraseCommand = 0xD8;
 
         private class Command
         {
