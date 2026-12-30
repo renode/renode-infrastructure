@@ -53,6 +53,7 @@ namespace Antmicro.Renode.Peripherals.Network
             txFrameState.Reset();
             rxFifo.Clear();
             rxFifoSize = 0;
+            IRQ.Unset();
         }
 
         public void WriteDoubleWord(long offset, uint value)
@@ -164,11 +165,13 @@ namespace Antmicro.Renode.Peripherals.Network
             // Iterate through descriptors until the whole frame is copied over or we run out of descriptors
             while(!frameTransferred && decodedDescriptor.Owned && rxFrameBytesWritten < frame.Bytes.Length)
             {
-                if(!dmaRxProcessFirstDescriptorSet)
-                {
-                    decodedDescriptor.FirstDescriptor = true;
-                    dmaRxProcessFirstDescriptorSet = true;
-                }
+                // The DMA writes the whole status word of a descriptor it closes, so nothing of the status of an earlier
+                // frame stays in it, whatever the host left there when it gave the descriptor back
+                decodedDescriptor.FirstDescriptor = !dmaRxProcessFirstDescriptorSet;
+                decodedDescriptor.LastDescriptor = false;
+                decodedDescriptor.ErrorSummary = false;
+                decodedDescriptor.DescriptorError = false;
+                dmaRxProcessFirstDescriptorSet = true;
                 var bytesToWriteToBuffer1 = Math.Min(decodedDescriptor.Buffer1Size, frame.Bytes.Length - rxFrameBytesWritten);
                 this.Log(LogLevel.Noisy, $"Writing {bytesToWriteToBuffer1} bytes to receive buffer at 0x{decodedDescriptor.Buffer1Address:X}");
                 Machine.GetSystemBus(this).WriteBytes(frame.Bytes, decodedDescriptor.Buffer1Address, startingIndex: rxFrameBytesWritten, count: bytesToWriteToBuffer1, context: this);
@@ -183,11 +186,12 @@ namespace Antmicro.Renode.Peripherals.Network
                 }
 
                 decodedDescriptor.Owned = false;
+                // The frame length counts the bytes of the frame transferred so far, all of them in its last descriptor
+                decodedDescriptor.FrameLength = (uint)rxFrameBytesWritten;
                 if(rxFrameBytesWritten >= frame.Bytes.Length)
                 {
                     this.Log(LogLevel.Debug, $"Packet of length {frame.Bytes.Length} delivered.");
                     decodedDescriptor.LastDescriptor = true;
-                    decodedDescriptor.FrameLength = (ushort)frame.Bytes.Length;
                     rxFrameBytesWritten = 0;
                     dmaRxProcessFirstDescriptorSet = false;
                     if(!decodedDescriptor.DisableInterruptOnCompletion)
@@ -585,10 +589,10 @@ namespace Antmicro.Renode.Peripherals.Network
                  * Skipped: DMAMFBOCR .. DMARSWTR
                  */
                  {(long)Registers.DMACurrentHostTransmitDescriptor, new DoubleWordRegister(this, 0x0)
-                    .WithValueField(0, 32, name: "DMACHR.HTDAP (Host transmit descriptor address pointer)", valueField: out dmaCurrentReceiveDescriptorAddress)
+                    .WithValueField(0, 32, name: "DMACHR.HTDAP (Host transmit descriptor address pointer)", valueField: out dmaCurrentTransmitDescriptorAddress)
                  },
                  {(long)Registers.DMACurrentHostReceiveDescriptor, new DoubleWordRegister(this, 0x0)
-                    .WithValueField(0, 32, name: "DMACHR.HRDAP (Host receive descriptor address pointer)", valueField: out dmaCurrentTransmitDescriptorAddress)
+                    .WithValueField(0, 32, name: "DMACHR.HRDAP (Host receive descriptor address pointer)", valueField: out dmaCurrentReceiveDescriptorAddress)
                  },
                  {(long)Registers.DMACurrentHostTransmitBufferAddress, new DoubleWordRegister(this, 0x0)
                     .WithValueField(0, 32, name: "DMACHR.HTBAP (Host transmit buffer address pointer)")
