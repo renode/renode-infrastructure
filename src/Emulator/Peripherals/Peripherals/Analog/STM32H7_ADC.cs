@@ -22,7 +22,7 @@ namespace Antmicro.Renode.Peripherals.Analog
                 // Base class configuration
                 watchdogCount: 3,
                 hasCalibration: true,
-                channelCount: 19,
+                channelCount: 20,
                 hasPrescaler: true,
                 hasVbatPin: true,
                 hasChannelSelect: false,
