@@ -142,6 +142,17 @@ namespace Antmicro.Renode.Peripherals.I2C
 
                     bool HandleStop(ulong oldVal, ulong newVal)
                     {
+                        // STOP with no transfer in progress, e.g. right after the address was NACKed:
+                        // the hardware only generates the STOP condition and clears the bit
+                        if(dataState == DataState.Idle)
+                        {
+                            this.DebugLog("STOP with no transfer in progress");
+                            stop.Value = false;
+                            mode.Value = Mode.Slave;
+                            UpdateIdle();
+                            return false;
+                        }
+
                         if(dataDirection.Value == Direction.Transmit)
                         {
                             if(data.Count > 0)
@@ -298,7 +309,7 @@ namespace Antmicro.Renode.Peripherals.I2C
                 .WithFlag(7, out txDataEmpty, FieldMode.Read, name: "TxE")
                 .WithTaggedFlag("BERR", 8)
                 .WithTaggedFlag("ARLO", 9)
-                .WithFlag(10, out acknowledgeFailure, FieldMode.ReadToClear | FieldMode.WriteZeroToClear, name: "AF")
+                .WithFlag(10, out acknowledgeFailure, FieldMode.Read | FieldMode.WriteZeroToClear, name: "AF") // rc_w0 (RM0008), not cleared by reading SR1
                 .WithTaggedFlag("OVR", 11)
                 .WithTaggedFlag("PECERR", 12)
                 .WithReservedBits(13, 1)
