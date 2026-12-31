@@ -838,11 +838,14 @@ namespace Antmicro.Renode.Peripherals.Timers
 
             public void UpdateTimer()
             {
-                Timer.Enabled = parent.Enabled && IsInterruptOrOutputEnabled && parent.Value < Timer.Limit;
-                if(Timer.Enabled)
+                var enabled = parent.Enabled && IsInterruptOrOutputEnabled && parent.Value < Timer.Limit;
+                if(enabled)
                 {
+                    // Sync the value before enabling the timer. A value left over from
+                    // before a counter wrap can be past the new limit and fire at once.
                     Timer.Value = parent.Value;
                 }
+                Timer.Enabled = enabled;
                 Timer.Direction = parent.Direction;
             }
 
