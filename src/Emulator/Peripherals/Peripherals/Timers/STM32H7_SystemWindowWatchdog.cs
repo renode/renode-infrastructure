@@ -64,7 +64,7 @@ namespace Antmicro.Renode.Peripherals.Timers
                     valueProviderCallback: (_) => GetVisibleCounter())
                 // Set by software, only cleared by hardware after a reset
                 .WithFlag(7, FieldMode.Set | FieldMode.Read, name: "WDGA",
-                    writeCallback: (_, value) => WatchdogEnabled = value,
+                    writeCallback: (_, value) => WatchdogEnabled |= value,
                     valueProviderCallback: (_) => WatchdogEnabled)
                 .WithReservedBits(8, 24)
             ;
