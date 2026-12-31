@@ -186,11 +186,29 @@ namespace Antmicro.Renode.Peripherals.Timers
                 },
                 {(long)Registers.Group0Compare0, new DoubleWordRegister(this)
                     .WithValueField(0, 32, out group0Compare0Value, name: "CMP0VALUE")
-                    .WithChangeCallback((_, __) => RestartTimer())
+                    .WithChangeCallback((_, __) =>
+                    {
+                        if(IsJustPassed(group0Compare0Enable.Value, group0Compare0Value.Value))
+                        {
+                            group0Compare0Interrupt.Value = true;
+                            CompareMatchGroup0Channel0?.Invoke();
+                            UpdateInterrupts();
+                        }
+                        RestartTimer();
+                    })
                 },
                 {(long)Registers.Group0Compare1, new DoubleWordRegister(this)
                     .WithValueField(0, 32, out group0Compare1Value, name: "CMP1VALUE")
-                    .WithChangeCallback((_, __) => RestartTimer())
+                    .WithChangeCallback((_, __) =>
+                    {
+                        if(IsJustPassed(group0Compare1Enable.Value, group0Compare1Value.Value))
+                        {
+                            group0Compare1Interrupt.Value = true;
+                            CompareMatchGroup0Channel1?.Invoke();
+                            UpdateInterrupts();
+                        }
+                        RestartTimer();
+                    })
                 },
                 {(long)Registers.Group0Capture0, new DoubleWordRegister(this)
                     .WithValueField(0, 32, out group0Capture0Value, name: "CAP0VALUE")
@@ -236,11 +254,31 @@ namespace Antmicro.Renode.Peripherals.Timers
                 },
                 {(long)Registers.Group1Compare0, new DoubleWordRegister(this)
                     .WithValueField(0, 32, out group1Compare0Value, name: "CMP0VALUE")
-                    .WithChangeCallback((_, __) => RestartTimer())
+                    .WithChangeCallback((_, __) =>
+                    {
+                        if(IsJustPassed(group1Compare0Enable.Value, group1Compare0Value.Value))
+                        {
+                            group1Compare0Interrupt.Value = true;
+                            group1AlternateCompare0Interrupt.Value = true;
+                            CompareMatchGroup1Channel0?.Invoke();
+                            UpdateInterrupts();
+                        }
+                        RestartTimer();
+                    })
                 },
                 {(long)Registers.Group1Compare1, new DoubleWordRegister(this)
                     .WithValueField(0, 32, out group1Compare1Value, name: "CMP1VALUE")
-                    .WithChangeCallback((_, __) => RestartTimer())
+                    .WithChangeCallback((_, __) =>
+                    {
+                        if(IsJustPassed(group1Compare1Enable.Value, group1Compare1Value.Value))
+                        {
+                            group1Compare1Interrupt.Value = true;
+                            group1AlternateCompare1Interrupt.Value = true;
+                            CompareMatchGroup1Channel1?.Invoke();
+                            UpdateInterrupts();
+                        }
+                        RestartTimer();
+                    })
                 },
                 {(long)Registers.Group1Capture0, new DoubleWordRegister(this)
                     .WithValueField(0, 32, out group1Capture0Value, name: "CAP0VALUE")
@@ -266,6 +304,15 @@ namespace Antmicro.Renode.Peripherals.Timers
         {
             timerIsRunning = true;
             RestartTimer(true);
+        }
+
+        // A compare value written just after the counter moved past it still matches: the write can be
+        // synchronized into the 32 kHz domain after the counter has moved on, and the comparator matches
+        // as soon as the new value arrives. This applies only to the write itself, otherwise the match
+        // would be raised again each time the timer is re-armed.
+        private bool IsJustPassed(bool compareEnabled, ulong compareValue)
+        {
+            return timerIsRunning && compareEnabled && TimerCounter == compareValue + 1;
         }
 
         private void RestartTimer(bool restartFromZero = false)
