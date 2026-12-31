@@ -99,7 +99,9 @@ namespace Antmicro.Renode.Peripherals.Memory
             var address = Enumerable.Empty<byte>();
             var data = Enumerable.Empty<byte>();
 
-            if(addressBytes != addressSize && count > 0)
+            // A STOP resets addressBytes to zero but leaves the current address valid.
+            // Only return address bytes for a partially written address.
+            if(addressBytes > 0 && addressBytes < addressSize && count > 0)
             {
                 address = BitHelper.GetBytesFromValue((ulong)currentAddress, typeSize: addressSize, reverse: true)
                     .Skip(addressBytes)
