@@ -4846,7 +4846,8 @@ namespace Antmicro.Renode.Peripherals.Miscellaneous.SiLabs
             parent.Log(LogLevel.Noisy, "UnpackDmaDescriptor(): dataPointer=0x{0:X} dataSize={1} options={2} nextDescriptorPtr=0x{3:X}",
                      dataPointer, dataSize, options, nextDescriptorPtr);
 
-            if(dataSize > 0)
+            // A discarded descriptor carries no data and may hold a null pointer
+            if(dataSize > 0 && (options & DmaTransferOptions.Discard) == 0)
             {
                 byte[] data = new byte[dataSize];
                 FetchFromRam(dataPointer, data, 0, dataSize);
