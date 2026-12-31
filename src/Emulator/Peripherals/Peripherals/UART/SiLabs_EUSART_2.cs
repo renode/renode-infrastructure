@@ -267,6 +267,18 @@ namespace Antmicro.Renode.Peripherals.UART
 
         protected override bool IsReceiveEnabled => receiverEnableFlag.Value;
 
+        private bool TrySyncTime()
+        {
+            if(machine.TryGetCurrentCPU(out var cpu) && cpu.OnPossessedThread)
+            {
+                cpu.SyncTime();
+                return true;
+            }
+            return false;
+        }
+
+        private TimeInterval GetTime() => machine.LocalTimeSource.ElapsedVirtualTime;
+
         private void DeferTimerLimitReached()
         {
             deferTimer.Enabled = false;
@@ -360,6 +372,7 @@ namespace Antmicro.Renode.Peripherals.UART
                 return;
             }
 
+            TrySyncTime();
             machine.ClockSource.ExecuteInLock(delegate
             {
                 var request = Em1pRequestActive;
@@ -445,6 +458,7 @@ namespace Antmicro.Renode.Peripherals.UART
 
         private void WriteRegister(long offset, uint value)
         {
+            TrySyncTime();
             machine.ClockSource.ExecuteInLock(delegate
             {
                 long internal_offset = offset;
