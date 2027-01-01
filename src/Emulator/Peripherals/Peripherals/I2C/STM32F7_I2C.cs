@@ -23,6 +23,7 @@ namespace Antmicro.Renode.Peripherals.I2C
             EventInterrupt = new GPIO();
             ErrorInterrupt = new GPIO();
             DmaReceive = new GPIO();
+            DmaTransmit = new GPIO();
             registers = CreateRegisters();
             Reset();
         }
@@ -110,6 +111,8 @@ namespace Antmicro.Renode.Peripherals.I2C
 
         public GPIO DmaReceive { get; }
 
+        public GPIO DmaTransmit { get; }
+
         public bool RxNotEmpty => rxData.Count > 0;
 
         public bool OwnAddress1Enabled => ownAddress1Enabled.Value;
@@ -130,7 +133,7 @@ namespace Antmicro.Renode.Peripherals.I2C
                         .WithTag("DNF", 8, 4)
                         .WithTag("ANFOFF", 12, 1)
                         .WithReservedBits(13, 1)
-                        .WithTag("TXDMAEN", 14, 1)
+                        .WithFlag(14, out txDmaTransmit, name: "TXDMAEN")
                         .WithFlag(15, out rxDmaReceive, name: "RXDMAEN")
                         .WithTag("SBC", 16, 1)
                         .WithFlag(17, out noStretch, name: "NOSTRETCH")
@@ -424,6 +427,7 @@ namespace Antmicro.Renode.Peripherals.I2C
             }
             txData.Enqueue((byte)newValue);
             WriteToSlave();
+            Update();
         }
 
         private void SlaveTransmitDataWrite(uint newValue)
@@ -475,6 +479,8 @@ namespace Antmicro.Renode.Peripherals.I2C
             EventInterrupt.Set(value);
 
             DmaReceive.Set(rxDmaReceive.Value && rxData.Count > 0);
+            // The DMA is requested as long as the master has bytes of the transfer left to write
+            DmaTransmit.Set(txDmaTransmit.Value && masterMode && transmitInterruptStatus && txData.Count < (int)bytesToTransfer.Value);
         }
 
         private II2CPeripheral currentSlave;
@@ -511,6 +517,7 @@ namespace Antmicro.Renode.Peripherals.I2C
         private IFlagRegisterField start;
         private IFlagRegisterField stop;
         private IFlagRegisterField rxDmaReceive;
+        private IFlagRegisterField txDmaTransmit;
         private IFlagRegisterField nackReceived;
 
         private readonly DoubleWordRegisterCollection registers;
